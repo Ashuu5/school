@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>School Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+  <!-- TOP THEMES SWITCHER -->
+<div class="theme-switcher no-print" id="themeSwitcher">
+  <button type="button" class="theme-trigger-btn" onclick="toggleThemeMenu(event)">
+    🎨 Themes ▾
+  </button>
+  <div class="theme-dropdown" id="themeDropdown">
+    <div class="theme-dropdown-title">Select Theme</div>
+    <button type="button" class="theme-option" data-set-theme="emerald" onclick="applyTheme('emerald')">
+      <span class="theme-dot" style="background: linear-gradient(145deg, #2D6D4B, #0A1F14);"></span>
+      Glossy Emerald
+    </button>
+    <button type="button" class="theme-option" data-set-theme="burgundy" onclick="applyTheme('burgundy')">
+      <span class="theme-dot" style="background: linear-gradient(145deg, #721E32, #24060E);"></span>
+      Royal Burgundy
+    </button>
+    <button type="button" class="theme-option" data-set-theme="plum" onclick="applyTheme('plum')">
+      <span class="theme-dot" style="background: linear-gradient(145deg, #562566, #1A0821);"></span>
+      Royal Plum
+    </button>
+    <button type="button" class="theme-option" data-set-theme="teal" onclick="applyTheme('teal')">
+      <span class="theme-dot" style="background: linear-gradient(145deg, #19595E, #061D1F);"></span>
+      Peacock Teal
+    </button>
+    <button type="button" class="theme-option" data-set-theme="espresso" onclick="applyTheme('espresso')">
+      <span class="theme-dot" style="background: linear-gradient(145deg, #5A3825, #1B0F09);"></span>
+      Mocha Bronze
+    </button>
+    <button type="button" class="theme-option" data-set-theme="rosewood" onclick="applyTheme('rosewood')">
+      <span class="theme-dot" style="background: linear-gradient(145deg, #7A2C43, #290A14);"></span>
+      Velvet Rose
+    </button>
+  </div>
+</div>
+
+<script>
+  function applyTheme(theme) {
+    if (theme === 'emerald') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+    localStorage.setItem('schoolhub_theme', theme);
+
+    document.querySelectorAll('.theme-option').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.setTheme === theme);
+    });
+
+    const dd = document.getElementById('themeDropdown');
+    if (dd) dd.classList.remove('open');
+  }
+
+  function toggleThemeMenu(e) {
+    e.stopPropagation();
+    document.getElementById('themeDropdown').classList.toggle('open');
+  }
+
+  document.addEventListener('click', function (e) {
+    const sw = document.getElementById('themeSwitcher');
+    const dd = document.getElementById('themeDropdown');
+    if (sw && dd && !sw.contains(e.target)) {
+      dd.classList.remove('open');
+    }
+  });
+
+  // Page load par saved theme apply karein
+  (function () {
+    const saved = localStorage.getItem('schoolhub_theme') || 'emerald';
+    applyTheme(saved);
+  })();
+</script>
+  <div id="bg-logo"></div>
+  <div id="app"></div>
+
+  <div style="position:fixed; bottom:10px; right:10px; z-index:9999;">
+    <span onclick="showSuperAdminLogin()" style="cursor:pointer; color:#cbd5e1; font-size:12px;">⚙️</span>
+  </div>
+
+  <script src="app.js"></script>
+  
+</body>
+</html>
