@@ -21,7 +21,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '25mb' }));
 app.use(express.static('public'));
 
-const OWNER_EMAIL = process.env.SUPERADMIN_EMAIL || 'syedali5582@gmail.com';
+const OWNER_EMAIL = process.env.SUPERADMIN_EMAIL || 'syedali55582@gmail.com';
 const OWNER_WHATSAPP = process.env.OWNER_WHATSAPP || '+923165090716';
 
 function getClientIp(req) {
