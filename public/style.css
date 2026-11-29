@@ -1720,7 +1720,6 @@ input:-webkit-autofill:active,
    MOBILE TABLES → CARDS (768px & BELOW)
    ============================================================ */
 @media (max-width: 768px) {
-  /* 1) Compact Fallback (even without data-label, no forced 520px scroll) */
   .table-wrap {
     border-radius: 12px;
     overflow-x: auto;
@@ -1728,22 +1727,20 @@ input:-webkit-autofill:active,
   }
 
   .table-wrap table {
-    min-width: 100% !important;
     width: 100%;
+    min-width: max-content;
   }
 
   th, td {
-    padding: 9px 8px;
-    font-size: 12px;
-    white-space: normal;
-    word-break: break-word;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 
   th {
-    font-size: 10px;
+    font-size: 10.5px;
   }
 
-  /* 2) Automatic Luxury Card View (activates whenever td[data-label] or .mobile-cards exists) */
   .table-wrap:has(td[data-label]),
   .table-wrap:has(table.mobile-cards) {
     background: transparent;
@@ -1760,7 +1757,9 @@ input:-webkit-autofill:active,
   }
 
   table:has(td[data-label]) thead,
-  table.mobile-cards thead {
+  table:has(td[data-label]) tr:has(th),
+  table.mobile-cards thead,
+  table.mobile-cards tr:has(th) {
     display: none;
   }
 
@@ -1768,18 +1767,18 @@ input:-webkit-autofill:active,
   table.mobile-cards tbody {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
   }
 
-  table:has(td[data-label]) tr,
-  table.mobile-cards tr {
+  table:has(td[data-label]) tr:has(td),
+  table.mobile-cards tr:has(td) {
     display: block;
     background: var(--surface-white);
-    border: 1px solid var(--border-cream);
-    border-radius: 14px;
-    padding: 10px 14px;
-    box-shadow: 0 4px 14px rgba(21, 30, 24, 0.06);
+    border: 1.5px solid var(--border-cream);
+    border-radius: 16px;
+    padding: 12px 14px;
+    box-shadow: 0 5px 15px rgba(21, 30, 24, 0.06);
     width: 100%;
   }
 
@@ -1794,13 +1793,15 @@ input:-webkit-autofill:active,
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 7px 0;
+    padding: 8px 0;
     border-bottom: 1px dashed #EFE7D3;
     text-align: right;
     font-size: 13px;
+    font-weight: 500;
     width: 100%;
     white-space: normal;
-    word-break: break-word;
+    word-break: normal;
+    overflow-wrap: anywhere;
   }
 
   table:has(td[data-label]) td:last-child,
@@ -1819,10 +1820,8 @@ input:-webkit-autofill:active,
     color: var(--theme-muted);
     text-align: left;
     flex-shrink: 0;
-    max-width: 45%;
   }
 
-  /* Empty / "No records" single cell spanning full row */
   table:has(td[data-label]) td[colspan],
   table.mobile-cards td[colspan] {
     justify-content: center;
@@ -1834,11 +1833,10 @@ input:-webkit-autofill:active,
     display: none;
   }
 
-  /* Action buttons inside card rows stay neat and side-by-side */
   table:has(td[data-label]) td button:not(.att-btn),
   table.mobile-cards td button:not(.att-btn) {
     width: auto !important;
-    padding: 6px 12px !important;
+    padding: 7px 14px !important;
     font-size: 12px !important;
   }
 
@@ -1846,6 +1844,8 @@ input:-webkit-autofill:active,
   table.mobile-cards td:has(button) {
     flex-wrap: wrap;
     justify-content: flex-end;
+    gap: 8px;
+    padding-top: 10px;
   }
 
   table:has(td[data-label]) td:has(button)::before,
