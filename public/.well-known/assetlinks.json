@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.schoolfield.twa",
+        "sha256_cert_fingerprints": ["61:95:3F:57:DB:27:1D:55:01:48:A4:1F:69:FD:F9:5E:80:7D:8B:DA:6B:1A:75:39:22:BB:FE:E8:3B:70:69:32"]
+      }
+    }]
