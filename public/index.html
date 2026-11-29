@@ -9,6 +9,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#19472F">
+  <link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
   <!-- TOP THEMES SWITCHER -->
@@ -116,5 +119,10 @@
       new MutationObserver(applyTableLabels).observe(document.body, { childList: true, subtree: true });
     })();
   </script>
+<script>
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+</script>
 </body>
 </html>
