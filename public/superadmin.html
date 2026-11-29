@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Super Admin — SchoolField</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="bg-logo"></div>
+  <div id="app"></div>
+
+  <script>
+    // School API ko superadmin.html par block rakhein taake kisi school se link na ho
+    (function () {
+      const origFetch = window.fetch;
+      window.fetch = function (url, opts) {
+        const u = String(url || '');
+        if (u.startsWith('/api/school')) {
+            if (sessionStorage.getItem('sa_backup_token')) return origFetch.apply(this, arguments);
+          const tok = sessionStorage.getItem('token');
+          let role = '';
+          try { role = JSON.parse(sessionStorage.getItem('sess') || 'null')?.role || ''; } catch (e) {}
+          if (!tok || role !== 'SuperAdmin') {
+            return new Promise(() => {}); // Login na hone par school load roke rakho
+          }
+          return Promise.resolve(new Response(JSON.stringify({ name: 'Master Control', logo: '' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' }
+          }));
+        }
+        return origFetch.apply(this, arguments);
+      };
+    })();
+  </script>
+
+  <script src="app.js"></script>
+
+  <script>
+    function renderSuperAdminLanding() {
+      const appEl = document.getElementById('app');
+      if (appEl) {
+        appEl.innerHTML = `
+          <div class="login-wrapper">
+            <div class="login-card" style="text-align:center;">
+              <div style="font-size:48px;margin-bottom:10px;">🛡️</div>
+              <h2>Master Super Admin</h2>
+              <p style="font-size:13px;color:var(--theme-muted);margin-bottom:18px;">
+                Independent Control Panel (All Schools & Turso DBs)
+              </p>
+              <button class="green w-100" onclick="showSuperAdminLogin()">🔐 Login as Super Admin</button>
+            </div>
+          </div>`;
+      }
+      if (typeof showSuperAdminLogin === 'function') showSuperAdminLogin();
+    }
+
+    // Logout ya reload par hamesha yahi Super Admin screen khulegi
+    window.showLogin = renderSuperAdminLanding;
+
+    (function () {
+      const tok = sessionStorage.getItem('token');
+      let role = '';
+      try { role = JSON.parse(sessionStorage.getItem('sess') || 'null')?.role || ''; } catch (e) {}
+      if (!tok || role !== 'SuperAdmin') {
+        sessionStorage.clear();
+        renderSuperAdminLanding();
+      }
+    })();
+  </script>
+</body>
+</html>

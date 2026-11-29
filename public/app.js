@@ -1,6 +1,6 @@
 const API='/api';
 let token=sessionStorage.getItem('token'),sess=JSON.parse(sessionStorage.getItem('sess')||'null');
-function getSchoolSlug(){const u=new URLSearchParams(location.search).get('school');if(u&&u.trim())return u.trim().toLowerCase();return(sess&&sess.school)||localStorage.getItem('schoolhub_last_slug')||'';}
+function getSchoolSlug(){const u=new URLSearchParams(location.search).get('school');if(u&&u.trim())return u.trim().toLowerCase();const h=location.hostname.toLowerCase();if(h&&!h.endsWith('.vercel.app')&&h!=='localhost'&&!/^\d+\.\d+\.\d+\.\d+$/.test(h)){const p=h.split('.');if(p.length>=3&&p[0]!=='www'&&p[0]!=='admin'&&p[0]!=='superadmin')return p[0];}return(sess&&sess.school)||localStorage.getItem('schoolhub_last_slug')||'';}
 function setSchoolSlug(s){if(!s)return;const v=String(s).trim().toLowerCase();localStorage.setItem('schoolhub_last_slug',v);try{const u=new URL(location.href);u.searchParams.set('school',v);history.replaceState(null,'',u.toString());}catch(e){}}
 async function call(m,u,b,s=false){
   const sl=getSchoolSlug(),hd={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(sl?{'X-School':sl}:{})};
@@ -149,15 +149,25 @@ window.openDailyTestVoucher=(date,recsOv=null,stInfo=null)=>{
   openModalBox(`<div id="print-dt-v"><div class="receipt-box m0"><div class="receipt-watermark" style="background-image:url(${window.schoolData.logo})"></div><div class="receipt-header">${window.schoolData.logo?`<img src="${window.schoolData.logo}">`:''}<h2>${esc(sn)}</h2><p>DAILY TEST RESULT VOUCHER</p></div><div class="receipt-body"><div class="receipt-row"><span>Student</span><span>${esc(st.name)}</span></div><div class="receipt-row"><span>Class</span><span>${esc(st.class)}${hr?` (Roll: ${esc(st.roll)})`:''}</span></div><div class="receipt-row"><span>Date</span><span>${esc(date)}</span></div><div class="table-wrap" style="margin-top:12px;"><table><tr><th>Subject</th><th>Gained</th><th>Total</th><th>%</th></tr>${rh.join('')}<tr style="background:#FAF5E8;font-weight:bold;"><td>Total</td><td>${tg}</td><td>${tm}</td><td>${op}%</td></tr></table></div></div><div class="receipt-footer">Official Daily Test Result</div></div></div>${buildShareBarHtml(sk,'print-dt-v','🖨️ Print Result')}<div style="text-align:center;margin-top:10px;"><button class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`,'580px','rgba(0,0,0,.6)');
 };
 
-window._saTapCount=0;window._saTapTimer=null;
-window.secretSuperAdminTap=()=>{window._saTapCount++;clearTimeout(window._saTapTimer);window._saTapTimer=setTimeout(()=>{window._saTapCount=0;},1500);if(window._saTapCount>=5){window._saTapCount=0;showSuperAdminLogin();}};
+window.secretSuperAdminTap=()=>{};
 async function showLogin(){
-  loadUserTheme();const sl=getSchoolSlug();
-  const s=await call('GET','/school'+(sl?`?school=${encodeURIComponent(sl)}`:''),undefined,true).catch(()=>({name:'School Not Found',logo:'',notFound:true}));
+  loadUserTheme();
+  const sl=getSchoolSlug();
+  if(!sl)return showSchoolPicker();
+  const s=await call('GET','/school?school='+encodeURIComponent(sl),undefined,true).catch(()=>({notFound:true}));
+  if(!s||s.notFound||s.needSchool){localStorage.removeItem('schoolhub_last_slug');return showSchoolPicker(s?.notFound?'School not found!':'');}
   window.schoolData=s;
-  render(`<div class="login-theme-wrap">${sidebarThemeControlHtml()}</div><div class="login-wrapper"><div class="login-card"><div onclick="secretSuperAdminTap()">${s.logo?`<img src="${s.logo}">`:`<div style="width:90px;height:90px;background:var(--theme-dark);border-radius:50%;margin:0 auto 15px;display:flex;align-items:center;justify-content:center;color:white;font-size:30px;">🏫</div>`}</div><h2 onclick="secretSuperAdminTap()">${esc(s.name||'SchoolHub')}</h2>${s.status==='locked'?`<div class="msg lock" style="background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;font-size:12.5px;">🔒 School Portal is LOCKED by Super Admin.</div>`:''}<div style="display:flex;gap:6px;margin-bottom:14px;align-items:center;"><input id="school-code" class="custom-input m0" value="${esc(s.slug||sl||'')}" placeholder="School Code (e.g. alfajar)" style="font-size:13px;"><button type="button" class="gray btn-xs" onclick="switchLoginSchool()" style="padding:11px 12px!important;">Load</button></div><div style="display:flex;justify-content:center;gap:14px;margin-bottom:22px;"><div id="card-Admin" class="role-card-round active" onclick="setRole('Admin')"><span style="font-size:26px;margin-bottom:4px;">👑</span><span style="font-size:12px;font-weight:700;">Admin</span></div><div id="card-Teacher" class="role-card-round" onclick="setRole('Teacher')"><span style="font-size:26px;margin-bottom:4px;">👨‍🏫</span><span style="font-size:12px;font-weight:700;">Teacher</span></div><div id="card-Parent" class="role-card-round" onclick="setRole('Parent')"><span style="font-size:26px;margin-bottom:4px;">👨‍👩‍👧</span><span style="font-size:12px;font-weight:700;">Parent</span></div></div><select id="role" style="display:none;"><option>Admin</option><option>Teacher</option><option>Parent</option></select><input id="u" class="custom-input" placeholder="Username / Email" style="width:100%;box-sizing:border-box;"><input id="p" class="custom-input" type="password" placeholder="Password" style="display:block;width:100%;box-sizing:border-box;"><button onclick="doLogin()" class="w-100">Login to Portal</button></div></div><span id="sa-secret-dot" style="position:fixed;bottom:6px;right:8px;width:14px;height:14px;opacity:.06;cursor:default;z-index:9999;user-select:none;">•</span>`);
-  const dot=$('#sa-secret-dot');if(dot)dot.addEventListener('click',()=>showSuperAdminLogin());
+  render(`<div class="login-theme-wrap">${sidebarThemeControlHtml()}</div><div class="login-wrapper"><div class="login-card"><div>${s.logo?`<img src="${s.logo}">`:`<div style="width:90px;height:90px;background:var(--theme-dark);border-radius:50%;margin:0 auto 15px;display:flex;align-items:center;justify-content:center;color:white;font-size:30px;">🏫</div>`}</div><h2>${esc(s.name)}</h2>${s.status==='locked'?`<div class="msg lock" style="background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;font-size:12.5px;">🔒 School Portal is LOCKED by Super Admin.</div>`:''}<div style="display:flex;justify-content:center;gap:14px;margin:18px 0 22px;"><div id="card-Admin" class="role-card-round active" onclick="setRole('Admin')"><span style="font-size:26px;margin-bottom:4px;">👑</span><span style="font-size:12px;font-weight:700;">Admin</span></div><div id="card-Teacher" class="role-card-round" onclick="setRole('Teacher')"><span style="font-size:26px;margin-bottom:4px;">👨‍🏫</span><span style="font-size:12px;font-weight:700;">Teacher</span></div><div id="card-Parent" class="role-card-round" onclick="setRole('Parent')"><span style="font-size:26px;margin-bottom:4px;">👨‍👩‍👧</span><span style="font-size:12px;font-weight:700;">Parent</span></div></div><select id="role" style="display:none;"><option>Admin</option><option>Teacher</option><option>Parent</option></select><input id="u" class="custom-input" placeholder="Username / Email" style="width:100%;box-sizing:border-box;"><input id="p" class="custom-input" type="password" placeholder="Password" style="display:block;width:100%;box-sizing:border-box;"><button onclick="doLogin()" class="w-100">Login to Portal</button></div></div>`);
 }
+async function showSchoolPicker(err=''){
+  const list=await call('GET','/schools/public',undefined,true).catch(()=>[]);
+  window._pkList=list;
+  render(`<div class="login-theme-wrap">${sidebarThemeControlHtml()}</div><div class="login-wrapper"><div class="login-card"><div style="font-size:48px;margin-bottom:10px;">🏫</div><h2>SchoolField Portal</h2>${err?`<div class="msg error">${esc(err)}</div>`:''}<p style="font-size:13px;color:var(--theme-muted);margin-bottom:12px;">Apna School Select Karein</p><input id="pk-search" class="custom-input" placeholder="Search school..." oninput="filterPicker(this.value)"><div id="pk-list" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;text-align:left;">${list.map(x=>`<button type="button" class="gray" style="margin:0;text-align:left;padding:12px 14px;" onclick="setSchoolSlug('${esc(x.slug)}');showLogin();">🏫 <b>${esc(x.name)}</b></button>`).join('')||'<div class="msg info">No schools found</div>'}</div></div></div>`);
+}
+window.filterPicker=q=>{
+  const v=q.toLowerCase();
+  $('#pk-list').innerHTML=(window._pkList||[]).filter(x=>x.name.toLowerCase().includes(v)||x.slug.toLowerCase().includes(v)).map(x=>`<button type="button" class="gray" style="margin:0;text-align:left;padding:12px 14px;" onclick="setSchoolSlug('${esc(x.slug)}');showLogin();">🏫 <b>${esc(x.name)}</b></button>`).join('');
+};
 window.switchLoginSchool=()=>{const sc=($('#school-code')?.value||'').trim().toLowerCase();if(!sc)return toast('Enter School Code','error');setSchoolSlug(sc);showLogin();};
 window.setRole=r=>{$('#role').value=r;$$('.role-card-round').forEach(c=>c.classList.remove('active'));const ac=$('#card-'+r);if(ac)ac.classList.add('active');const p=$('#p');if(p){const w=p.closest('.pw-wrap');if(w)w.style.display=r==='Parent'?'none':'block';p.style.display=r==='Parent'?'none':'block';}$('#u').placeholder=r==='Parent'?'3520112345671':'Username / Email';};
 function togglePass(){setRole($('#role').value);}
@@ -893,4 +903,59 @@ window.doSuperAdminLogin=async()=>{const user=$('#sa-user').value,pass=$('#sa-pa
   window.openSuperAdminForgotModal = () => { openModalBox(`<h3 style="margin-top:0;">📧 Super Admin Reset (Gmail OTP)</h3><p style="font-size:12.5px;color:#64748b;">Registered Owner Gmail enter karein:</p><input id="sa-fp-email" class="custom-input" value="syedali55582@gmail.com" placeholder="Owner Gmail"><button id="sa-send-otp-btn" class="green w-100" onclick="sendSuperAdminOtp()">📩 Send 6-Digit OTP</button><div id="sa-otp-step" style="display:none;margin-top:14px;"><input id="sa-fp-otp" class="custom-input" placeholder="6-Digit OTP" maxlength="6" inputmode="numeric"><input id="sa-fp-newpass" type="password" class="custom-input" placeholder="New Password (min 6 chars)"><button class="green w-100" onclick="verifySuperAdminOtpReset()">✅ Reset Password</button></div><button class="gray w-100" onclick="showSuperAdminLogin()" style="margin-top:8px;">← Back to Login</button>`, '400px', 'rgba(0,0,0,.85)'); };
   window.sendSuperAdminOtp = async () => { const email = $('#sa-fp-email').value.trim(), btn = $('#sa-send-otp-btn'); if (!email) return toast('Enter Gmail', 'error'); btn.disabled = true; btn.textContent = 'Sending...'; try { const r = await call('POST', '/superadmin/forgot-password', { email }); toast(r.message || 'OTP sent!'); $('#sa-otp-step').style.display = 'block'; btn.textContent = 'Resend OTP'; btn.disabled = false; } catch (e) { btn.disabled = false; btn.textContent = '📩 Send 6-Digit OTP'; } };
   window.verifySuperAdminOtpReset = async () => { const email = $('#sa-fp-email').value.trim(), otp = $('#sa-fp-otp').value.trim(), newPass = $('#sa-fp-newpass').value; if (!otp || newPass.length < 6) return toast('Enter 6-digit OTP & 6+ char password', 'error'); try { const r = await call('POST', '/superadmin/reset-password', { email, otp, newPass }); toast(r.message || 'Password Reset!'); showSuperAdminLogin(); } catch (e) {} };
+const _origAdminPanel2 = adminPanel;
+  adminPanel = async function () {
+    await _origAdminPanel2();
+    const foot = document.querySelector('.sidebar-footer');
+    if (foot && sessionStorage.getItem('sa_backup_token') && !document.querySelector('#sa-return-btn')) {
+      const btn = document.createElement('button');
+      btn.id = 'sa-return-btn';
+      btn.className = 'green w-100';
+      btn.style.marginBottom = '8px';
+      btn.textContent = '🔙 Back to Super Admin';
+      btn.onclick = exitImpersonate;
+      foot.prepend(btn);
+    }
+  };
+
+  window.impersonateSchool = async id => {
+    const r = await call('POST', `/superadmin/impersonate/${id}`);
+    sessionStorage.setItem('sa_backup_token', token);
+    sessionStorage.setItem('sa_backup_sess', JSON.stringify(sess));
+    token = r.token;
+    sess = { role: 'Admin', name: r.name, id: r.id, school: r.school };
+    setSchoolSlug(r.school);
+    sessionStorage.setItem('token', token);
+    sessionStorage.setItem('sess', JSON.stringify(sess));
+    await loadBgLogo();
+    await loadAllSubjects();
+    adminPanel();
+  };
+
+  window.exitImpersonate = () => {
+    const bt = sessionStorage.getItem('sa_backup_token'), bs = sessionStorage.getItem('sa_backup_sess');
+    if (!bt || !bs) return;
+    token = bt; sess = JSON.parse(bs);
+    sessionStorage.removeItem('sa_backup_token'); sessionStorage.removeItem('sa_backup_sess');
+    sessionStorage.setItem('token', token); sessionStorage.setItem('sess', JSON.stringify(sess));
+    superAdminPanel();
+  };
+
+  const _origSaTab2 = saTab;
+  saTab = async function (name, el) {
+    await _origSaTab2(name, el);
+    if (name === 'Schools') {
+      document.querySelectorAll('button[onclick^="editSchoolModal("]').forEach(b => {
+        const m = b.getAttribute('onclick').match(/editSchoolModal\((\d+)\)/);
+        if (m && !b.parentElement.querySelector('[data-check-panel]')) {
+          const cp = document.createElement('button');
+          cp.className = 'green btn-xs';
+          cp.dataset.checkPanel = '1';
+          cp.textContent = '👁️ Check Panel';
+          cp.onclick = () => impersonateSchool(Number(m[1]));
+          b.parentElement.prepend(cp);
+        }
+      });
+    }
+  };
 })();
