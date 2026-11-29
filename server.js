@@ -3,29 +3,121 @@ const { createClient } = require('@libsql/client');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
+let nodemailer = null;
+try { nodemailer = require('nodemailer'); } catch (e) {}
+
 const app = express();
+app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
 app.use(express.json({ limit: '25mb' }));
 app.use(express.static('public'));
 
-// ============ RATE LIMITER ============
-const loginAttempts = new Map();
-function checkRateLimit(ip) {
-  const now = Date.now(), rec = loginAttempts.get(ip);
-  if (!rec || now - rec.first > 15 * 60 * 1000) return true;
-  return rec.count < 12;
+const OWNER_EMAIL = process.env.SUPERADMIN_EMAIL || 'syedali5582@gmail.com';
+const OWNER_WHATSAPP = process.env.OWNER_WHATSAPP || '+923165090716';
+
+function getClientIp(req) {
+  const xf = req.headers['x-forwarded-for'];
+  if (xf) return String(xf).split(',')[0].trim();
+  return req.ip || 'unknown';
 }
-function recordFailedLogin(ip) {
-  const now = Date.now(), rec = loginAttempts.get(ip);
-  if (!rec || now - rec.first > 15 * 60 * 1000) loginAttempts.set(ip, { count: 1, first: now });
-  else { rec.count++; loginAttempts.set(ip, rec); }
+
+function addMonthsToDate(dateStr, months = 1) {
+  const d = dateStr ? new Date(dateStr + 'T00:00:00Z') : new Date();
+  if (isNaN(d.getTime())) return new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
+
+// ============ PERSISTENT RATE LIMITER ============
+async function checkRateLimit(ip) {
+  await masterReady;
+  const now = Date.now(), win = 15 * 60 * 1000;
+  const r = await masterDb.execute({ sql: 'SELECT count, first_at FROM login_attempts WHERE ip=?', args: [ip] }).catch(() => ({ rows: [] }));
+  if (!r.rows.length) return true;
+  const rec = r.rows[0];
+  if (now - Number(rec.first_at) > win) {
+    await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [ip] }).catch(() => {});
+    return true;
+  }
+  return Number(rec.count) < 10;
+}
+
+async function recordFailedLogin(ip) {
+  await masterReady;
+  const now = Date.now(), win = 15 * 60 * 1000;
+  const r = await masterDb.execute({ sql: 'SELECT count, first_at FROM login_attempts WHERE ip=?', args: [ip] }).catch(() => ({ rows: [] }));
+  if (!r.rows.length || now - Number(r.rows[0].first_at) > win) {
+    await masterDb.execute({ sql: 'INSERT OR REPLACE INTO login_attempts(ip, count, first_at) VALUES(?,1,?)', args: [ip, now] }).catch(() => {});
+  } else {
+    await masterDb.execute({ sql: 'UPDATE login_attempts SET count=count+1 WHERE ip=?', args: [ip] }).catch(() => {});
+  }
+}
+
+async function clearFailedLogin(ip) {
+  await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [ip] }).catch(() => {});
+}
+
+// ============ GMAIL SMTP HELPER ============
+async function sendOwnerEmail(subject, htmlBody) {
+  // 1) Resend (Sab se aasan - No npm install needed)
+  if (process.env.RESEND_API_KEY) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM || 'SchoolHub <onboarding@resend.dev>',
+        to: [OWNER_EMAIL],
+        subject,
+        html: htmlBody
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `Resend email failed (${res.status})`);
+    return;
+  }
+
+  // 2) Brevo Backup
+  if (process.env.BREVO_API_KEY) {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': process.env.BREVO_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { name: 'SchoolHub', email: OWNER_EMAIL },
+        to: [{ email: OWNER_EMAIL }],
+        subject,
+        htmlContent: htmlBody
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `Brevo email failed (${res.status})`);
+    return;
+  }
+
+  // 3) Gmail SMTP Backup
+  const user = process.env.SMTP_EMAIL || OWNER_EMAIL;
+  const pass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
+  if (nodemailer && pass) {
+    const transporter = nodemailer.createTransport({ service: 'gmail', auth: { user, pass } });
+    await transporter.sendMail({ from: `"SchoolHub" <${user}>`, to: OWNER_EMAIL, subject, html: htmlBody });
+    return;
+  }
+
+  throw new Error('Vercel Environment Variables mein RESEND_API_KEY set karein.');
 }
 
 // ============ MASTER DB & SCHOOL DB CACHE ============
@@ -48,6 +140,13 @@ async function initMaster() {
       db_url TEXT,
       db_token TEXT,
       status TEXT DEFAULT 'active',
+      phone TEXT,
+      email TEXT,
+      address TEXT,
+      monthly_fee REAL DEFAULT 0,
+      next_due_date TEXT,
+      last_paid_date TEXT,
+      last_alert_date TEXT,
       created_at TEXT
     )`,
     `CREATE TABLE IF NOT EXISTS sessions(
@@ -59,12 +158,60 @@ async function initMaster() {
       user_key TEXT,
       name TEXT,
       created_at INTEGER
+    )`,
+    `CREATE TABLE IF NOT EXISTS school_payments(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      school_id INTEGER,
+      school_name TEXT,
+      month TEXT,
+      year TEXT,
+      amount REAL,
+      paid_date TEXT,
+      method TEXT,
+      note TEXT,
+      next_due_after TEXT,
+      created_at TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS support_tickets(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      school_id INTEGER,
+      school_name TEXT,
+      school_slug TEXT,
+      sender_name TEXT,
+      sender_role TEXT,
+      contact TEXT,
+      subject TEXT,
+      message TEXT,
+      status TEXT DEFAULT 'open',
+      admin_reply TEXT,
+      created_at TEXT,
+      resolved_at TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS super_otps(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT,
+      otp_hash TEXT,
+      attempts INTEGER DEFAULT 0,
+      expires_at INTEGER,
+      created_at INTEGER
+    )`,
+    `CREATE TABLE IF NOT EXISTS login_attempts(
+      ip TEXT PRIMARY KEY,
+      count INTEGER,
+      first_at INTEGER
     )`
   ], 'write');
   for (const sql of [
     `ALTER TABLE super_schools ADD COLUMN slug TEXT`,
     `ALTER TABLE super_schools ADD COLUMN db_name TEXT`,
-    `ALTER TABLE super_schools ADD COLUMN created_at TEXT`
+    `ALTER TABLE super_schools ADD COLUMN created_at TEXT`,
+    `ALTER TABLE super_schools ADD COLUMN phone TEXT`,
+    `ALTER TABLE super_schools ADD COLUMN email TEXT`,
+    `ALTER TABLE super_schools ADD COLUMN address TEXT`,
+    `ALTER TABLE super_schools ADD COLUMN monthly_fee REAL DEFAULT 0`,
+    `ALTER TABLE super_schools ADD COLUMN next_due_date TEXT`,
+    `ALTER TABLE super_schools ADD COLUMN last_paid_date TEXT`,
+    `ALTER TABLE super_schools ADD COLUMN last_alert_date TEXT`
   ]) { try { await masterDb.execute(sql); } catch (e) {} }
   try { await masterDb.execute(`CREATE UNIQUE INDEX IF NOT EXISTS idx_super_schools_slug ON super_schools(slug)`); } catch (e) {}
 
@@ -98,41 +245,11 @@ async function ensureMessagesAndDocsSchema(dbConnection) {
     `CREATE TABLE IF NOT EXISTS school_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, message TEXT, target TEXT DEFAULT 'All', posted_by TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS school_documents(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, file_name TEXT, mime_type TEXT, file_data TEXT, file_size INTEGER, target TEXT DEFAULT 'All', uploaded_by TEXT, created_at TEXT)`
   ], 'write');
-  try {
-    const mInfo = await dbConnection.execute(`PRAGMA table_info(school_messages)`), mCols = mInfo.rows.map(r => r.name), reqM = ['title', 'message', 'target', 'posted_by', 'created_at'];
-    const badM = mInfo.rows.some(r => r.notnull && r.name !== 'id' && !reqM.includes(r.name));
-    if (reqM.some(c => !mCols.includes(c)) || badM) {
-      const cnt = await dbConnection.execute(`SELECT COUNT(*) c FROM school_messages`);
-      if (!cnt.rows[0].c && (badM || mCols.some(c => !['id', ...reqM].includes(c)))) {
-        await dbConnection.execute(`DROP TABLE school_messages`);
-        await dbConnection.execute(`CREATE TABLE school_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, message TEXT, target TEXT DEFAULT 'All', posted_by TEXT, created_at TEXT)`);
-      } else {
-        for (const [col, def] of [['title', 'TEXT'], ['message', 'TEXT'], ['target', "TEXT DEFAULT 'All'"], ['posted_by', 'TEXT'], ['created_at', 'TEXT']]) {
-          if (!mCols.includes(col)) { try { await dbConnection.execute(`ALTER TABLE school_messages ADD COLUMN ${col} ${def}`); } catch (e) {} }
-        }
-      }
-    }
-  } catch (e) {}
-  try {
-    const dInfo = await dbConnection.execute(`PRAGMA table_info(school_documents)`), dCols = dInfo.rows.map(r => r.name), reqD = ['title', 'file_name', 'mime_type', 'file_data', 'file_size', 'target', 'uploaded_by', 'created_at'];
-    const badD = dInfo.rows.some(r => r.notnull && r.name !== 'id' && !reqD.includes(r.name));
-    if (reqD.some(c => !dCols.includes(c)) || badD) {
-      const cnt = await dbConnection.execute(`SELECT COUNT(*) c FROM school_documents`);
-      if (!cnt.rows[0].c && (badD || dCols.some(c => !['id', ...reqD].includes(c)))) {
-        await dbConnection.execute(`DROP TABLE school_documents`);
-        await dbConnection.execute(`CREATE TABLE school_documents(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, file_name TEXT, mime_type TEXT, file_data TEXT, file_size INTEGER, target TEXT DEFAULT 'All', uploaded_by TEXT, created_at TEXT)`);
-      } else {
-        for (const [col, def] of [['title', 'TEXT'], ['file_name', 'TEXT'], ['mime_type', 'TEXT'], ['file_data', 'TEXT'], ['file_size', 'INTEGER'], ['target', "TEXT DEFAULT 'All'"], ['uploaded_by', 'TEXT'], ['created_at', 'TEXT']]) {
-          if (!dCols.includes(col)) { try { await dbConnection.execute(`ALTER TABLE school_documents ADD COLUMN ${col} ${def}`); } catch (e) {} }
-        }
-      }
-    }
-  } catch (e) {}
 }
 
 async function initSchool(dbConnection, defaultSchoolName = 'REAL SCHOOL & COLLEGE') {
   await dbConnection.batch([
-    `CREATE TABLE IF NOT EXISTS school(id INTEGER PRIMARY KEY CHECK(id=1), name TEXT, logo TEXT, grading TEXT)`,
+    `CREATE TABLE IF NOT EXISTS school(id INTEGER PRIMARY KEY CHECK(id=1), name TEXT, logo TEXT, grading TEXT, phone TEXT, email TEXT, address TEXT)`,
     `CREATE TABLE IF NOT EXISTS admins(id INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT UNIQUE, name TEXT, pass TEXT, status TEXT DEFAULT 'active')`,
     `CREATE TABLE IF NOT EXISTS teachers(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, email TEXT UNIQUE, phone TEXT, joining_date TEXT, pass TEXT, active INTEGER DEFAULT 1)`,
     `CREATE TABLE IF NOT EXISTS students(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, class TEXT, roll TEXT, cnic TEXT, parent_name TEXT, phone TEXT, joining_date TEXT, feePaid INTEGER DEFAULT 0, portalLocked INTEGER DEFAULT 0, promotion_history TEXT)`,
@@ -152,7 +269,9 @@ async function initSchool(dbConnection, defaultSchoolName = 'REAL SCHOOL & COLLE
     `ALTER TABLE students ADD COLUMN joining_date TEXT`, `ALTER TABLE students ADD COLUMN portalLocked INTEGER DEFAULT 0`,
     `ALTER TABLE students ADD COLUMN promotion_history TEXT`, `ALTER TABLE teachers ADD COLUMN phone TEXT`,
     `ALTER TABLE teachers ADD COLUMN joining_date TEXT`, `ALTER TABLE salaries ADD COLUMN admin_name TEXT`,
-    `ALTER TABLE school ADD COLUMN grading TEXT`, `ALTER TABLE notifications RENAME COLUMN teacher_name TO actor_name`
+    `ALTER TABLE school ADD COLUMN grading TEXT`, `ALTER TABLE school ADD COLUMN phone TEXT`,
+    `ALTER TABLE school ADD COLUMN email TEXT`, `ALTER TABLE school ADD COLUMN address TEXT`,
+    `ALTER TABLE notifications RENAME COLUMN teacher_name TO actor_name`
   ]) { try { await dbConnection.execute(sql); } catch (e) {} }
   await ensureMessagesAndDocsSchema(dbConnection);
   const s = await dbConnection.execute('SELECT * FROM school WHERE id=1');
@@ -199,7 +318,7 @@ async function resolveSchool(req) {
   return r.rows[0] || null;
 }
 
-// ============ TURSO PLATFORM API AUTO-CREATE ============
+// ============ TURSO PLATFORM API CREATE & DELETE ============
 async function provisionTursoDatabase(slug) {
   const apiToken = process.env.TURSO_API_TOKEN;
   const org = process.env.TURSO_ORG;
@@ -235,10 +354,27 @@ async function provisionTursoDatabase(slug) {
   throw new Error('Set TURSO_API_TOKEN and TURSO_ORG in Vercel Environment Variables (or enter manual DB URL & Token).');
 }
 
+async function deleteTursoDatabase(dbName) {
+  const apiToken = process.env.TURSO_API_TOKEN;
+  const org = process.env.TURSO_ORG;
+  if (!apiToken || !org || !dbName) return { skipped: true };
+
+  const delRes = await fetch(`https://api.turso.tech/v1/organizations/${encodeURIComponent(org)}/databases/${encodeURIComponent(dbName)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${apiToken}` }
+  });
+  if (delRes.status === 404) return { alreadyDeleted: true };
+  const data = await delRes.json().catch(() => ({}));
+  if (!delRes.ok) throw new Error(data.error || `Turso DB delete failed (${delRes.status})`);
+  return { deleted: true };
+}
+
 // ============ AUTH & SESSION HELPERS ============
 async function createSession(data) {
   await masterReady;
   const t = crypto.randomUUID();
+  const expiredBefore = Date.now() - 12 * 60 * 60 * 1000;
+  await masterDb.execute({ sql: 'DELETE FROM sessions WHERE created_at < ?', args: [expiredBefore] }).catch(() => {});
   await masterDb.execute({
     sql: 'INSERT INTO sessions(token, role, school_id, school_slug, user_id, user_key, name, created_at) VALUES(?,?,?,?,?,?,?,?)',
     args: [t, data.role, data.school_id || null, data.school_slug || '', data.user_id || null, data.user_key || '', data.name || '', Date.now()]
@@ -253,53 +389,148 @@ async function isValidAdminPassword(schoolDb, pw) {
   return false;
 }
 
+// ============ SUPER ADMIN LOGIN & GMAIL OTP PASSWORD RESET ============
 app.post('/api/superadmin/login', async (req, res) => {
   await masterReady;
-  const ip = req.ip || 'ip';
-  if (!checkRateLimit(ip)) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes.' });
+  const ip = getClientIp(req);
+  if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes.' });
   const { user, pass } = req.body;
-  const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE admin_user=? LIMIT 1', args: [user] });
-  if (r.rows.length && bcrypt.compareSync(pass, r.rows[0].admin_pass)) {
-    loginAttempts.delete(ip);
+  const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE admin_user=? LIMIT 1', args: [String(user || '').trim()] });
+  if (r.rows.length && bcrypt.compareSync(String(pass || ''), r.rows[0].admin_pass)) {
+    await clearFailedLogin(ip);
     const t = await createSession({ role: 'SuperAdmin', school_id: r.rows[0].id, user_id: r.rows[0].id, user_key: user, name: r.rows[0].name });
     return res.json({ token: t, role: 'SuperAdmin', name: r.rows[0].name });
   }
-  recordFailedLogin(ip);
+  await recordFailedLogin(ip);
   res.status(401).json({ error: 'Invalid Super Admin Credentials' });
 });
 
+app.post('/api/superadmin/forgot-password', async (req, res) => {
+  await masterReady;
+  const ip = getClientIp(req);
+  if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many requests. Wait 15 minutes.' });
+
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (email !== OWNER_EMAIL.toLowerCase()) {
+    await recordFailedLogin(ip);
+    return res.status(403).json({ error: 'Only registered Owner Gmail is authorized for reset!' });
+  }
+
+  try {
+    const recent = await masterDb.execute({
+      sql: 'SELECT COUNT(*) c FROM super_otps WHERE email=? AND created_at > ?',
+      args: [OWNER_EMAIL, Date.now() - 15 * 60 * 1000]
+    });
+    if (Number(recent.rows[0]?.c || 0) >= 3) {
+      return res.status(429).json({ error: 'Maximum 3 OTP requests allowed in 15 minutes.' });
+    }
+
+    const otp = String(crypto.randomInt(100000, 999999));
+    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+    const expiresAt = Date.now() + 10 * 60 * 1000;
+
+    await masterDb.execute({ sql: 'DELETE FROM super_otps WHERE email=?', args: [OWNER_EMAIL] });
+    await masterDb.execute({
+      sql: 'INSERT INTO super_otps(email, otp_hash, attempts, expires_at, created_at) VALUES(?,?,0,?,?)',
+      args: [OWNER_EMAIL, otpHash, expiresAt, Date.now()]
+    });
+
+    await sendOwnerEmail(
+      'SchoolHub SuperAdmin Password Reset OTP',
+      `<div style="font-family:Arial,sans-serif;max-width:460px;padding:20px;border:2px solid #C8A24A;border-radius:12px;">
+        <h2 style="color:#19472F;margin-top:0;">🛡️ Super Admin Password Reset</h2>
+        <p>Your 6-digit OTP verification code is:</p>
+        <div style="font-size:28px;font-weight:bold;letter-spacing:6px;background:#FAF5E8;padding:14px;text-align:center;border-radius:8px;color:#19472F;">${otp}</div>
+        <p style="font-size:12px;color:#666;margin-top:14px;">Valid for 10 minutes. IP: ${ip}</p>
+      </div>`
+    );
+
+    res.json({ ok: 1, message: `OTP sent to ${OWNER_EMAIL}` });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+app.post('/api/superadmin/reset-password', async (req, res) => {
+  await masterReady;
+  const ip = getClientIp(req);
+  if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many attempts. Wait 15 minutes.' });
+
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const otp = String(req.body?.otp || '').trim();
+  const newPass = String(req.body?.newPass || '');
+
+  if (email !== OWNER_EMAIL.toLowerCase()) return res.status(403).json({ error: 'Unauthorized Gmail' });
+  if (!otp || otp.length !== 6) return res.status(400).json({ error: 'Enter 6-digit OTP' });
+  if (newPass.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+
+  const rec = await masterDb.execute({ sql: 'SELECT * FROM super_otps WHERE email=? ORDER BY id DESC LIMIT 1', args: [OWNER_EMAIL] });
+  if (!rec.rows.length) return res.status(400).json({ error: 'No active OTP. Request a new OTP.' });
+
+  const row = rec.rows[0];
+  if (Date.now() > Number(row.expires_at)) {
+    await masterDb.execute({ sql: 'DELETE FROM super_otps WHERE id=?', args: [row.id] });
+    return res.status(400).json({ error: 'OTP expired. Request a new one.' });
+  }
+  if (Number(row.attempts) >= 5) {
+    await masterDb.execute({ sql: 'DELETE FROM super_otps WHERE id=?', args: [row.id] });
+    return res.status(429).json({ error: 'Too many wrong OTP attempts. Request a new OTP.' });
+  }
+
+  const inputHash = crypto.createHash('sha256').update(otp).digest('hex');
+  if (inputHash !== row.otp_hash) {
+    await masterDb.execute({ sql: 'UPDATE super_otps SET attempts=attempts+1 WHERE id=?', args: [row.id] });
+    await recordFailedLogin(ip);
+    return res.status(400).json({ error: 'Invalid OTP code' });
+  }
+
+  const masterRow = await masterDb.execute('SELECT id FROM super_schools ORDER BY id ASC LIMIT 1');
+  if (!masterRow.rows.length) return res.status(500).json({ error: 'Master account missing' });
+
+  await masterDb.execute({ sql: 'UPDATE super_schools SET admin_pass=? WHERE id=?', args: [bcrypt.hashSync(newPass, 10), masterRow.rows[0].id] });
+  await masterDb.execute({ sql: 'DELETE FROM super_otps WHERE email=?', args: [OWNER_EMAIL] });
+  await masterDb.execute({ sql: "DELETE FROM sessions WHERE role='SuperAdmin'" });
+  await clearFailedLogin(ip);
+
+  res.json({ ok: 1, message: 'Password reset successful! Please login with new password.' });
+});
+
 app.post('/api/login', async (req, res) => {
-  const ip = req.ip || 'ip';
-  if (!checkRateLimit(ip)) return res.status(429).json({ error: 'Too many failed login attempts. Try again after 15 minutes.' });
+  const ip = getClientIp(req);
+  if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many failed login attempts. Try again after 15 minutes.' });
   const { role, user, pass } = req.body;
   try {
     const schoolRow = await resolveSchool(req);
     if (!schoolRow) return res.status(404).json({ error: 'School not found! Check your School Code / Link.' });
-    if (schoolRow.status === 'locked') return res.status(403).json({ error: 'School portal is LOCKED by Super Admin. Please contact support.' });
+    if (schoolRow.status === 'locked') return res.status(403).json({ error: `School portal is LOCKED. Contact Support: WhatsApp ${OWNER_WHATSAPP}` });
 
     const schoolDb = await getSchoolClient(schoolRow);
     if (role === 'Admin') {
       const r = await schoolDb.execute({ sql: 'SELECT * FROM admins WHERE user=?', args: [user] });
-      if (!r.rows.length || !bcrypt.compareSync(pass, r.rows[0].pass)) { recordFailedLogin(ip); return res.status(401).json({ error: 'Wrong admin login' }); }
+      if (!r.rows.length || !bcrypt.compareSync(String(pass || ''), r.rows[0].pass)) { await recordFailedLogin(ip); return res.status(401).json({ error: 'Wrong admin login' }); }
       if (r.rows[0].status === 'blocked') return res.status(403).json({ error: 'Admin account is BLOCKED by Super Admin.' });
-      loginAttempts.delete(ip);
+      await clearFailedLogin(ip);
       const adminDisplay = r.rows[0].name || user;
       const t = await createSession({ role: 'Admin', school_id: schoolRow.id, school_slug: schoolRow.slug, user_id: r.rows[0].id, user_key: user, name: adminDisplay });
       return res.json({ token: t, role: 'Admin', name: adminDisplay, id: r.rows[0].id, school: schoolRow.slug });
     }
     if (role === 'Teacher') {
       const r = await schoolDb.execute({ sql: 'SELECT * FROM teachers WHERE email=?', args: [user] });
-      if (!r.rows.length || !bcrypt.compareSync(pass, r.rows[0].pass)) { recordFailedLogin(ip); return res.status(401).json({ error: 'Wrong teacher login' }); }
+      if (!r.rows.length || !bcrypt.compareSync(String(pass || ''), r.rows[0].pass)) { await recordFailedLogin(ip); return res.status(401).json({ error: 'Wrong teacher login' }); }
       if (!r.rows[0].active) return res.status(403).json({ error: 'Account deactivated' });
-      loginAttempts.delete(ip);
+      await clearFailedLogin(ip);
       const t = await createSession({ role: 'Teacher', school_id: schoolRow.id, school_slug: schoolRow.slug, user_id: r.rows[0].id, user_key: user, name: r.rows[0].name });
       return res.json({ token: t, role: 'Teacher', name: r.rows[0].name, id: r.rows[0].id, school: schoolRow.slug });
     }
     if (role === 'Parent') {
       const r = await schoolDb.execute({ sql: 'SELECT * FROM students WHERE cnic=?', args: [user] });
-      if (!r.rows.length) { recordFailedLogin(ip); return res.status(401).json({ error: 'CNIC not registered' }); }
-      if (r.rows.every(st => st.portalLocked)) return res.status(403).json({ error: 'Portal LOCKED. Fee due or Admin restricted. Contact School.' });
-      loginAttempts.delete(ip);
+      if (!r.rows.length) { await recordFailedLogin(ip); return res.status(401).json({ error: 'CNIC not registered' }); }
+      if (r.rows.every(st => st.portalLocked)) {
+        const scInfo = await schoolDb.execute('SELECT phone FROM school WHERE id=1');
+        const scPh = scInfo.rows[0]?.phone ? ` (${scInfo.rows[0].phone})` : '';
+        return res.status(403).json({ error: `Portal LOCKED due to fee/admin restriction. Contact School${scPh}.` });
+      }
+      await clearFailedLogin(ip);
       const pName = r.rows[0].parent_name || r.rows[0].name;
       const t = await createSession({ role: 'Parent', school_id: schoolRow.id, school_slug: schoolRow.slug, user_key: user, name: pName });
       return res.json({ token: t, role: 'Parent', name: pName, school: schoolRow.slug });
@@ -368,14 +599,33 @@ function auth(roles) {
   };
 }
 
+// ============ BILLING ALERTS HELPER ============
+function computeBillingAlerts(schools) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const soonDate = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+  const alerts = [];
+  for (const s of schools) {
+    if (s.slug === 'default' || s.admin_user === 'superadmin') continue;
+    if (!s.next_due_date) continue;
+    if (s.next_due_date < todayStr) {
+      const days = Math.max(1, Math.floor((new Date(todayStr) - new Date(s.next_due_date)) / 86400000));
+      alerts.push({ school_id: s.id, name: s.name, slug: s.slug, phone: s.phone || '', monthly_fee: s.monthly_fee || 0, due_date: s.next_due_date, last_paid_date: s.last_paid_date || '-', status: s.status, level: 'overdue', days, last_alert_date: s.last_alert_date || '' });
+    } else if (s.next_due_date <= soonDate) {
+      const days = Math.max(0, Math.floor((new Date(s.next_due_date) - new Date(todayStr)) / 86400000));
+      alerts.push({ school_id: s.id, name: s.name, slug: s.slug, phone: s.phone || '', monthly_fee: s.monthly_fee || 0, due_date: s.next_due_date, last_paid_date: s.last_paid_date || '-', status: s.status, level: days === 0 ? 'due_today' : 'due_soon', days, last_alert_date: s.last_alert_date || '' });
+    }
+  }
+  return alerts;
+}
+
 // ============ SUPER ADMIN ROUTES ============
 app.get('/api/superadmin/schools', auth(['SuperAdmin']), async (req, res) => {
-  const r = await masterDb.execute('SELECT id, name, slug, admin_user, status, db_name, db_url, created_at FROM super_schools ORDER BY id ASC');
+  const r = await masterDb.execute('SELECT id, name, slug, admin_user, status, db_name, db_url, phone, email, address, monthly_fee, next_due_date, last_paid_date, last_alert_date, created_at FROM super_schools ORDER BY id ASC');
   res.json(r.rows);
 });
 
 app.post('/api/superadmin/schools', auth(['SuperAdmin']), async (req, res) => {
-  const { name, slug: rawSlug, db_url: manualUrl, db_token: manualToken, admin_user, admin_name, admin_pass } = req.body;
+  const { name, slug: rawSlug, db_url: manualUrl, db_token: manualToken, admin_user, admin_name, admin_pass, monthly_fee, next_due_date, phone } = req.body;
   if (!name || !name.trim()) return res.status(400).json({ error: 'School Name is required' });
   const slug = normalizeSlug(rawSlug || name);
   if (!slug) return res.status(400).json({ error: 'Valid School Code (letters/numbers) is required' });
@@ -401,10 +651,17 @@ app.post('/api/superadmin/schools', auth(['SuperAdmin']), async (req, res) => {
       sql: 'UPDATE admins SET user=?, name=?, pass=? WHERE user=?',
       args: [firstUser, firstName, bcrypt.hashSync(firstPass, 10), 'admin']
     });
+    if (phone) {
+      await newSchoolDb.execute({ sql: 'UPDATE school SET phone=? WHERE id=1', args: [phone.trim()] });
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const dueStr = (next_due_date || '').trim() || addMonthsToDate(todayStr, 1);
+    const feeNum = Number(monthly_fee) || 0;
 
     await masterDb.execute({
-      sql: 'INSERT INTO super_schools(name, slug, admin_user, admin_pass, db_name, db_url, db_token, status, created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-      args: [name.trim(), slug, `school_${slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', new Date().toISOString()]
+      sql: 'INSERT INTO super_schools(name, slug, admin_user, admin_pass, db_name, db_url, db_token, status, phone, monthly_fee, next_due_date, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+      args: [name.trim(), slug, `school_${slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', (phone || '').trim(), feeNum, dueStr, new Date().toISOString()]
     });
     res.json({ ok: 1, slug, db_name: dbInfo.db_name, db_url: dbInfo.db_url });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -412,12 +669,15 @@ app.post('/api/superadmin/schools', auth(['SuperAdmin']), async (req, res) => {
 
 app.put('/api/superadmin/school/:id', auth(['SuperAdmin']), async (req, res) => {
   try {
-    const { name, slug: rawSlug } = req.body;
+    const { name, slug: rawSlug, monthly_fee, next_due_date, phone } = req.body;
     const slug = normalizeSlug(rawSlug || name);
     if (!name || !slug) return res.status(400).json({ error: 'School Name and Code required' });
     const dup = await masterDb.execute({ sql: 'SELECT id FROM super_schools WHERE LOWER(slug)=LOWER(?) AND id!=?', args: [slug, req.params.id] });
     if (dup.rows.length) return res.status(400).json({ error: `School code "${slug}" already exists` });
-    await masterDb.execute({ sql: 'UPDATE super_schools SET name=?, slug=? WHERE id=?', args: [name.trim(), slug, req.params.id] });
+    await masterDb.execute({
+      sql: 'UPDATE super_schools SET name=?, slug=?, monthly_fee=COALESCE(?,monthly_fee), next_due_date=COALESCE(?,next_due_date), phone=COALESCE(?,phone) WHERE id=?',
+      args: [name.trim(), slug, monthly_fee !== undefined ? Number(monthly_fee) || 0 : null, next_due_date !== undefined ? (next_due_date || null) : null, phone !== undefined ? String(phone) : null, req.params.id]
+    });
     const { schoolDb } = await getSchoolDbById(req.params.id);
     await schoolDb.execute({ sql: 'UPDATE school SET name=? WHERE id=1', args: [name.trim()] });
     res.json({ ok: 1 });
@@ -432,48 +692,124 @@ app.put('/api/superadmin/school/:id/status', auth(['SuperAdmin']), async (req, r
   res.json({ ok: 1 });
 });
 
-async function deleteTursoDatabase(dbName) {
-  const apiToken = process.env.TURSO_API_TOKEN;
-  const org = process.env.TURSO_ORG;
-  if (!apiToken || !org || !dbName) return { skipped: true };
-
-  const delRes = await fetch(`https://api.turso.tech/v1/organizations/${encodeURIComponent(org)}/databases/${encodeURIComponent(dbName)}`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${apiToken}` }
-  });
-  if (delRes.status === 404) return { alreadyDeleted: true };
-  const data = await delRes.json().catch(() => ({}));
-  if (!delRes.ok) throw new Error(data.error || `Turso DB delete failed (${delRes.status})`);
-  return { deleted: true };
-}
-
 app.delete('/api/superadmin/school/:id', auth(['SuperAdmin']), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [id] });
     if (!r.rows.length) return res.status(404).json({ error: 'School not found' });
     const school = r.rows[0];
-
-    // Safety: Default / Master DB (SuperAdmin row) ko kabhi delete na hone dein
     if (school.slug === 'default' || school.id === req.sess.id || school.admin_user === 'superadmin') {
       return res.status(400).json({ error: 'Default / Master school cannot be deleted!' });
     }
-
-    // Agar Turso DB hai to Turso se bhi delete karein
     if (school.db_url && school.db_url.startsWith('libsql://') && school.db_name && !school.db_name.startsWith('manual-') && !school.db_name.startsWith('default-')) {
       await deleteTursoDatabase(school.db_name);
     }
-
-    // Cache, active sessions, aur Master DB se school record remove karein
     const cacheKey = `${school.db_url || ''}::${school.db_token || ''}`;
     schoolClientCache.delete(cacheKey);
     await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [id] });
     await masterDb.execute({ sql: 'DELETE FROM super_schools WHERE id=?', args: [id] });
-
     res.json({ ok: 1, deletedDb: school.db_name || '' });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ============ SCHOOL BILLING & PAYMENT HISTORY ============
+app.get('/api/superadmin/billing', auth(['SuperAdmin']), async (req, res) => {
+  try {
+    const [scRes, payRes] = await Promise.all([
+      masterDb.execute('SELECT id, name, slug, admin_user, status, phone, email, address, monthly_fee, next_due_date, last_paid_date, last_alert_date FROM super_schools ORDER BY id ASC'),
+      masterDb.execute('SELECT * FROM school_payments ORDER BY id DESC LIMIT 500')
+    ]);
+    const alerts = computeBillingAlerts(scRes.rows);
+    res.json({ schools: scRes.rows, payments: payRes.rows, alerts });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/superadmin/billing/pay', auth(['SuperAdmin']), async (req, res) => {
+  try {
+    const { school_id, month, year, amount, paid_date, method, note, next_due_date, unlock_school } = req.body;
+    const scRes = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [school_id] });
+    if (!scRes.rows.length) return res.status(404).json({ error: 'School not found' });
+    const sc = scRes.rows[0];
+    const pDate = (paid_date || '').trim() || new Date().toISOString().slice(0, 10);
+    const nextDue = (next_due_date || '').trim() || addMonthsToDate(sc.next_due_date && sc.next_due_date > pDate ? sc.next_due_date : pDate, 1);
+
+    await masterDb.execute({
+      sql: 'INSERT INTO school_payments(school_id, school_name, month, year, amount, paid_date, method, note, next_due_after, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+      args: [sc.id, sc.name, month || '', String(year || new Date().getFullYear()), Number(amount) || 0, pDate, method || 'Cash', note || '', nextDue, new Date().toISOString()]
+    });
+    await masterDb.execute({
+      sql: `UPDATE super_schools SET last_paid_date=?, next_due_date=?, last_alert_date='', status=CASE WHEN ? THEN 'active' ELSE status END WHERE id=?`,
+      args: [pDate, nextDue, unlock_school ? 1 : 0, sc.id]
+    });
+    res.json({ ok: 1, next_due_date: nextDue });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/superadmin/billing/payment/:id', auth(['SuperAdmin']), async (req, res) => {
+  try { await masterDb.execute({ sql: 'DELETE FROM school_payments WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); }
+  catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/superadmin/billing/send-alerts', auth(['SuperAdmin']), async (req, res) => {
+  try {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const scRes = await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC');
+    const alerts = computeBillingAlerts(scRes.rows).filter(a => a.last_alert_date !== todayStr || req.body?.force);
+    if (!alerts.length) return res.json({ ok: 1, sent: 0, message: 'No pending new due alerts for today.' });
+
+    const rowsHtml = alerts.map(a => `<tr><td style="padding:8px;border:1px solid #ddd;"><b>${a.name}</b> (${a.slug})</td><td style="padding:8px;border:1px solid #ddd;">${a.due_date}</td><td style="padding:8px;border:1px solid #ddd;">Rs. ${a.monthly_fee}</td><td style="padding:8px;border:1px solid #ddd;color:${a.level==='overdue'?'#dc2626':'#d97706'};"><b>${a.level==='overdue'?`Overdue (${a.days}d)`:`Due in ${a.days}d`}</b></td><td style="padding:8px;border:1px solid #ddd;">${a.phone || '-'}</td></tr>`).join('');
+    await sendOwnerEmail(
+      `⚠️ SchoolHub Payment Due Alert (${alerts.length} School${alerts.length > 1 ? 's' : ''})`,
+      `<div style="font-family:Arial,sans-serif;max-width:650px;">
+        <h2 style="color:#19472F;">🔔 School Payment Reminder (${todayStr})</h2>
+        <p>In schools ki payment date aa gayi hai / guzar gayi hai aur abhi tak pay mark nahi hua:</p>
+        <table style="border-collapse:collapse;width:100%;font-size:13px;">
+          <thead><tr style="background:#FAF5E8;"><th style="padding:8px;border:1px solid #ddd;">School</th><th style="padding:8px;border:1px solid #ddd;">Due Date</th><th style="padding:8px;border:1px solid #ddd;">Fee</th><th style="padding:8px;border:1px solid #ddd;">Status</th><th style="padding:8px;border:1px solid #ddd;">Phone</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>`
+    );
+
+    for (const a of alerts) {
+      await masterDb.execute({ sql: 'UPDATE super_schools SET last_alert_date=? WHERE id=?', args: [todayStr, a.school_id] });
+    }
+    res.json({ ok: 1, sent: alerts.length, message: `Email alert sent to ${OWNER_EMAIL} for ${alerts.length} school(s)!` });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// ============ SUPPORT TICKETS (SCHOOL ADMIN <-> SUPER ADMIN) ============
+app.get('/api/support/tickets', auth(['Admin', 'SuperAdmin']), async (req, res) => {
+  try {
+    if (req.sess.role === 'SuperAdmin') {
+      const r = await masterDb.execute('SELECT * FROM support_tickets ORDER BY id DESC LIMIT 200');
+      return res.json(r.rows);
+    }
+    const r = await masterDb.execute({ sql: 'SELECT * FROM support_tickets WHERE school_id=? ORDER BY id DESC LIMIT 50', args: [req.sess.school_id] });
+    res.json(r.rows);
+  } catch (e) { res.json([]); }
+});
+
+app.post('/api/support/tickets', auth(['Admin']), async (req, res) => {
+  try {
+    const { subject, message, contact } = req.body;
+    if (!message || !message.trim()) return res.status(400).json({ error: 'Message is required' });
+    await masterDb.execute({
+      sql: 'INSERT INTO support_tickets(school_id, school_name, school_slug, sender_name, sender_role, contact, subject, message, status, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+      args: [req.sess.school_id, req.school?.name || 'School', req.school?.slug || '', req.sess.name || req.sess.user || 'Admin', 'Admin', (contact || req.school?.phone || '').trim(), (subject || 'General Help').trim(), message.trim(), 'open', new Date().toISOString()]
+    });
+    res.json({ ok: 1 });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/superadmin/tickets/:id', auth(['SuperAdmin']), async (req, res) => {
+  try {
+    const { status, admin_reply } = req.body;
+    await masterDb.execute({
+      sql: 'UPDATE support_tickets SET status=?, admin_reply=?, resolved_at=? WHERE id=?',
+      args: [status || 'resolved', admin_reply || '', status === 'resolved' ? new Date().toISOString() : null, req.params.id]
+    });
+    res.json({ ok: 1 });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 async function getSchoolDbById(schoolId) {
@@ -545,8 +881,11 @@ app.put('/api/superadmin/school/:id/students/:studentId', auth(['SuperAdmin']), 
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 app.put('/api/superadmin/password', auth(['SuperAdmin']), async (req, res) => {
-  try { await masterDb.execute({ sql: 'UPDATE super_schools SET admin_pass=? WHERE id=?', args: [bcrypt.hashSync(req.body.pass, 10), req.sess.id] }); res.json({ ok: 1 }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
+  try {
+    if (!req.body.pass || String(req.body.pass).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    await masterDb.execute({ sql: 'UPDATE super_schools SET admin_pass=? WHERE id=?', args: [bcrypt.hashSync(req.body.pass, 10), req.sess.id] });
+    res.json({ ok: 1 });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 app.get('/api/superadmin/school/:id/export-data', auth(['SuperAdmin']), async (req, res) => {
   try {
@@ -562,35 +901,6 @@ app.get('/api/superadmin/school/:id/export-data', auth(['SuperAdmin']), async (r
     res.json({ school, students: students.rows, teachers: teachers.rows, fees: fees.rows, salaries: salaries.rows, records: records.rows, teacher_attendance: teacherAtt.rows });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
-app.get('/api/superadmin/school/:id/export-full', auth(['SuperAdmin']), async (req, res) => {
-  try {
-    const { school, schoolDb } = await getSchoolDbById(req.params.id);
-    const [students, fees, records, teachers, salaries] = await Promise.all([
-      schoolDb.execute('SELECT * FROM students'), schoolDb.execute('SELECT * FROM fees'),
-      schoolDb.execute('SELECT * FROM records'), schoolDb.execute('SELECT * FROM teachers'), schoolDb.execute('SELECT * FROM salaries')
-    ]);
-    let csv = "--- STUDENTS ---\nID,Name,Class,Roll,CNIC,Parent,Phone,Joining Date,Portal Locked\n";
-    students.rows.forEach(s => { csv += `"${s.id}","${s.name}","${s.class}","${s.roll}","${s.cnic}","${s.parent_name}","${s.phone||''}","${s.joining_date||''}",${s.portalLocked}\n`; });
-    csv += "\n\n--- TEACHERS ---\nID,Name,Email,Phone,Joining Date\n";
-    teachers.rows.forEach(t => { csv += `"${t.id}","${t.name}","${t.email}","${t.phone||''}","${t.joining_date||''}"\n`; });
-    csv += "\n\n--- FEE RECORDS ---\nID,Student ID,Month,Year,Amount,Date,Received By\n";
-    fees.rows.forEach(f => { csv += `"${f.id}","${f.student_id}","${f.month}","${f.year}","${f.amount}","${f.date}","${f.received_by}"\n`; });
-    csv += "\n\n--- SALARIES ---\nID,Teacher,Month,Year,Amount,Date,Paid By\n";
-    salaries.rows.forEach(s => { csv += `"${s.id}","${s.teacher_name}","${s.month}","${s.year}","${s.amount}","${s.date}","${s.admin_name}"\n`; });
-    csv += "\n\n--- ALL RECORDS ---\nID,Type,Date,Class,Subject,Student ID,Data\n";
-    records.rows.forEach(r => { csv += `"${r.id}","${r.type}","${r.date}","${r.class}","${r.subject}","${r.student_id}","${r.data.replace(/"/g, '""')}"\n`; });
-    res.setHeader('Content-Type', 'text/csv'); res.setHeader('Content-Disposition', `attachment; filename="Full_Data_${school.name}.csv"`); res.send(csv);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-app.get('/api/superadmin/school/:id/export-students', auth(['SuperAdmin']), async (req, res) => {
-  try {
-    const { school, schoolDb } = await getSchoolDbById(req.params.id), students = await schoolDb.execute('SELECT * FROM students');
-    let csv = "ID,Student Name,Parent Name,Class,Roll No,Parent CNIC,Phone,Joining Date,Portal Status\n";
-    students.rows.forEach(s => { csv += `"${s.id}","${s.name}","${s.parent_name||'-'}","${s.class}","${s.roll||'-'}","${s.cnic||'-'}","${s.phone||'-'}","${s.joining_date||'-'}","${s.portalLocked?'Locked':'Active'}"\n`; });
-    res.setHeader('Content-Type', 'text/csv'); res.setHeader('Content-Disposition', `attachment; filename="Students_${school.name}.csv"`); res.send(csv);
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
-
 app.post('/api/superadmin/fix-all', auth(['SuperAdmin']), async (req, res) => {
   try {
     await initMaster().catch(() => {});
@@ -618,21 +928,15 @@ app.post('/api/superadmin/fix-all', auth(['SuperAdmin']), async (req, res) => {
           "UPDATE salaries SET teacher_name=(SELECT name FROM teachers WHERE teachers.id=salaries.teacher_id) WHERE teacher_id IS NOT NULL AND EXISTS(SELECT 1 FROM teachers WHERE teachers.id=salaries.teacher_id)"
         ];
         for (const sql of ops) { try { const r = await sdb.execute(sql); fixes += (r.rowsAffected || 0); } catch (e) {} }
-        try { const sts = await sdb.execute('SELECT id, cnic FROM students'); for (const st of sts.rows) { const clean = String(st.cnic || '').replace(/\D/g, '').slice(0, 13); if (clean !== (st.cnic || '')) { await sdb.execute({ sql: 'UPDATE students SET cnic=? WHERE id=?', args: [clean, st.id] }); fixes++; } } } catch (e) {}
-        try { const d = await sdb.execute(`DELETE FROM teacher_attendance WHERE id NOT IN (SELECT MAX(id) FROM teacher_attendance GROUP BY teacher_id, date)`); fixes += (d.rowsAffected || 0); } catch (e) {}
-        try { const recs = await sdb.execute('SELECT id, data FROM records'); for (const r of recs.rows) { try { JSON.parse(r.data); } catch (err) { await sdb.execute({ sql: 'DELETE FROM records WHERE id=?', args: [r.id] }); fixes++; } } } catch (e) {}
-        try { const sc = await sdb.execute('SELECT id, grading FROM school WHERE id=1'); if (sc.rows.length && sc.rows[0].grading) { try { JSON.parse(sc.rows[0].grading); } catch (err) { await sdb.execute('UPDATE school SET grading=NULL WHERE id=1'); fixes++; } } } catch (e) {}
-        try { const o1 = await sdb.execute('DELETE FROM fees WHERE student_id IS NOT NULL AND student_id NOT IN (SELECT id FROM students)'); const o2 = await sdb.execute('DELETE FROM records WHERE student_id IS NOT NULL AND student_id NOT IN (SELECT id FROM students)'); fixes += (o1.rowsAffected || 0) + (o2.rowsAffected || 0); } catch (e) {}
-        try { const adm = await sdb.execute('SELECT COUNT(*) c FROM admins'); if (!adm.rows[0].c) { await sdb.execute({ sql: 'INSERT INTO admins(user,name,pass,status) VALUES(?,?,?,?)', args: ['admin', 'Head Admin', bcrypt.hashSync('admin123', 10), 'active'] }); fixes++; } } catch (e) {}
         summary.push(`${s.name} (${s.slug}): Verified & repaired (${fixes} fixes applied)`);
         fixedCount++;
       } catch (e) { summary.push(`${s.name}: Skipped (${e.message})`); }
     }
-    res.json({ ok: 1, message: `All ${fixedCount} school(s) repaired with 0 errors!`, summary });
+    res.json({ ok: 1, message: `All ${fixedCount} school(s) repaired!`, summary });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ============ SCHOOL ROUTES (ALL USE req.db) ============
+// ============ SCHOOL ROUTES ============
 app.get('/api/school', async (req, res) => {
   try {
     const t = req.headers.authorization?.replace('Bearer ', '');
@@ -646,15 +950,34 @@ app.get('/api/school', async (req, res) => {
       }
     }
     if (!schoolRow) schoolRow = await resolveSchool(req);
-    if (!schoolRow) return res.status(404).json({ error: 'School not found! Check your School Code / Link.', name: 'School Not Found', logo: '' });
+    if (!schoolRow) {
+      return res.status(404).json({
+        error: 'School not found! Check your School Code / Link.',
+        name: 'School Not Found',
+        logo: '',
+        ownerSupport: { whatsapp: OWNER_WHATSAPP, email: OWNER_EMAIL }
+      });
+    }
     const schoolDb = await getSchoolClient(schoolRow);
     const r = await schoolDb.execute('SELECT * FROM school WHERE id=1');
-    const info = r.rows[0] || { name: schoolRow.name, logo: '', grading: null };
-    res.json({ ...info, slug: schoolRow.slug, status: schoolRow.status });
+    const info = r.rows[0] || { name: schoolRow.name, logo: '', grading: null, phone: '', email: '', address: '' };
+    res.json({
+      ...info,
+      phone: info.phone || schoolRow.phone || '',
+      email: info.email || schoolRow.email || '',
+      address: info.address || schoolRow.address || '',
+      slug: schoolRow.slug,
+      status: schoolRow.status,
+      ownerSupport: { whatsapp: OWNER_WHATSAPP, email: OWNER_EMAIL }
+    });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/school', auth(['Admin']), async (req, res) => {
+  const logo = String(req.body.logo || '');
+  if (logo && !/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(logo)) {
+    return res.status(400).json({ error: 'Invalid logo image format (only PNG/JPG/WEBP/GIF allowed)' });
+  }
   if (req.body.grading) {
     try {
       const curSc = await req.db.execute('SELECT grading FROM school WHERE id=1');
@@ -664,16 +987,27 @@ app.post('/api/school', auth(['Admin']), async (req, res) => {
       for (const r of oldTests.rows) { try { const d = JSON.parse(r.data); if (d && !d.gradingSnapshot) { d.gradingSnapshot = prevGrading; await req.db.execute({ sql: 'UPDATE records SET data=? WHERE id=?', args: [JSON.stringify(d), r.id] }); } } catch (e) {} }
     } catch (e) {}
   }
-  await req.db.execute({ sql: 'UPDATE school SET name=?, logo=?, grading=? WHERE id=1', args: [req.body.name, req.body.logo || '', req.body.grading ? JSON.stringify(req.body.grading) : null] });
-  if (req.body.name && req.school?.id) {
-    try { await masterDb.execute({ sql: 'UPDATE super_schools SET name=? WHERE id=?', args: [req.body.name, req.school.id] }); } catch (e) {}
+  const ph = String(req.body.phone || '').trim();
+  const em = String(req.body.email || '').trim();
+  const addr = String(req.body.address || '').trim();
+  await req.db.execute({
+    sql: 'UPDATE school SET name=?, logo=?, grading=?, phone=?, email=?, address=? WHERE id=1',
+    args: [req.body.name, logo, req.body.grading ? JSON.stringify(req.body.grading) : null, ph, em, addr]
+  });
+  if (req.school?.id) {
+    try {
+      await masterDb.execute({
+        sql: 'UPDATE super_schools SET name=COALESCE(NULLIF(?,\'\'),name), phone=?, email=?, address=? WHERE id=?',
+        args: [req.body.name || '', ph, em, addr, req.school.id]
+      });
+    } catch (e) {}
   }
   res.json({ ok: 1 });
 });
 
 app.put('/api/admins/me/password', auth(['Admin']), async (req, res) => {
   try {
-    if (!req.body.pass || req.body.pass.length < 4) return res.status(400).json({ error: 'Password must be at least 4 characters' });
+    if (!req.body.pass || req.body.pass.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
     await req.db.execute({ sql: 'UPDATE admins SET pass=? WHERE user=?', args: [bcrypt.hashSync(req.body.pass, 10), req.sess.user] });
     res.json({ ok: 1 });
   } catch (e) { res.status(500).json({ error: e.message }); }
@@ -695,7 +1029,6 @@ app.post('/api/notifications', auth(['Teacher', 'Admin']), async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ============ ADMIN MESSAGES & 5-FILE DOCUMENTS ============
 app.get('/api/messages', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
   try {
     let sql = 'SELECT * FROM school_messages';
@@ -729,7 +1062,8 @@ app.delete('/api/messages/:id', auth(['Admin']), async (req, res) => {
 
 function isAllowedDocType(fileName, mimeType) {
   const fn = String(fileName || '').toLowerCase(), mt = String(mimeType || '').toLowerCase();
-  if (mt.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)$/i.test(fn)) return true;
+  if (mt.includes('svg') || /\.svg$/i.test(fn)) return false; // Block SVG XSS
+  if (/^image\/(png|jpe?g|gif|webp|bmp)$/i.test(mt) || /\.(png|jpe?g|gif|webp|bmp)$/i.test(fn)) return true;
   if (mt === 'application/pdf' || /\.pdf$/i.test(fn)) return true;
   if (mt === 'application/msword' || mt === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || /\.(doc|docx)$/i.test(fn)) return true;
   return false;
@@ -759,7 +1093,7 @@ app.post('/api/documents', auth(['Admin']), async (req, res) => {
     const { title, file_name, mime_type, file_data, file_size, target } = req.body;
     if (!title || !title.trim()) return res.status(400).json({ error: 'Document title is required' });
     if (!file_name || !file_data) return res.status(400).json({ error: 'File is required' });
-    if (!isAllowedDocType(file_name, mime_type)) return res.status(400).json({ error: 'Only Image, PDF, or Word (.doc/.docx) files allowed' });
+    if (!isAllowedDocType(file_name, mime_type)) return res.status(400).json({ error: 'Only PNG/JPG/WEBP/GIF, PDF, or Word files allowed' });
     if (String(file_data).length > 7 * 1024 * 1024) return res.status(400).json({ error: 'File too large! Max 5MB allowed per file.' });
     const existing = await req.db.execute('SELECT id, title, file_name, mime_type, target, created_at FROM school_documents ORDER BY id DESC');
     if (existing.rows.length >= 5) return res.status(409).json({ error: 'Maximum 5 documents allowed. Select which document to replace.', limitReached: true, existing: existing.rows });
@@ -776,7 +1110,7 @@ app.put('/api/documents/:id', auth(['Admin']), async (req, res) => {
     const { title, file_name, mime_type, file_data, file_size, target } = req.body;
     if (!title || !title.trim()) return res.status(400).json({ error: 'Document title is required' });
     if (!file_name || !file_data) return res.status(400).json({ error: 'File is required' });
-    if (!isAllowedDocType(file_name, mime_type)) return res.status(400).json({ error: 'Only Image, PDF, or Word (.doc/.docx) files allowed' });
+    if (!isAllowedDocType(file_name, mime_type)) return res.status(400).json({ error: 'Only PNG/JPG/WEBP/GIF, PDF, or Word files allowed' });
     if (String(file_data).length > 7 * 1024 * 1024) return res.status(400).json({ error: 'File too large! Max 5MB allowed per file.' });
     const uploadedBy = req.sess.name || req.sess.user || 'Admin';
     await req.db.execute({
@@ -865,7 +1199,6 @@ app.post('/api/salaries', auth(['Admin']), async (req, res) => {
 app.put('/api/salaries/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'UPDATE salaries SET amount=?, date=? WHERE id=?', args: [req.body.amount, req.body.date, req.params.id] }); res.json({ ok: 1 }); });
 app.delete('/api/salaries/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'DELETE FROM salaries WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); });
 
-// Students & Promotion History
 app.get('/api/students', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
   if (req.sess.role === 'Parent') { const r = await req.db.execute({ sql: 'SELECT * FROM students WHERE cnic=?', args: [req.sess.cnic] }); return res.json(r.rows); }
   const q = req.query.class ? { sql: 'SELECT * FROM students WHERE class=? ORDER BY name', args: [req.query.class] } : { sql: 'SELECT * FROM students ORDER BY class,name' };
@@ -940,7 +1273,6 @@ app.post('/api/fees', auth(['Admin']), async (req, res) => {
 app.put('/api/fees/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'UPDATE fees SET amount=?, date=? WHERE id=?', args: [req.body.amount, req.body.date, req.params.id] }); res.json({ ok: 1 }); });
 app.delete('/api/fees/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'DELETE FROM fees WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); });
 
-// ============ RECORDS ============
 app.post('/api/records', auth(['Teacher']), async (req, res) => {
   const bodyObj = (!Array.isArray(req.body) && req.body && Array.isArray(req.body.items)) ? req.body : null;
   const items = bodyObj ? bodyObj.items : (Array.isArray(req.body) ? req.body : [req.body]);
@@ -1008,15 +1340,14 @@ app.put('/api/records/:id', auth(['Admin']), async (req, res) => { const { date,
 app.delete('/api/records/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'DELETE FROM records WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); });
 
 app.post('/api/verify-admin', auth(['Teacher', 'Admin']), async (req, res) => {
-  const ip = req.ip || 'ip';
-  if (!checkRateLimit(ip)) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes.' });
+  const ip = getClientIp(req);
+  if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes.' });
   try {
-    if (await isValidAdminPassword(req.db, req.body.password)) { loginAttempts.delete(ip); return res.json({ ok: 1 }); }
-    recordFailedLogin(ip); res.status(401).json({ error: 'Ghalat Admin Password' });
+    if (await isValidAdminPassword(req.db, req.body.password)) { await clearFailedLogin(ip); return res.json({ ok: 1 }); }
+    await recordFailedLogin(ip); res.status(401).json({ error: 'Ghalat Admin Password' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// SUBJECTS
 app.get('/api/subjects', auth(['Admin', 'Teacher']), async (req, res) => {
   try {
     const custom = await req.db.execute('SELECT * FROM custom_subjects'), deleted = await req.db.execute('SELECT * FROM deleted_default_subjects'), renamed = await req.db.execute('SELECT * FROM renamed_default_subjects');

@@ -571,3 +571,326 @@ window.doSuperAdminLogin=async()=>{const user=$('#sa-user').value,pass=$('#sa-pa
   if(String(sess.role||'').toLowerCase()!=='parent')await loadAllSubjects();
   if(sess.role==='Admin')adminPanel();else if(sess.role==='Teacher')teacherPanel();else if(String(sess.role||'').toLowerCase()==='parent')parentPanel();else if(sess.role==='SuperAdmin')superAdminPanel();
 })();
+// ============================================================
+// ADD-ON: CONTACT, SUPPORT TICKETS, BILLING, TURSO DELETE & GMAIL OTP
+// ============================================================
+(function () {
+  const escSafe = s => String(s ?? '').replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
+
+  function injectLoginSupport(s) {
+    const card = document.querySelector('.login-card');
+    if (!card || card.querySelector('#sh-owner-support')) return;
+    const data = s || window.schoolData || {};
+    const wrap = document.createElement('div');
+    wrap.id = 'sh-owner-support';
+    wrap.innerHTML = `${(data.phone || data.email || data.address) ? `<div style="margin-top:14px;padding:10px;border-radius:12px;background:#FAF5E8;border:1px solid #EAE0C8;font-size:12px;text-align:left;"><b>🏫 School Contact:</b>${data.phone ? `<div>📞 <a href="tel:${escSafe(data.phone)}" style="color:var(--theme-mid);font-weight:700;">${escSafe(data.phone)}</a></div>` : ''}${data.email ? `<div>✉️ ${escSafe(data.email)}</div>` : ''}${data.address ? `<div>📍 ${escSafe(data.address)}</div>` : ''}</div>` : ''}<div style="margin-top:14px;padding-top:12px;border-top:1px dashed #E2D9C2;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><a href="https://wa.me/923165090716?text=${encodeURIComponent('Assalam-o-Alaikum, mujhe SchoolHub Portal ke mutabiq support chahiye.')}" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 12px;border-radius:50px;background:#25D366;color:#fff;font-size:12px;font-weight:700;">💬 WhatsApp Support</a><a href="mailto:syedali5582@gmail.com?subject=SchoolHub%20Support" style="text-decoration:none;padding:7px 12px;border-radius:50px;background:var(--theme-tint);color:var(--theme-mid);font-size:12px;font-weight:700;border:1px solid var(--gold-primary);">✉️ Email Support</a></div>`;
+    card.appendChild(wrap);
+  }
+
+  new MutationObserver(() => {
+    if (document.querySelector('.login-card') && !document.querySelector('#sh-owner-support')) {
+      injectLoginSupport(window.schoolData);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+
+  const _origLoadBgLogo = loadBgLogo;
+  loadBgLogo = async function () {
+    const s = await _origLoadBgLogo();
+    if (s) {
+      window.schoolData.phone = s.phone || '';
+      window.schoolData.email = s.email || '';
+      window.schoolData.address = s.address || '';
+    }
+    return s;
+  };
+  if (token) loadBgLogo().catch(() => {});
+
+  const _origShowLogin = showLogin;
+  showLogin = async function () {
+    await _origShowLogin();
+    injectLoginSupport(window.schoolData);
+  };
+
+  // ---- ADMIN PANEL: SUPPORT TAB + CONTACT SETTINGS ----
+  const _origAdminPanel = adminPanel;
+  adminPanel = async function () {
+    await _origAdminPanel();
+    const menu = document.querySelector('.sidebar-menu');
+    const settingsItem = Array.from(document.querySelectorAll('.sidebar-item')).find(x => x.textContent.includes('Settings'));
+    if (menu && settingsItem && !Array.from(document.querySelectorAll('.sidebar-item')).some(x => x.textContent.includes('Help & Support'))) {
+      const sp = document.createElement('div');
+      sp.className = 'sidebar-item';
+      sp.innerHTML = '🆘 Help & Support';
+      sp.onclick = function () { aTab('Support', sp); };
+      menu.insertBefore(sp, settingsItem);
+    }
+  };
+
+  const _origATab = aTab;
+  aTab = async function (name, el) {
+    if (name === 'Support') {
+      $$('.sidebar-item').forEach(t => t.classList.remove('active'));
+      if (el) el.classList.add('active');
+      return loadAdminSupportTab();
+    }
+    if (name === 'Settings') {
+      $$('.sidebar-item').forEach(t => t.classList.remove('active'));
+      if (el) el.classList.add('active');
+      const b = $('#a-body'); b.innerHTML = 'Loading...';
+      const s = await call('GET', '/school'), cp = getPrintSize();
+      b.innerHTML = `<div class="card"><h2>⚙️ School Settings</h2><label>School Name</label><input id="sc-name" class="custom-input" value="${escSafe(s.name)}" placeholder="School Name"><div class="row"><div><label>School Phone / WhatsApp</label><input id="sc-phone" class="custom-input" value="${escSafe(s.phone || '')}" placeholder="e.g. 03001234567"></div><div><label>School Email (Optional)</label><input id="sc-email" class="custom-input" value="${escSafe(s.email || '')}" placeholder="school@example.com"></div></div><label>Mailing Address (Optional)</label><input id="sc-address" class="custom-input" value="${escSafe(s.address || '')}" placeholder="Optional street / city address"><label>Logo:</label><input type="file" id="sc-logo" accept="image/png,image/jpeg,image/webp,image/gif"><label style="margin-top:10px;">Default Print Size:</label><select id="sc-print-size" class="custom-select" onchange="setPrintSize(this.value);toast('Saved!')"><option value="a4" ${cp === 'a4' ? 'selected' : ''}>📄 A4 Paper</option><option value="a5" ${cp === 'a5' ? 'selected' : ''}>📄 A5 Paper</option><option value="80mm" ${cp === '80mm' ? 'selected' : ''}>🧾 Thermal 80mm</option><option value="58mm" ${cp === '58mm' ? 'selected' : ''}>🧾 Thermal 58mm</option></select><button onclick="saveSettings()" style="margin-top:15px;">Save Settings</button><h3 style="margin-top:30px;">Change My Password</h3><div class="row"><input id="new-pass" class="custom-input" type="password" placeholder="New Password (min 6 chars)" ${NAP}><button class="green" onclick="resetMyAdminPass()">Update Password</button></div></div>`;
+      return;
+    }
+    return _origATab(name, el);
+  };
+
+  saveSettings = async function () {
+    const name = $('#sc-name').value;
+    const phone = $('#sc-phone')?.value.trim() || '';
+    const email = $('#sc-email')?.value.trim() || '';
+    const address = $('#sc-address')?.value.trim() || '';
+    const file = $('#sc-logo').files[0];
+    const logo = file ? await new Promise(r => { const fr = new FileReader(); fr.onload = e => r(e.target.result); fr.readAsDataURL(file); }) : (await call('GET', '/school')).logo;
+    await call('POST', '/school', { name, logo, phone, email, address, grading: window.grading });
+    window.schoolData = { ...window.schoolData, name, logo, phone, email, address };
+    loadBgLogo();
+    toast('Saved');
+    adminPanel();
+  };
+
+  resetMyAdminPass = async function () {
+    const p = $('#new-pass').value;
+    if (!p || p.length < 6) return toast('Min 6 chars', 'error');
+    await call('PUT', '/admins/me/password', { pass: p });
+    $('#new-pass').value = '';
+    toast('Updated!');
+  };
+
+  async function loadAdminSupportTab() {
+    const b = $('#a-body'); b.innerHTML = 'Loading...';
+    const tickets = await call('GET', '/support/tickets', undefined, true).catch(() => []);
+    b.innerHTML = `<div class="card"><h2>🆘 Help & Support</h2>
+      <div style="background:#FAF5E8;border:1px solid #EAE0C8;border-radius:12px;padding:12px 14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div><b>Direct Software Support:</b><div style="font-size:12.5px;color:#64748b;">WhatsApp: +923165090716 • Email: syedali5582@gmail.com</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;"><a href="https://wa.me/923165090716" target="_blank" class="share-btn wa" style="text-decoration:none;padding:7px 14px!important;">💬 WhatsApp</a><a href="mailto:syedali5582@gmail.com" class="share-btn copy" style="text-decoration:none;padding:7px 14px!important;">✉️ Gmail</a></div>
+      </div>
+      <h3>📩 Send Message / Ticket to Super Admin</h3>
+      <div class="row theme-filter-bar"><input id="tk-sub" class="custom-input" placeholder="Subject (e.g. Fee Issue / Help)"><input id="tk-con" class="custom-input" value="${escSafe(window.schoolData.phone || '')}" placeholder="Your Contact Number"></div>
+      <textarea id="tk-msg" class="custom-input" rows="3" placeholder="Apna masla ya sawaal likhein..."></textarea>
+      <button class="green" onclick="submitSupportTicket()">📤 Send Ticket</button>
+      <h3 style="margin-top:22px;">My Tickets (${tickets.length})</h3>
+      ${tickets.length ? tickets.map(t => `<div class="doc-card" style="display:block;"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;"><b>${escSafe(t.subject)}</b><span class="badge ${t.status === 'resolved' ? 'ok' : 'leave'}">${t.status === 'resolved' ? '✅ Resolved' : '⏳ Open'}</span></div><div style="font-size:13.5px;margin:6px 0;">${escSafe(t.message)}</div>${t.admin_reply ? `<div style="background:#EEF6F0;padding:8px 10px;border-radius:8px;font-size:13px;margin-top:6px;"><b>🛡️ Reply:</b> ${escSafe(t.admin_reply)}</div>` : ''}<small style="color:#64748b;">${(t.created_at || '').replace('T', ' ').slice(0, 16)}</small></div>`).join('') : '<div class="msg info">No tickets sent yet.</div>'}</div>`;
+  }
+
+  window.submitSupportTicket = async () => {
+    const subject = $('#tk-sub').value.trim(), message = $('#tk-msg').value.trim(), contact = $('#tk-con').value.trim();
+    if (!message) return toast('Write your message', 'error');
+    await call('POST', '/support/tickets', { subject, message, contact });
+    toast('Ticket sent to Super Admin!');
+    loadAdminSupportTab();
+  };
+
+  // ---- PARENT PANEL: SHOW SCHOOL CONTACT ----
+  const _origParentPanel = parentPanel;
+  parentPanel = async function () {
+    await _origParentPanel();
+    const d = window.schoolData || {};
+    if ((d.phone || d.email || d.address) && $('#p-body') && !$('#p-school-contact')) {
+      const c = document.createElement('div');
+      c.id = 'p-school-contact';
+      c.className = 'card';
+      c.innerHTML = `<h3>📞 School Contact & Support</h3>${d.phone ? `<p><b>Phone / WhatsApp:</b> <a href="tel:${escSafe(d.phone)}">${escSafe(d.phone)}</a></p>` : ''}${d.email ? `<p><b>Email:</b> ${escSafe(d.email)}</p>` : ''}${d.address ? `<p><b>Mailing Address:</b> ${escSafe(d.address)}</p>` : ''}`;
+      $('#p-body').appendChild(c);
+    }
+  };
+
+  // ---- SUPER ADMIN: BILLING, DUE ALERTS, TICKETS, TURSO DELETE & GMAIL OTP ----
+  function buildBillingAlertBanner(alerts) {
+    if (!alerts || !alerts.length) return '';
+    return `<div class="card" style="border:2px solid #dc2626;background:linear-gradient(135deg,#FEF2F2 0%,#FFFBEB 100%);margin-bottom:18px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <h3 class="m0" style="color:#991B1B;">🔔 Payment Due Alerts (${alerts.length})</h3>
+        <button class="red btn-xs" onclick="sendBillingAlertsEmail()">✉️ Email Alert to Gmail</button>
+      </div>
+      ${alerts.map(a => {
+        const waNum = String(a.phone || '').replace(/\D/g, '').replace(/^0/, '92');
+        const waMsg = `Assalam-o-Alaikum, aapke school "${a.name}" ki SchoolHub monthly fee (Rs. ${a.monthly_fee}) due date (${a.due_date}) aa gayi hai. Meherbani farma kar payment clear kar dein.`;
+        return `<div class="doc-card" style="border-color:${a.level === 'overdue' ? '#FCA5A5' : '#FCD34D'};">
+          <div>
+            <span class="badge ${a.level === 'overdue' ? 'lock' : 'leave'}">${a.level === 'overdue' ? `⚠️ Overdue (${a.days} din guzar gaye)` : (a.days === 0 ? '⏰ Aaj Due Date hai!' : `⏳ ${a.days} din baad due`)}</span>
+            <b style="margin-left:6px;">${escSafe(a.name)}</b> <small>(${escSafe(a.slug)})</small>
+            <div style="font-size:12.5px;color:#475569;margin-top:4px;">Due Date: <b>${escSafe(a.due_date)}</b> • Fee: <b>Rs. ${a.monthly_fee}</b> • Last Paid: ${escSafe(a.last_paid_date)}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="green btn-xs" onclick="openPaySchoolModal(${a.school_id})">💵 Pay Now</button>
+            ${waNum ? `<a href="https://wa.me/${waNum}?text=${encodeURIComponent(waMsg)}" target="_blank" class="share-btn wa" style="text-decoration:none;padding:5px 10px!important;font-size:12px!important;">💬 Remind</a>` : ''}
+            ${a.status === 'active' ? `<button class="red btn-xs" onclick="toggleSchoolStatus(${a.school_id},'active')">🔒 Lock</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  superAdminPanel = async function () {
+    loadUserTheme();
+    render(`<div class="app-container"><div class="sidebar"><div class="sidebar-header"><h2 class="m0">Super Admin</h2><small style="color:#E5C878;display:block;text-align:center;font-size:12px;">🛡️ Master Control</small>${sidebarThemeControlHtml()}</div><div class="sidebar-menu"><div class="sidebar-item active" onclick="saTab('Schools',this)">🏫 Schools & DBs</div><div class="sidebar-item" onclick="saTab('Billing',this)">💳 Billing & History</div><div class="sidebar-item" onclick="saTab('Tickets',this)">🆘 Support Tickets</div><div class="sidebar-item" onclick="saTab('Settings',this)">⚙️ My Settings</div></div><div class="sidebar-footer"><button class="gray w-100" onclick="logout()">Logout</button></div></div><div class="main-content" id="sa-body"></div></div>`);
+    saTab('Schools');
+  };
+
+  const _origSaTab = saTab;
+  saTab = async function (name, el) {
+    if (name === 'Settings') return _origSaTab(name, el);
+    $$('.sidebar-item').forEach(t => t.classList.remove('active'));
+    if (el) el.classList.add('active');
+    const b = $('#sa-body'); b.innerHTML = 'Loading...';
+
+    if (name === 'Schools') {
+      try {
+        const [sc, bill] = await Promise.all([call('GET', '/superadmin/schools'), call('GET', '/superadmin/billing').catch(() => ({ alerts: [] }))]);
+        window._saSchools = sc;
+        b.innerHTML = `${buildBillingAlertBanner(bill.alerts)}<div class="card"><h2>🏫 Schools & Turso Databases (${sc.length})</h2><div class="row" style="margin-bottom:15px;"><button class="green" onclick="openAddSchoolForm()">➕ Add New School (Auto DB)</button><button class="red" onclick="fixAllErrors()">🔧 Fix All Errors</button></div><div id="sa-fix-report"></div><div class="table-wrap"><table><tr><th>School & Contact</th><th>Turso DB</th><th>Portal Link</th><th>Billing / Status</th><th>Actions</th></tr>${sc.map(s => {
+          const sl = s.slug || 'default', lk = `${location.origin}/?school=${encodeURIComponent(sl)}`;
+          return `<tr>
+            <td><b>${escSafe(s.name)}</b><br><span class="badge info">Code: ${escSafe(sl)}</span>${s.phone ? `<div style="font-size:11.5px;color:#475569;margin-top:4px;">📞 ${escSafe(s.phone)}</div>` : ''}${s.address ? `<div style="font-size:11px;color:#64748b;">📍 ${escSafe(s.address)}</div>` : ''}</td>
+            <td><b>DB:</b> ${escSafe(s.db_name || '-')}<br><small style="color:#64748b;word-break:break-all;">${escSafe(s.db_url || 'Local')}</small></td>
+            <td><small style="word-break:break-all;color:var(--theme-mid);font-weight:600;">${escSafe(lk)}</small><div style="display:flex;gap:4px;margin-top:4px;"><button class="btn-xs" onclick="copySchoolLink('${escSafe(sl)}')">📋 Copy</button><a href="${escSafe(lk)}" target="_blank" class="badge ok" style="text-decoration:none;">🔗 Open</a></div></td>
+            <td><span class="badge ${s.status === 'active' ? 'ok' : 'lock'}">${s.status === 'active' ? 'Active' : 'Locked'}</span>${sl !== 'default' ? `<div style="font-size:11.5px;margin-top:5px;">Fee: <b>Rs. ${s.monthly_fee || 0}</b><br>Due: <b>${escSafe(s.next_due_date || '-')}</b><br>Last: ${escSafe(s.last_paid_date || '-')}</div>` : ''}</td>
+            <td style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button class="btn-xs" onclick="editSchoolModal(${s.id})">✏️</button>
+              ${sl !== 'default' ? `<button class="green btn-xs" onclick="openPaySchoolModal(${s.id})">💵 Pay</button>` : ''}
+              <button class="${s.status === 'active' ? 'red' : 'green'} btn-xs" onclick="toggleSchoolStatus(${s.id},'${s.status}')">${s.status === 'active' ? '🔒 Lock' : '🔓 Unlock'}</button>
+              <button class="btn-xs" onclick="openSchoolTeachers(${s.id},'${escSafe(s.name)}')">👨‍🏫 Teachers</button>
+              <button class="btn-xs" onclick="openSchoolStudents(${s.id},'${escSafe(s.name)}')">🎓 Students</button>
+              <button class="btn-xs" onclick="downloadSchoolFullData(${s.id},'${escSafe(s.name)}')">📥 Full</button>
+              <button class="btn-xs" onclick="downloadSchoolStudents(${s.id},'${escSafe(s.name)}')">📥 Students</button>
+              ${sl !== 'default' ? `<button class="red btn-xs" onclick="deleteSchoolFromSuperAdmin(${s.id},'${escSafe(s.name)}','${escSafe(s.db_name || '')}')">🗑️ Delete</button>` : ''}
+            </td>
+          </tr><tr><td colspan="5" style="background:#f8fafc;padding:10px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>Admins — ${escSafe(s.name)}</b><button class="green btn-xs" onclick="openAddSchoolAdmin(${s.id})">➕ Add Admin</button></div><div id="school-admins-${s.id}" style="display:flex;gap:10px;flex-wrap:wrap;">Loading...</div></td></tr>`;
+        }).join('')}</table></div></div>`;
+        sc.forEach(s => loadSchoolAdmins(s.id));
+      } catch (e) { b.innerHTML = '<div class="msg error">Failed.</div>'; }
+    } else if (name === 'Billing') {
+      try {
+        const d = await call('GET', '/superadmin/billing');
+        window._saSchools = d.schools; window._saPayments = d.payments;
+        const totCol = (d.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const ov = (d.alerts || []).filter(a => a.level === 'overdue').length;
+        b.innerHTML = `${buildBillingAlertBanner(d.alerts)}
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <h2 class="m0">💳 School Billing & Payment History</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn-xs" onclick="sendBillingAlertsEmail(true)">✉️ Send Due Email Alert</button>
+              <button class="btn-export" onclick="exportBillingHistory()">📥 Export History</button>
+            </div>
+          </div>
+          <div class="stat-summary-bar">
+            <div class="stat-chip"><small>Total Collected</small><b>Rs. ${totCol.toLocaleString()}</b></div>
+            <div class="stat-chip"><small>Total Payments</small><b>${d.payments.length}</b></div>
+            <div class="stat-chip"><small>Overdue Schools</small><b style="color:#dc2626;">${ov}</b></div>
+          </div>
+          <h3>🏫 Schools Subscription Status</h3>
+          <div class="table-wrap"><table><tr><th>School</th><th>Monthly Fee</th><th>Next Due Date</th><th>Last Paid</th><th>Status</th><th>Action</th></tr>
+          ${d.schools.filter(s => s.slug !== 'default').map(s => `<tr><td><b>${escSafe(s.name)}</b> (${escSafe(s.slug)})</td><td>Rs. ${s.monthly_fee || 0}</td><td><b>${escSafe(s.next_due_date || '-')}</b></td><td>${escSafe(s.last_paid_date || '-')}</td><td><span class="badge ${s.status === 'active' ? 'ok' : 'lock'}">${s.status}</span></td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button class="green btn-xs" onclick="openPaySchoolModal(${s.id})">💵 Record Payment</button><button class="btn-xs" onclick="editSchoolModal(${s.id})">✏️ Fee/Due</button></td></tr>`).join('') || '<tr><td colspan="6">No client schools yet</td></tr>'}
+          </table></div>
+          <h3 style="margin-top:20px;">📜 Complete Payment History</h3>
+          <div class="row theme-filter-bar"><select id="bill-filter-school" class="custom-select" onchange="filterBillingHistory()"><option value="">All Schools</option>${d.schools.filter(s => s.slug !== 'default').map(s => `<option value="${s.id}">${escSafe(s.name)}</option>`).join('')}</select></div>
+          <div id="bill-history-table"></div>
+        </div>`;
+        filterBillingHistory();
+      } catch (e) { b.innerHTML = '<div class="msg error">Failed to load billing.</div>'; }
+    } else if (name === 'Tickets') {
+      const tks = await call('GET', '/support/tickets').catch(() => []);
+      window._saTickets = tks;
+      b.innerHTML = `<div class="card"><h2>🆘 School Support Tickets (${tks.length})</h2>
+      ${tks.length ? tks.map(t => `<div class="doc-card" style="display:block;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <div><span class="badge info">${escSafe(t.school_name)} (${escSafe(t.school_slug)})</span> <b style="margin-left:6px;">${escSafe(t.subject)}</b></div>
+          <span class="badge ${t.status === 'resolved' ? 'ok' : 'leave'}">${t.status === 'resolved' ? '✅ Resolved' : '⏳ Open'}</span>
+        </div>
+        <div style="font-size:13.5px;margin:8px 0;">${escSafe(t.message)}</div>
+        <div style="font-size:12px;color:#64748b;">By: ${escSafe(t.sender_name)} • Contact: ${escSafe(t.contact || '-')} • ${(t.created_at || '').replace('T', ' ').slice(0, 16)}</div>
+        ${t.admin_reply ? `<div style="background:#EEF6F0;padding:8px;border-radius:8px;margin-top:8px;font-size:12.5px;"><b>Your Reply:</b> ${escSafe(t.admin_reply)}</div>` : ''}
+        <div style="margin-top:8px;display:flex;gap:8px;"><button class="green btn-xs" onclick="replySupportTicket(${t.id})">💬 Reply / Resolve</button></div>
+      </div>`).join('') : '<div class="msg info">No support tickets yet.</div>'}</div>`;
+    }
+  };
+
+  window.filterBillingHistory = () => {
+    const sid = $('#bill-filter-school')?.value || '';
+    const rows = (window._saPayments || []).filter(p => !sid || String(p.school_id) === String(sid));
+    window._saFilteredPayments = rows;
+    $('#bill-history-table').innerHTML = `<div class="table-wrap"><table><tr><th>Date</th><th>School</th><th>Month / Year</th><th>Amount</th><th>Method</th><th>Next Due</th><th>Note</th><th>Del</th></tr>
+    ${rows.map(p => `<tr><td>${escSafe(p.paid_date)}</td><td><b>${escSafe(p.school_name)}</b></td><td>${escSafe(p.month)} ${escSafe(p.year)}</td><td><b>Rs. ${p.amount}</b></td><td><span class="badge info">${escSafe(p.method)}</span></td><td>${escSafe(p.next_due_after || '-')}</td><td>${escSafe(p.note || '-')}</td><td><button class="red btn-xs" onclick="deleteBillingPayment(${p.id})">🗑️</button></td></tr>`).join('') || '<tr><td colspan="8">No payment history</td></tr>'}</table></div>`;
+  };
+  window.exportBillingHistory = () => { const r = window._saFilteredPayments || window._saPayments || []; openExportModal('School Payment History', [['Total', String(r.length)]], ['Paid Date', 'School', 'Month', 'Year', 'Amount', 'Method', 'Next Due', 'Note'], r.map(p => [p.paid_date, p.school_name, p.month, p.year, `Rs. ${p.amount}`, p.method, p.next_due_after || '-', p.note || '-']), 'SchoolHub_Billing_History'); };
+  window.openPaySchoolModal = id => {
+    const s = (window._saSchools || []).find(x => x.id === id); if (!s) return;
+    const cm = MONTHS[new Date().getMonth()], cy = new Date().getFullYear();
+    openModalBox(`<h3 style="margin-top:0;">💵 Record Payment — ${escSafe(s.name)}</h3>
+      <label>Month</label><select id="bp-m" class="custom-select">${MONTHS.map(m => `<option ${m === cm ? 'selected' : ''}>${m}</option>`).join('')}</select>
+      <label>Year</label><input id="bp-y" type="number" class="custom-input" value="${cy}">
+      <label>Amount (Rs.)</label><input id="bp-a" type="number" class="custom-input" value="${s.monthly_fee || 0}">
+      <label>Paid Date</label><input id="bp-d" type="date" class="custom-input" value="${today()}">
+      <label>Method</label><select id="bp-method" class="custom-select"><option>JazzCash</option><option>EasyPaisa</option><option>Bank Transfer</option><option>Cash</option></select>
+      <label>Next Due Date (leave empty for +1 month auto)</label><input id="bp-next" type="date" class="custom-input">
+      <label>Note (Optional)</label><input id="bp-note" class="custom-input" placeholder="e.g. Trx ID / Remarks">
+      ${s.status === 'locked' ? `<label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;"><input type="checkbox" id="bp-unlock" checked> Auto Unlock School Portal</label>` : ''}
+      <button class="green w-100" onclick="submitSchoolPayment(${id})">✅ Save Payment</button>
+      <button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:6px;">Cancel</button>`, '440px');
+  };
+  window.submitSchoolPayment = async id => {
+    const payload = { school_id: id, month: $('#bp-m').value, year: $('#bp-y').value, amount: $('#bp-a').value, paid_date: $('#bp-d').value, method: $('#bp-method').value, next_due_date: $('#bp-next').value, note: $('#bp-note').value, unlock_school: !!$('#bp-unlock')?.checked };
+    const r = await call('POST', '/superadmin/billing/pay', payload);
+    $('.modal-overlay').remove(); toast(`✅ Payment Saved! Next Due: ${r.next_due_date}`);
+    const activeTab = $('.sidebar-item.active')?.textContent || '';
+    saTab(activeTab.includes('Billing') ? 'Billing' : 'Schools');
+  };
+  window.deleteBillingPayment = id => confirmModal('Delete Payment', 'Remove this payment record?', async () => { await call('DELETE', `/superadmin/billing/payment/${id}`); toast('Deleted'); saTab('Billing'); });
+  window.sendBillingAlertsEmail = async (force = false) => { toast('Sending email alert...', 'info'); try { const r = await call('POST', '/superadmin/billing/send-alerts', { force }); toast(r.message || 'Done!', 'info'); } catch (e) {} };
+  window.replySupportTicket = id => {
+    const t = (window._saTickets || []).find(x => x.id === id); if (!t) return;
+    openModalBox(`<h3 style="margin-top:0;">💬 Reply Ticket — ${escSafe(t.school_name)}</h3>
+      <p style="font-size:13px;color:#64748b;">${escSafe(t.message)}</p>
+      <textarea id="tk-reply" class="custom-input" rows="3" placeholder="Reply to school admin...">${escSafe(t.admin_reply || '')}</textarea>
+      <select id="tk-status" class="custom-select"><option value="resolved" ${t.status === 'resolved' ? 'selected' : ''}>✅ Resolved</option><option value="open" ${t.status === 'open' ? 'selected' : ''}>⏳ Keep Open</option></select>
+      <button class="green w-100" onclick="saveTicketReply(${id})">Save Reply</button>
+      <button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:6px;">Cancel</button>`, '440px');
+  };
+  window.saveTicketReply = async id => { await call('PUT', `/superadmin/tickets/${id}`, { admin_reply: $('#tk-reply').value.trim(), status: $('#tk-status').value }); $('.modal-overlay').remove(); toast('Updated!'); saTab('Tickets'); };
+
+  window.editSchoolModal = id => { const s = (window._saSchools || []).find(x => x.id === id); if (s) openModalBox(`<h3 style="margin-top:0;">✏️ Edit School</h3><label>School Name</label><input id="ed-sc-name" class="custom-input" value="${escSafe(s.name)}"><label>School Code (URL Slug)</label><input id="ed-sc-slug" class="custom-input" value="${escSafe(s.slug || '')}"><label>Phone</label><input id="ed-sc-phone" class="custom-input" value="${escSafe(s.phone || '')}"><label>Monthly Fee (Rs.)</label><input id="ed-sc-fee" type="number" class="custom-input" value="${s.monthly_fee || 0}"><label>Next Due Date</label><input id="ed-sc-due" type="date" class="custom-input" value="${escSafe(s.next_due_date || '')}"><button class="green w-100" onclick="saveSchoolEdit(${id})">Save</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:6px;">Cancel</button>`, '420px'); };
+  window.saveSchoolEdit = async id => { const name = $('#ed-sc-name').value.trim(), slug = $('#ed-sc-slug').value.trim(), phone = $('#ed-sc-phone').value.trim(), monthly_fee = $('#ed-sc-fee').value, next_due_date = $('#ed-sc-due').value; if (!name || !slug) return toast('Required', 'error'); await call('PUT', `/superadmin/school/${id}`, { name, slug, phone, monthly_fee, next_due_date }); $('.modal-overlay').remove(); toast('Updated!'); const activeTab = $('.sidebar-item.active')?.textContent || ''; saTab(activeTab.includes('Billing') ? 'Billing' : 'Schools'); };
+  openAddSchoolForm = function () {
+    openModalBox(`<h3 style="margin-top:0;">🏫 Add New School (Auto Turso DB)</h3>
+    <input id="school-name" class="custom-input" placeholder="School Name (e.g. Al-Fajar School)" oninput="if(!$('#school-slug').dataset.edited)$('#school-slug').value=this.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')">
+    <input id="school-slug" class="custom-input" placeholder="School Code / Link (e.g. alfajar)" oninput="this.dataset.edited='1'">
+    <input id="school-phone" class="custom-input" placeholder="School Phone / WhatsApp (Optional)">
+    <div class="row" style="margin-bottom:0;"><input id="school-fee" type="number" class="custom-input" placeholder="Monthly Fee (Rs.)"><input id="school-due" type="date" class="custom-input" title="First Due Date"></div>
+    <div style="font-size:12px;font-weight:700;margin:6px 0;">First Admin Login for this School:</div>
+    <input id="school-adm-name" class="custom-input" value="Head Admin" placeholder="Admin Name" ${NA}>
+    <input id="school-adm-user" class="custom-input" value="admin" placeholder="Admin Username" ${NA}>
+    <input id="school-adm-pass" class="custom-input" value="admin123" placeholder="Admin Password" ${NA}>
+    <details style="margin:8px 0 12px;font-size:12px;"><summary style="cursor:pointer;font-weight:700;">⚙️ Advanced: Manual Turso URL & Token (leave empty for Auto-Create)</summary><input id="school-db-url" class="custom-input" placeholder="Optional Turso DB URL" style="margin-top:8px;"><input id="school-db-token" class="custom-input" placeholder="Optional Turso Auth Token"></details>
+    <button onclick="saveNewSchool(this)" class="green w-100" style="margin-bottom:10px;">✨ Create School & Auto-Create DB</button>
+    <button onclick="this.closest('.modal-overlay').remove()" class="gray w-100">Cancel</button>`, '460px');
+  };
+  saveNewSchool = async function (btn) {
+    const name = $('#school-name').value.trim(), slug = $('#school-slug').value.trim(), phone = $('#school-phone')?.value.trim() || '', monthly_fee = $('#school-fee')?.value || 0, next_due_date = $('#school-due')?.value || '', admin_name = $('#school-adm-name').value.trim(), admin_user = $('#school-adm-user').value.trim(), admin_pass = $('#school-adm-pass').value.trim(), db_url = $('#school-db-url')?.value.trim() || '', db_token = $('#school-db-token')?.value.trim() || '';
+    if (!name || !slug) return toast('School Name & Code required', 'error');
+    btn.disabled = true; btn.textContent = '⏳ Creating Turso DB...';
+    try {
+      const res = await call('POST', '/superadmin/schools', { name, slug, phone, monthly_fee, next_due_date, admin_name, admin_user, admin_pass, db_url, db_token });
+      $('.modal-overlay').remove();
+      toast(`✅ Created! DB: ${res.db_name} | Link: ?school=${res.slug}`);
+      saTab('Schools');
+    } catch (e) { btn.disabled = false; btn.textContent = '✨ Create School & Auto-Create DB'; }
+  };
+  toggleSchoolStatus = async function (id, cs) { const ns = cs === 'active' ? 'locked' : 'active', a = ns === 'locked' ? 'Lock' : 'Unlock'; confirmModal(`${a} School`, `${a} this school?`, async () => { await call('PUT', `/superadmin/school/${id}/status`, { status: ns }); toast(`${a}ed!`); const activeTab = $('.sidebar-item.active')?.textContent || ''; saTab(activeTab.includes('Billing') ? 'Billing' : 'Schools'); }, a); };
+  window.deleteSchoolFromSuperAdmin = (id, name, dbName) => { confirmModal('Delete School & Turso DB', `Are you sure you want to permanently delete "${name}" AND its Turso Database (${dbName || 'local'})?`, async () => { try { toast('Deleting School & Turso DB...', 'info'); const res = await call('DELETE', `/superadmin/school/${id}`); toast(`✅ Deleted ${name}${res.deletedDb ? ` (DB: ${res.deletedDb})` : ''}`); saTab('Schools'); } catch (e) {} }, 'Yes, Delete Permanently'); };
+
+  window.showSuperAdminLogin = () => { openModalBox(`<h2 style="margin-top:0;">Super Admin Login</h2><input id="sa-user" class="custom-input" placeholder="Username"><input id="sa-pass" type="password" class="custom-input" placeholder="Password"><button onclick="doSuperAdminLogin()" class="green w-100" style="margin-bottom:8px;">Login</button><button type="button" onclick="openSuperAdminForgotModal()" class="gray w-100" style="margin-bottom:8px;">🔑 Forgot Password (Gmail OTP)</button><button onclick="this.closest('.modal-overlay').remove()" class="red w-100">Cancel</button>`, '400px', 'rgba(0,0,0,.8)'); };
+  window.openSuperAdminForgotModal = () => { openModalBox(`<h3 style="margin-top:0;">📧 Super Admin Reset (Gmail OTP)</h3><p style="font-size:12.5px;color:#64748b;">Registered Owner Gmail enter karein:</p><input id="sa-fp-email" class="custom-input" value="syedali5582@gmail.com" placeholder="Owner Gmail"><button id="sa-send-otp-btn" class="green w-100" onclick="sendSuperAdminOtp()">📩 Send 6-Digit OTP</button><div id="sa-otp-step" style="display:none;margin-top:14px;"><input id="sa-fp-otp" class="custom-input" placeholder="6-Digit OTP" maxlength="6" inputmode="numeric"><input id="sa-fp-newpass" type="password" class="custom-input" placeholder="New Password (min 6 chars)"><button class="green w-100" onclick="verifySuperAdminOtpReset()">✅ Reset Password</button></div><button class="gray w-100" onclick="showSuperAdminLogin()" style="margin-top:8px;">← Back to Login</button>`, '400px', 'rgba(0,0,0,.85)'); };
+  window.sendSuperAdminOtp = async () => { const email = $('#sa-fp-email').value.trim(), btn = $('#sa-send-otp-btn'); if (!email) return toast('Enter Gmail', 'error'); btn.disabled = true; btn.textContent = 'Sending...'; try { const r = await call('POST', '/superadmin/forgot-password', { email }); toast(r.message || 'OTP sent!'); $('#sa-otp-step').style.display = 'block'; btn.textContent = 'Resend OTP'; btn.disabled = false; } catch (e) { btn.disabled = false; btn.textContent = '📩 Send 6-Digit OTP'; } };
+  window.verifySuperAdminOtpReset = async () => { const email = $('#sa-fp-email').value.trim(), otp = $('#sa-fp-otp').value.trim(), newPass = $('#sa-fp-newpass').value; if (!otp || newPass.length < 6) return toast('Enter 6-digit OTP & 6+ char password', 'error'); try { const r = await call('POST', '/superadmin/reset-password', { email, otp, newPass }); toast(r.message || 'Password Reset!'); showSuperAdminLogin(); } catch (e) {} };
+})();
