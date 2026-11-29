@@ -432,6 +432,50 @@ app.put('/api/superadmin/school/:id/status', auth(['SuperAdmin']), async (req, r
   res.json({ ok: 1 });
 });
 
+async function deleteTursoDatabase(dbName) {
+  const apiToken = process.env.TURSO_API_TOKEN;
+  const org = process.env.TURSO_ORG;
+  if (!apiToken || !org || !dbName) return { skipped: true };
+
+  const delRes = await fetch(`https://api.turso.tech/v1/organizations/${encodeURIComponent(org)}/databases/${encodeURIComponent(dbName)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${apiToken}` }
+  });
+  if (delRes.status === 404) return { alreadyDeleted: true };
+  const data = await delRes.json().catch(() => ({}));
+  if (!delRes.ok) throw new Error(data.error || `Turso DB delete failed (${delRes.status})`);
+  return { deleted: true };
+}
+
+app.delete('/api/superadmin/school/:id', auth(['SuperAdmin']), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [id] });
+    if (!r.rows.length) return res.status(404).json({ error: 'School not found' });
+    const school = r.rows[0];
+
+    // Safety: Default / Master DB (SuperAdmin row) ko kabhi delete na hone dein
+    if (school.slug === 'default' || school.id === req.sess.id || school.admin_user === 'superadmin') {
+      return res.status(400).json({ error: 'Default / Master school cannot be deleted!' });
+    }
+
+    // Agar Turso DB hai to Turso se bhi delete karein
+    if (school.db_url && school.db_url.startsWith('libsql://') && school.db_name && !school.db_name.startsWith('manual-') && !school.db_name.startsWith('default-')) {
+      await deleteTursoDatabase(school.db_name);
+    }
+
+    // Cache, active sessions, aur Master DB se school record remove karein
+    const cacheKey = `${school.db_url || ''}::${school.db_token || ''}`;
+    schoolClientCache.delete(cacheKey);
+    await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [id] });
+    await masterDb.execute({ sql: 'DELETE FROM super_schools WHERE id=?', args: [id] });
+
+    res.json({ ok: 1, deletedDb: school.db_name || '' });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 async function getSchoolDbById(schoolId) {
   const schoolRes = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [schoolId] });
   if (!schoolRes.rows.length) throw new Error('School not found');
