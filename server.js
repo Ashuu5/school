@@ -2,8 +2,6 @@ const express = require('express');
 const { createClient } = require('@libsql/client');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 
 let nodemailer = null;
 try { nodemailer = require('nodemailer'); } catch (e) {}
@@ -21,95 +19,7 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '25mb' }));
-// ============ DYNAMIC ICON, MANIFEST & HTML ============
-app.get('/api/schools/public', async (req, res) => {
-  await masterReady;
-  const r = await masterDb.execute("SELECT name, slug, status FROM super_schools WHERE slug!='default' ORDER BY name ASC");
-  res.json(r.rows);
-});
-
-app.get('/api/school-icon', async (req, res) => {
-  try {
-    const schoolRow = await resolveSchool(req);
-    if (schoolRow) {
-      const sdb = await getSchoolClient(schoolRow);
-      const r = await sdb.execute('SELECT logo FROM school WHERE id=1');
-      const logo = r.rows[0]?.logo || '';
-      const m = logo.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-      if (m) {
-        res.setHeader('Content-Type', m[1]);
-        res.setHeader('Cache-Control', 'public, max-age=3600');
-        return res.send(Buffer.from(m[2], 'base64'));
-      }
-    }
-  } catch (e) {}
-  const fallback = path.join(__dirname, 'public', req.query.size === '192' ? 'icon-192.png' : 'icon-512.png');
-  if (fs.existsSync(fallback)) return res.sendFile(fallback);
-  res.status(404).end();
-});
-
-app.get(['/api/manifest', '/manifest.json'], async (req, res) => {
-  let slug = extractRequestedSlug(req);
-  if (!slug && req.headers.referer) {
-    try { slug = normalizeSlug(new URL(req.headers.referer).searchParams.get('school') || ''); } catch (e) {}
-  }
-  let name = 'SchoolField Portal', shortName = 'SchoolField', hasLogo = false;
-  if (slug) {
-    await masterReady;
-    const sr = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?) LIMIT 1', args: [slug] });
-    if (sr.rows.length) {
-      name = sr.rows[0].name || name;
-      try {
-        const sdb = await getSchoolClient(sr.rows[0]);
-        const r = await sdb.execute('SELECT name, logo FROM school WHERE id=1');
-        if (r.rows[0]?.name) name = r.rows[0].name;
-        if (r.rows[0]?.logo && r.rows[0].logo.startsWith('data:image/')) hasLogo = true;
-      } catch (e) {}
-      shortName = name.length > 15 ? name.split(' ').slice(0, 2).join(' ').slice(0, 15) : name;
-    }
-  }
-  const icon192 = hasLogo ? `/api/school-icon?school=${encodeURIComponent(slug)}&size=192` : '/icon-192.png';
-  const icon512 = hasLogo ? `/api/school-icon?school=${encodeURIComponent(slug)}&size=512` : '/icon-512.png';
-  res.setHeader('Content-Type', 'application/manifest+json');
-  res.json({
-    name,
-    short_name: shortName,
-    description: `${name} Management Portal`,
-    start_url: slug ? `/?school=${encodeURIComponent(slug)}` : '/',
-    scope: '/',
-    display: 'standalone',
-    orientation: 'portrait',
-    background_color: '#F7F1E3',
-    theme_color: '#19472F',
-    icons: [
-      { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-      { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-    ]
-  });
-});
-
-app.get(['/', '/index.html'], async (req, res) => {
-  let html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-  const slug = extractRequestedSlug(req);
-  let title = 'SchoolField Portal';
-  if (slug) {
-    try {
-      await masterReady;
-      const sr = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?) LIMIT 1', args: [slug] });
-      if (sr.rows.length) title = sr.rows[0].name || title;
-    } catch (e) {}
-  }
-  const manifestHref = slug ? `/api/manifest?school=${encodeURIComponent(slug)}` : '/api/manifest';
-  const iconHref = slug ? `/api/school-icon?school=${encodeURIComponent(slug)}&size=192` : '/icon-192.png';
-  html = html
-    .replace(/<title>.*?<\/title>/i, `<title>${title.replace(/</g, '')}</title>`)
-    .replace(/href="\/manifest\.json"/i, `href="${manifestHref}"`)
-    .replace(/href="\/icon-192\.png"/i, `href="${iconHref}"`);
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.send(html);
-});
-
-app.use(express.static('public', { dotfiles: 'allow' }));
+app.use(express.static('public'));
 
 const OWNER_EMAIL = process.env.SUPERADMIN_EMAIL || 'syedali55582@gmail.com';
 const OWNER_WHATSAPP = process.env.OWNER_WHATSAPP || '+923165090716';
@@ -391,9 +301,7 @@ function extractRequestedSlug(req) {
   const host = String(req.headers.host || '').split(':')[0].toLowerCase();
   if (host && !host.endsWith('.vercel.app') && host !== 'localhost' && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
     const parts = host.split('.');
-    if (parts.length >= 3 && parts[0] !== 'www' && parts[0] !== 'admin' && parts[0] !== 'superadmin') {
-      return normalizeSlug(parts[0]);
-    }
+    if (parts.length >= 3 && parts[0] !== 'www') return normalizeSlug(parts[0]);
   }
   return '';
 }
@@ -401,10 +309,15 @@ function extractRequestedSlug(req) {
 async function resolveSchool(req) {
   await masterReady;
   const slug = extractRequestedSlug(req);
-  if (!slug) return null;
-  const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?) LIMIT 1', args: [slug] });
+  if (slug) {
+    const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?) LIMIT 1', args: [slug] });
+    if (!r.rows.length) return null;
+    return r.rows[0];
+  }
+  const r = await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1');
   return r.rows[0] || null;
 }
+
 // ============ TURSO PLATFORM API CREATE & DELETE ============
 async function provisionTursoDatabase(slug) {
   const apiToken = process.env.TURSO_API_TOKEN;
@@ -656,7 +569,7 @@ function auth(roles) {
         }
         const schoolRow = scRes.rows[0];
         const schoolDb = await getSchoolClient(schoolRow);
-        if (s.role === 'Admin' && s.user_key !== '__sa_impersonate__') { {
+        if (s.role === 'Admin') {
           const adm = await schoolDb.execute({ sql: 'SELECT status FROM admins WHERE id=?', args: [s.user_id] });
           if (!adm.rows.length || adm.rows[0].status === 'blocked') {
             await masterDb.execute({ sql: 'DELETE FROM sessions WHERE token=?', args: [t] });
@@ -1036,13 +949,11 @@ app.get('/api/school', async (req, res) => {
         if (sc.rows.length) schoolRow = sc.rows[0];
       }
     }
+    if (!schoolRow) schoolRow = await resolveSchool(req);
     if (!schoolRow) {
-      const hasSlug = !!extractRequestedSlug(req);
-      return res.status(hasSlug ? 404 : 200).json({
-        needSchool: !hasSlug,
-        notFound: hasSlug,
-        error: hasSlug ? 'School not found! Check your School Link.' : undefined,
-        name: 'SchoolField Portal',
+      return res.status(404).json({
+        error: 'School not found! Check your School Code / Link.',
+        name: 'School Not Found',
         logo: '',
         ownerSupport: { whatsapp: OWNER_WHATSAPP, email: OWNER_EMAIL }
       });
@@ -1447,23 +1358,6 @@ app.post('/api/subjects', auth(['Admin']), async (req, res) => { const { class: 
 app.delete('/api/subjects/custom/:id', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'DELETE FROM custom_subjects WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post('/api/subjects/delete-default', auth(['Admin']), async (req, res) => { const { class: c, subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO deleted_default_subjects(class, subject) VALUES(?,?)', args: [c, subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post('/api/subjects/rename-default', auth(['Admin']), async (req, res) => { const { class: c, old_subject, new_subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO renamed_default_subjects(class, old_subject, new_subject) VALUES(?,?,?)', args: [c, old_subject, new_subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
-
-app.post('/api/superadmin/impersonate/:id', auth(['SuperAdmin']), async (req, res) => {
-  try {
-    const { school, schoolDb } = await getSchoolDbById(req.params.id);
-    const adm = await schoolDb.execute("SELECT id, name FROM admins WHERE status!='blocked' ORDER BY id ASC LIMIT 1");
-    const userId = adm.rows[0]?.id || 0;
-    const t = await createSession({
-      role: 'Admin',
-      school_id: school.id,
-      school_slug: school.slug,
-      user_id: userId,
-      user_key: '__sa_impersonate__',
-      name: `SuperAdmin (${school.name})`
-    });
-    res.json({ token: t, role: 'Admin', name: `SuperAdmin (${school.name})`, id: userId, school: school.slug });
-  } catch (e) { res.status(500).json({ error: e.message }); }
-});
 
 module.exports = app;
 if (process.env.NODE_ENV !== 'production') { app.listen(process.env.PORT || 3000, () => console.log('✅ Server is running on port 3000')); }
