@@ -1055,13 +1055,47 @@ input:-webkit-autofill:active,
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 300px;
-  height: 300px;
+  width: 280px;
+  height: 280px;
   background-size: contain;
   background-repeat: no-repeat;
-  opacity: 0.04;
+  background-position: center;
+  opacity: 0.09;
   pointer-events: none;
-  z-index: 0;
+  z-index: 1;
+}
+
+.receipt-header {
+  z-index: 3 !important;
+}
+
+.receipt-body,
+.receipt-footer {
+  z-index: 2 !important;
+}
+
+#print-result-area {
+  position: relative;
+  overflow: hidden;
+}
+
+#print-result-area > *:not(.receipt-watermark) {
+  position: relative;
+  z-index: 2;
+}
+
+.receipt-box .table-wrap,
+.receipt-box table,
+.receipt-box tr,
+#print-result-area .table-wrap,
+#print-result-area table,
+#print-result-area tr {
+  background: transparent !important;
+}
+
+.receipt-box th,
+#print-result-area th {
+  background: rgba(250, 245, 232, 0.72) !important;
 }
 
 .receipt-header {
