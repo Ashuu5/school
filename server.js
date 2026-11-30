@@ -1359,5 +1359,11 @@ app.delete('/api/subjects/custom/:id', auth(['Admin']), async (req, res) => { tr
 app.post('/api/subjects/delete-default', auth(['Admin']), async (req, res) => { const { class: c, subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO deleted_default_subjects(class, subject) VALUES(?,?)', args: [c, subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post('/api/subjects/rename-default', auth(['Admin']), async (req, res) => { const { class: c, old_subject, new_subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO renamed_default_subjects(class, old_subject, new_subject) VALUES(?,?,?)', args: [c, old_subject, new_subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
+app.get(['/apk/:slug', '/api/apk/:slug'], (req, res) => {
+  const slug = normalizeSlug(req.params.slug);
+  if (!slug) return res.status(404).send('Invalid school');
+  const repo = process.env.GITHUB_APK_REPO || 'Ashuu5/schoolhub-apk-builder';
+  res.redirect(302, `https://github.com/${repo}/releases/download/school-${slug}/${slug}-school.apk`);
+});
 module.exports = app;
 if (process.env.NODE_ENV !== 'production') { app.listen(process.env.PORT || 3000, () => console.log('✅ Server is running on port 3000')); }
