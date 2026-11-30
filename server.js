@@ -1365,5 +1365,6 @@ app.get(['/apk/:slug', '/api/apk/:slug'], (req, res) => {
   const repo = process.env.GITHUB_APK_REPO || 'Ashuu5/schoolhub-apk-builder';
   res.redirect(302, `https://github.com/${repo}/releases/download/school-${slug}/${slug}-school.apk`);
 });
+require('./finance')(app, auth);
 module.exports = app;
 if (process.env.NODE_ENV !== 'production') { app.listen(process.env.PORT || 3000, () => console.log('✅ Server is running on port 3000')); }
