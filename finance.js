@@ -216,4 +216,3 @@ module.exports = function registerFinanceRoutes(app, auth) {
     res.json({ ok: 1, ts: Date.now() });
   });
 };
-};
