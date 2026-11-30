@@ -212,4 +212,8 @@ module.exports = function registerFinanceRoutes(app, auth) {
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+  app.get('/api/ping', (req, res) => {
+    res.json({ ok: 1, ts: Date.now() });
+  });
+};
 };
