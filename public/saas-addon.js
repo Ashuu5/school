@@ -1,11 +1,14 @@
 // ============================================================
-// SCHOOLFIELD GLOBAL SAAS + BACK-HISTORY + CUSTOM PAYMENTS + EXAMS
+// SCHOOLFIELD GLOBAL SAAS + EDITABLE CUSTOM PAYMENTS + DEEP TESTER
 // ============================================================
 (function () {
   if (!document.getElementById('saas-clean-style')) {
     const st = document.createElement('style');
     st.id = 'saas-clean-style';
     st.textContent = `
+      /* Fix toast visibility above modals */
+      .custom-toast { z-index: 9999999 !important; }
+
       input[type="checkbox"], input[type="radio"] {
         width: 18px !important; min-width: 18px !important; height: 18px !important;
         padding: 0 !important; margin: 0 !important; flex: 0 0 auto !important;
@@ -29,7 +32,6 @@
       }
       .sidebar-no-match { text-align: center; color: rgba(251,247,238,0.75); font-size: 12px; padding: 12px; }
 
-      /* Clean Professional SaaS Landing */
       @keyframes saasFadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
       @keyframes saasFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 
@@ -45,10 +47,11 @@
         box-shadow: 0 10px 26px rgba(19,52,35,0.06); margin-bottom: 22px;
       }
       .saas-logo-box {
-        width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px;
-        background: linear-gradient(145deg, #2D6D4B, #133423); border: 1.5px solid #C8A24A; color: #fff;
-        animation: saasFloat 3.5s ease-in-out infinite;
+        width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px;
+        background: #fff; border: 2px solid #C8A24A; overflow: hidden; padding: 3px;
+        box-shadow: 0 4px 12px rgba(19,52,35,0.12); animation: saasFloat 3.5s ease-in-out infinite;
       }
+      .saas-logo-box img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
       .saas-hero { display: grid; grid-template-columns: 1.25fr 0.95fr; gap: 22px; align-items: stretch; }
       @media (max-width: 920px) { .saas-hero { grid-template-columns: 1fr; } }
       .saas-panel { background: #FFFDF9; border: 1px solid #EAE0C8; border-radius: 24px; padding: 28px; box-shadow: 0 18px 44px rgba(19,52,35,0.08); }
@@ -98,26 +101,19 @@
   }
 
   const COUNTRY_PRESETS_UI = [
+    { code: 'ALL', label: '🌐 All Countries & Boards', defSys: 'PK_BOARDS' },
     { code: 'PK', label: '🇵🇰 Pakistan', defSys: 'PK_BOARDS' },
     { code: 'US', label: '🇺🇸 United States', defSys: 'US_K12' },
-    { code: 'ME', label: '🇦🇪 Middle East', defSys: 'ME_INTL' },
+    { code: 'ME', label: '🇦🇪 Middle East (UAE / KSA / Qatar)', defSys: 'ME_INTL' },
     { code: 'UK', label: '🇬🇧 United Kingdom', defSys: 'UK_GCSE' },
     { code: 'IN', label: '🇮🇳 India', defSys: 'IN_CBSE' },
-    { code: 'INTL', label: '🌍 Other Country', defSys: 'CUSTOM' }
+    { code: 'INTL', label: '🌍 Other Countries (Global)', defSys: 'CUSTOM' }
   ];
 
   function detectInitialCountry() {
     const saved = localStorage.getItem('schoolhub_visitor_country');
     if (saved) return saved;
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      if (tz.includes('Karachi')) return 'PK';
-      if (tz.includes('Dubai') || tz.includes('Riyadh') || tz.includes('Qatar') || tz.includes('Kuwait')) return 'ME';
-      if (tz.includes('America/')) return 'US';
-      if (tz.includes('London')) return 'UK';
-      if (tz.includes('Kolkata') || tz.includes('Calcutta')) return 'IN';
-    } catch (e) {}
-    return 'PK';
+    return 'ALL';
   }
 
   const initC = detectInitialCountry();
@@ -165,7 +161,7 @@
     window.loadBgLogo = async function () { const s = await _origLoadBg(); await fetchSaasBootstrap(true); return s; };
   }
 
-  // ====== BROWSER BACK BUTTON FIX (NEVER JUMP BACK TO GOOGLE INSIDE APP) ======
+  // Browser Back Button History Fix
   const navStack = [];
   let isPopping = false;
   function pushNav(actionFn) {
@@ -178,21 +174,13 @@
   try { history.replaceState({ shBase: true }, ''); history.pushState({ shAnchor: true }, ''); } catch (e) {}
   window.addEventListener('popstate', () => {
     const modal = document.querySelector('.modal-overlay');
-    if (modal) {
-      modal.remove();
-      try { history.pushState({ shAnchor: true }, ''); } catch (e) {}
-      return;
-    }
+    if (modal) { modal.remove(); try { history.pushState({ shAnchor: true }, ''); } catch (e) {} return; }
     if (navStack.length > 1) {
       navStack.pop();
       const prev = navStack[navStack.length - 1];
-      if (typeof prev === 'function') {
-        isPopping = true;
-        try { prev(); } finally { isPopping = false; }
-      }
+      if (typeof prev === 'function') { isPopping = true; try { prev(); } finally { isPopping = false; } }
       return;
     }
-    // Keep user inside app instead of jumping straight back to Google
     try { history.pushState({ shAnchor: true }, ''); } catch (e) {}
   });
 
@@ -204,7 +192,6 @@
     };
   }
 
-  // Hide School Code load box in school portals / APKs
   function hideSchoolLoadInPortals() {
     const inp = document.getElementById('school-code');
     if (inp && inp.parentElement) inp.parentElement.style.display = 'none';
@@ -253,7 +240,6 @@
     };
   }
 
-  // Admin Sidebar Search + Manage Exams + App & Subscription
   const MENU_ALIASES = {
     search: 'student admission profile roll cnic', add: 'new student admission bulk',
     attendance: 'present absent leave daily', diary: 'homework daily task',
@@ -262,7 +248,7 @@
     messages: 'notice announcement pdf syllabus word document', grading: 'gpa marks percentage result policy',
     locked: 'blocked restricted defaulter', notifications: 'logs history audit deleted edited',
     classes: 'grade section promote', subjects: 'course curriculum books', exams: 'term test quiz assessment',
-    support: 'help ticket whatsapp', app: 'apk billing upgrade pay download qr',
+    support: 'help ticket whatsapp', app: 'apk billing upgrade pay download qr history',
     settings: 'logo password country currency'
   };
 
@@ -312,27 +298,25 @@
     }
     if (!menu.querySelector('[data-saas-app-tab="1"]')) {
       const item = document.createElement('div');
-      item.className = 'sidebar-item'; item.dataset.saasAppTab = '1'; item.innerHTML = '📱 App & Subscription';
+      item.className = 'sidebar-item'; item.dataset.saasAppTab = '1'; item.innerHTML = '📱 App, QR & Payments';
       item.onclick = function () { aTab('AppBilling', item); };
       const settingsItem = Array.from(menu.querySelectorAll('.sidebar-item')).find(x => x.textContent.includes('Settings'));
       if (settingsItem) menu.insertBefore(item, settingsItem); else menu.appendChild(item);
     }
   }
 
-  // Show Default School Deep Board Tester + Demo Timer + Trial Banner
   let demoTimerInt = null;
   function renderTopBars() {
     if (!token || !sess) return;
     const main = document.querySelector('.main-content');
     if (!main) return;
 
-    // Default school quick country/board switcher for owner deep testing!
     if (sess.role === 'Admin' && (sess.school === 'default' || getSchoolSlug() === 'default') && !document.getElementById('default-board-bar')) {
       const meta = window._saasState.schoolMeta || {};
       const bar = document.createElement('div');
       bar.id = 'default-board-bar'; bar.className = 'default-board-bar no-print';
       bar.innerHTML = `
-        <div style="font-size:12.5px;"><b>🏫 Master School Board Switcher</b> — Deeply test any Country/Board inside your default school</div>
+        <div style="font-size:12.5px;"><b>🏫 Master School Tester</b> — Test any Country/Board inside default school</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <select id="def-quick-sys" class="custom-select m0" style="width:auto;padding:6px 32px 6px 12px;font-size:12.5px;">
             <option value="PK_BOARDS" ${meta.system_type === 'PK_BOARDS' ? 'selected' : ''}>🇵🇰 Pakistan (Matric/FSc)</option>
@@ -407,20 +391,13 @@
     return _origCall(m, u, b, s);
   };
 
-  // Wrap Admin / Teacher / Student Profile tabs for Back Button History + Custom Exams + Billing
   if (typeof window.tTab === 'function') {
     const _origTTab = window.tTab;
-    window.tTab = async function (name, el) {
-      pushNav(() => window.tTab(name));
-      return _origTTab(name, el);
-    };
+    window.tTab = async function (name, el) { pushNav(() => window.tTab(name)); return _origTTab(name, el); };
   }
   if (typeof window.openStudentProfile === 'function') {
     const _origProf = window.openStudentProfile;
-    window.openStudentProfile = async function (id, role, defTab) {
-      pushNav(() => window.openStudentProfile(id, role, defTab));
-      return _origProf(id, role, defTab);
-    };
+    window.openStudentProfile = async function (id, role, defTab) { pushNav(() => window.openStudentProfile(id, role, defTab)); return _origProf(id, role, defTab); };
   }
 
   const _origATab = window.aTab;
@@ -438,8 +415,7 @@
     const card = document.querySelector(sel);
     if (!card || card.querySelector('.saas-custom-hint')) return;
     const msg = document.createElement('div');
-    msg.className = 'msg info saas-custom-hint';
-    msg.style.cssText = 'font-size:12.5px;margin-bottom:12px;';
+    msg.className = 'msg info saas-custom-hint'; msg.style.cssText = 'font-size:12.5px;margin-bottom:12px;';
     msg.innerHTML = '✨ <b>Full Flexibility:</b> You can freely add, rename, or remove your own <b>Classes, Subjects, Exams & Grading Criteria</b> anytime to match any international or local board!';
     card.insertBefore(msg, card.children[1] || null);
   }
@@ -450,7 +426,7 @@
     $('#a-body').innerHTML = `
       <div class="card">
         <h2>📝 Manage Exams / Assessments</h2>
-        <div class="msg info" style="font-size:12.5px;margin-bottom:12px;">✨ You can add, edit or remove any custom Exam / Term / Quiz names (e.g. Send-Up, Mock Exam, Quarter 1, SAT Prep, Monthly Test) for your school!</div>
+        <div class="msg info" style="font-size:12.5px;margin-bottom:12px;">✨ Add, edit or remove any custom Exam / Term / Quiz names (e.g. Send-Up, Mock Exam, Quarter 1, SAT Prep) for your school!</div>
         <div class="row theme-filter-bar">
           <input id="ex-new-name" class="custom-input" placeholder="New Exam / Term Name (e.g. Mid-Term / CAIE Mock)">
           <button class="green btn-xs" onclick="window._saasAddCustomExam()">➕ Add Exam</button>
@@ -471,8 +447,7 @@
     EXAM_OPTIONS.push(val);
     await call('PUT', '/saas/school-appearance', { exams: [...EXAM_OPTIONS] });
     await fetchSaasBootstrap(true);
-    toast('✅ Exam Added!');
-    renderAdminExamsManager();
+    toast('✅ Exam Added!'); renderAdminExamsManager();
   };
 
   window._saasDelCustomExam = async function (idx) {
@@ -480,8 +455,7 @@
     EXAM_OPTIONS.splice(idx, 1);
     await call('PUT', '/saas/school-appearance', { exams: [...EXAM_OPTIONS] });
     await fetchSaasBootstrap(true);
-    toast('Removed!');
-    renderAdminExamsManager();
+    toast('Removed!'); renderAdminExamsManager();
   };
 
   async function injectCountrySettings() {
@@ -490,8 +464,7 @@
     await fetchSaasBootstrap();
     const meta = window._saasState.schoolMeta || {};
     const div = document.createElement('div');
-    div.id = 'saas-country-card';
-    div.style.cssText = 'margin-top:26px;padding-top:20px;border-top:1.5px dashed #C8A24A;';
+    div.id = 'saas-country-card'; div.style.cssText = 'margin-top:26px;padding-top:20px;border-top:1.5px dashed #C8A24A;';
     div.innerHTML = `
       <h3>🌍 Country, Currency & Education System</h3>
       <div class="msg info" style="font-size:12px;">✨ You can customize Classes, Subjects, Exams & Grading anytime from the left sidebar!</div>
@@ -526,7 +499,6 @@
     if (apply_curriculum) adminPanel();
   };
 
-  // Render dynamic country-specific custom payment options
   function buildDynamicMethodsHtml(methods, priceObj, slug, refCode, cycle = 'monthly') {
     const isYr = cycle === 'yearly';
     const amt = isYr ? (priceObj?.yearly_price || (priceObj?.price || 0) * 10) : (priceObj?.price || 0);
@@ -539,11 +511,12 @@
     }
 
     (methods || []).forEach(m => {
+      const fields = Array.isArray(m.fields) ? m.fields : (m.account_value ? [{ label: m.account_label || 'Account', value: m.account_value }] : []);
       if (m.checkout_url) {
         const cUrl = m.checkout_url + (m.checkout_url.includes('?') ? '&' : '?') + `metadata[school_slug]=${encodeURIComponent(slug || '')}&metadata[ref_code]=${encodeURIComponent(refCode || '')}&metadata[billing_cycle]=${cycle}`;
-        h += `<div class="doc-card" style="display:block;border-color:#16a34a;"><b>💳 ${esc(m.title)}</b>${m.extra_note ? `<div style="font-size:12px;color:#64748b;margin:4px 0;">${esc(m.extra_note)}</div>` : ''}<a href="${esc(cUrl)}" target="_blank" rel="noopener" class="share-btn wa" style="text-decoration:none;margin-top:6px;">Pay via ${esc(m.title)} →</a></div>`;
+        h += `<div class="doc-card" style="display:block;border-color:#16a34a;"><b>💳 ${esc(m.title)}</b>${fields.map(f => `<div style="font-size:12px;"><b>${esc(f.label)}:</b> ${esc(f.value)}</div>`).join('')}<a href="${esc(cUrl)}" target="_blank" rel="noopener" class="share-btn wa" style="text-decoration:none;margin-top:6px;">Pay via ${esc(m.title)} →</a></div>`;
       } else {
-        h += `<div class="doc-card" style="display:block;"><b>🏦 ${esc(m.title)}</b><div style="font-size:12.5px;margin-top:4px;">${esc(m.account_label || 'Account')}: <code>${esc(m.account_value)}</code></div>${m.extra_note ? `<small style="color:#64748b;">${esc(m.extra_note)}</small>` : ''}</div>`;
+        h += `<div class="doc-card" style="display:block;"><b>🏦 ${esc(m.title)}</b>${fields.map(f => `<div style="font-size:12.5px;margin-top:3px;"><b>${esc(f.label)}:</b> <code>${esc(f.value)}</code></div>`).join('')}</div>`;
       }
     });
     if (!polarUrl && (!methods || !methods.length)) {
@@ -552,11 +525,14 @@
     return h;
   }
 
+  // School Admin: App, QR, Complete Paid Billing History + Renewal Requests
   async function renderAdminAppBilling() {
-    const b = $('#a-body'); b.innerHTML = '<div class="card">Loading App & Subscription...</div>';
+    const b = $('#a-body'); b.innerHTML = '<div class="card">Loading App & Payment History...</div>';
     try {
       const d = await call('GET', '/saas/school-billing-apk');
       const sc = d.school, yPrice = d.pricing.yearly_price || (d.pricing.price * 10);
+      const paidHistory = d.paidHistory || [];
+      window._lastAdminBillingData = d;
       b.innerHTML = `
         <div class="card">
           <h2>📱 My School Android App (APK), QR Code & Subscription</h2>
@@ -584,7 +560,20 @@
             </div>
           </div>
 
-          <h3 style="margin-top:18px;">💳 Renew / Upgrade Plan</h3>
+          <h3 style="margin-top:18px;">📜 My Complete Paid Payment History (${paidHistory.length})</h3>
+          <div class="table-wrap"><table><tr><th>Paid Date</th><th>Plan / Cycle</th><th>Amount</th><th>Method</th><th>Reference</th><th>Valid Until</th><th>Invoice</th></tr>
+            ${paidHistory.map((p, idx) => `<tr>
+              <td>${esc(p.paid_date)}</td>
+              <td><b>${esc(p.month)} ${esc(p.year)}</b></td>
+              <td><b>${esc(sc.currency)} ${p.amount}</b></td>
+              <td>${esc(p.method)}</td>
+              <td><small>${esc(p.note || '-')}</small></td>
+              <td>${esc(p.next_due_after || '-')}</td>
+              <td><button class="btn-xs" onclick="window._saasPrintSubInvoice(${idx})">🧾 Receipt</button></td>
+            </tr>`).join('') || '<tr><td colspan="7">No approved payments yet.</td></tr>'}
+          </table></div>
+
+          <h3 style="margin-top:18px;">💳 Renew / Upgrade Subscription</h3>
           <div class="row theme-filter-bar">
             <div><label>Select Plan Duration</label><select id="app-bill-cycle" class="custom-select" onchange="window._saasRefreshAdminBillingBox()">
               <option value="monthly">1 Month — ${esc(d.pricing.currency)} ${d.pricing.price}</option>
@@ -603,18 +592,40 @@
             <button class="green" onclick="window._saasSubmitPay()">📤 Submit Renewal Payment</button>
           </div>
 
-          <h3 style="margin-top:16px;">📜 Renewal History</h3>
+          <h3 style="margin-top:16px;">⏳ Submitted Renewal Requests (${d.requests.length})</h3>
           <div class="table-wrap"><table><tr><th>Date</th><th>Plan</th><th>Method</th><th>Amount</th><th>Trx ID</th><th>Status</th></tr>
-            ${d.requests.map(r => `<tr><td>${esc((r.created_at || '').slice(0, 10))}</td><td>${esc(r.billing_cycle || 'monthly')}</td><td>${esc(r.method)}</td><td>${esc(r.currency)} ${r.amount}</td><td>${esc(r.trx_id)}</td><td><span class="badge ${r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'lock' : 'leave'}">${esc(r.status)}</span></td></tr>`).join('') || '<tr><td colspan="6">No requests yet.</td></tr>'}
+            ${d.requests.map(r => `<tr><td>${esc((r.created_at || '').slice(0, 10))}</td><td>${esc(r.billing_cycle || 'monthly')}</td><td>${esc(r.method)}</td><td>${esc(r.currency)} ${r.amount}</td><td>${esc(r.trx_id)}</td><td><span class="badge ${r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'lock' : 'leave'}">${esc(r.status)}</span></td></tr>`).join('') || '<tr><td colspan="6">No renewal requests yet.</td></tr>'}
           </table></div>
         </div>`;
-      window._lastAdminBillingData = d;
     } catch (e) { b.innerHTML = '<div class="card msg error">Failed to load billing.</div>'; }
   }
 
+  window._saasPrintSubInvoice = function (idx) {
+    const d = window._lastAdminBillingData, p = d?.paidHistory?.[idx], sc = d?.school;
+    if (!p || !sc) return;
+    openModalBox(`
+      <div id="print-sub-inv"><div class="receipt-box m0">
+        <div class="receipt-header"><h2>SchoolField Cloud</h2><p>SUBSCRIPTION PAYMENT RECEIPT</p></div>
+        <div class="receipt-body">
+          <div class="receipt-row"><span>School</span><span>${esc(sc.name)} (${esc(sc.slug)})</span></div>
+          <div class="receipt-row"><span>Plan</span><span>${esc(p.month)} ${esc(p.year)}</span></div>
+          <div class="receipt-row"><span>Amount</span><span>${esc(sc.currency)} ${p.amount}</span></div>
+          <div class="receipt-row"><span>Method</span><span>${esc(p.method)}</span></div>
+          <div class="receipt-row"><span>Paid Date</span><span>${esc(p.paid_date)}</span></div>
+          <div class="receipt-row"><span>Valid Until</span><span>${esc(p.next_due_after || '-')}</span></div>
+          <div class="receipt-row"><span>Reference</span><span>${esc(p.note || '-')}</span></div>
+        </div>
+        <div class="receipt-footer">Official Cloud Subscription Receipt</div>
+      </div></div>
+      <div style="text-align:center;margin-top:12px;display:flex;gap:8px;justify-content:center;">
+        <button class="green btn-xs" onclick="printElement('print-sub-inv')">🖨️ Print</button>
+        <button class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button>
+      </div>
+    `, '540px');
+  };
+
   window._saasRefreshAdminBillingBox = function () {
-    const d = window._lastAdminBillingData;
-    if (!d) return;
+    const d = window._lastAdminBillingData; if (!d) return;
     const cycle = $('#app-bill-cycle')?.value || 'monthly';
     if ($('#admin-pay-details-box')) $('#admin-pay-details-box').innerHTML = buildDynamicMethodsHtml(d.methods, d.pricing, d.school.slug, '', cycle);
   };
@@ -622,10 +633,9 @@
   window._saasSubmitPay = async function () {
     const billing_cycle = $('#app-bill-cycle')?.value || 'monthly';
     const method = $('#pay-method').value, trx_id = $('#pay-trx').value.trim(), note = $('#pay-note').value.trim();
-    if (!trx_id || trx_id.length < 4) return toast('Enter valid Transaction ID', 'error');
+    if (!trx_id) return toast('Enter Transaction ID', 'error');
     await call('POST', '/saas/payment-submit', { billing_cycle, method, trx_id, note });
-    toast('✅ Payment Submitted!');
-    renderAdminAppBilling();
+    toast('✅ Payment Submitted!'); renderAdminAppBilling();
   };
 
   if (typeof window.loadNotifications === 'function') {
@@ -646,7 +656,7 @@
     };
   }
 
-  // ============ SIMPLIFIED SUPERADMIN (ONLY 3 CLEAN EXTRA TABS) ============
+  // ============ SUPERADMIN: APPROVALS, EDITABLE CUSTOM PAYMENTS + DEFAULT SCHOOL DEEP PORTAL TESTER ============
   function enhanceSuperAdmin() {
     if (!sess || sess.role !== 'SuperAdmin') return;
     const menu = document.querySelector('.sidebar-menu');
@@ -661,8 +671,8 @@
       }
     };
     addMenu('data-sa-overview', '🚀 Approvals & Subscribers', 'SaasOverview');
-    addMenu('data-sa-paycfg', '💳 Custom Payments & Pricing', 'SaasPayments');
-    addMenu('data-sa-boards', '📚 All Boards & Demo', 'SaasBoards');
+    addMenu('data-sa-paycfg', '💳 Custom Payments & Trial', 'SaasPayments');
+    addMenu('data-sa-boards', '📚 All Boards & Default Test', 'SaasBoards');
 
     document.querySelectorAll('#sa-body table tr').forEach(tr => {
       const delBtn = tr.querySelector('button[onclick*="toggleSchoolStatus"]');
@@ -728,7 +738,7 @@
 
     if (tab === 'pending') {
       box.innerHTML = `
-        <h3>🆕 New School Signups Awaiting Payment Verification (${d.pendingSignups.length})</h3>
+        <h3>🆕 New School Signups Awaiting Verification (${d.pendingSignups.length})</h3>
         <div class="table-wrap"><table><tr><th>Ref / Logo</th><th>School & Contact</th><th>Plan & Trx ID</th><th>Action</th></tr>
           ${d.pendingSignups.map(p => `<tr>
             <td><b>${esc(p.ref_code)}</b><br>${p.logo ? `<img src="${p.logo}" style="width:42px;height:42px;object-fit:contain;border-radius:8px;border:1px solid #ddd;">` : '<small>No Logo</small>'}</td>
@@ -812,10 +822,12 @@
         <div class="table-wrap"><table><tr><th>Name</th><th>Username</th><th>Phone</th></tr>${d.teachers.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.email)}</td><td>${esc(t.phone || '-')}</td></tr>`).join('') || '<tr><td colspan="3">None</td></tr>'}</table></div>
         <h3>🎓 Students (${d.students.length})</h3>
         <div class="table-wrap"><table><tr><th>Name</th><th>Parent</th><th>Class</th><th>ID/CNIC</th><th>Phone</th></tr>${d.students.map(st => `<tr><td>${esc(st.name)}</td><td>${esc(st.parent_name || '-')}</td><td>${esc(st.class)}</td><td>${esc(st.cnic || '-')}</td><td>${esc(st.phone || '-')}</td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div>
+        <h3>💳 Subscription Billing History (${d.billingHistory.length})</h3>
+        <div class="table-wrap"><table><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref</th><th>Next Due</th></tr>${d.billingHistory.map(p => `<tr><td>${esc(p.paid_date)}</td><td>${esc(p.month)} ${esc(p.year)}</td><td>${esc(s.currency || '')} ${p.amount}</td><td>${esc(p.method)}</td><td>${esc(p.note || '-')}</td><td>${esc(p.next_due_after || '-')}</td></tr>`).join('') || '<tr><td colspan="6">No payments yet</td></tr>'}</table></div>
       </div>`;
   };
 
-  // Custom Payment Options Manager + Pricing + Domain/Trial Controls
+  // Editable Custom Payment Options with Custom Fields per Country
   async function renderSaasPaymentsConfig() {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Payment Controls...</div>';
     const cfg = await call('GET', '/saas/superadmin/config');
@@ -823,38 +835,46 @@
     const list = cfg.custom_payments || [];
     b.innerHTML = `
       <div class="card">
-        <h2>💳 Custom Payment Options, Pricing & SaaS Settings</h2>
+        <h2>💳 Custom Payment Options, Trial Switch & Country Pricing</h2>
         <div class="row theme-filter-bar">
           <div><label>Platform URL (Domain for APKs & QR)</label><input id="scfg-url" class="custom-input" value="${esc(cfg.platform_url || location.origin)}"></div>
           <div><label>Trial Duration (Hours)</label><input id="scfg-trial" type="number" class="custom-input" value="${cfg.trial_hours || 24}"></div>
           <div><label>Demo Timer (Minutes)</label><input id="scfg-demo" type="number" class="custom-input" value="${cfg.demo_minutes || 60}"></div>
           <div><label>Log Retention (Days)</label><input id="scfg-logdays" type="number" class="custom-input" value="${cfg.log_retention_days || 30}"></div>
         </div>
-        <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:18px;align-items:center;">
-          <label style="display:flex;align-items:center;gap:8px;margin:0;"><input type="checkbox" id="scfg-freetrial" ${cfg.free_trial_enabled ? 'checked' : ''}> Allow 24h Free Trial (Uncheck = Pay First, Zero Scam)</label>
-          <label style="display:flex;align-items:center;gap:8px;margin:0;"><input type="checkbox" id="scfg-autolock" ${cfg.auto_lock_expired ? 'checked' : ''}> Auto-Lock Expired Schools</label>
+
+        <div class="doc-card" style="background:#FAF5E8;border-color:var(--gold-primary);">
+          <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
+            <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+              <input type="checkbox" id="scfg-freetrial" ${cfg.free_trial_enabled ? 'checked' : ''} onchange="window._saQuickToggleTrial(this.checked)">
+              <span><b>24h Free Trial Mode:</b> <span class="badge ${cfg.free_trial_enabled ? 'ok' : 'lock'}">${cfg.free_trial_enabled ? 'FREE TRIAL ON' : 'PAID ONLY (OFF)'}</span></span>
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
+              <input type="checkbox" id="scfg-autolock" ${cfg.auto_lock_expired ? 'checked' : ''}> <span>Auto-Lock Expired Schools</span>
+            </label>
+          </div>
           <button class="red btn-xs" onclick="window._saRunCleanup()">🧹 Run Cleanup</button>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-          <h3 class="m0">🏦 Custom Payment Methods (Pakistan & International)</h3>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="green btn-xs" onclick="window._saOpenPayMethodModal('PK')">➕ Add Pakistan Payment</button>
-            <button class="btn-xs" onclick="window._saOpenPayMethodModal('GLOBAL')">➕ Add International Payment</button>
-          </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:16px 0 10px;">
+          <h3 class="m0">🏦 Editable Payment Methods (Country-Specific & Custom Fields)</h3>
+          <button class="green btn-xs" onclick="window._saOpenPayMethodModal(-1)">➕ Add Payment Method (Any Country)</button>
         </div>
-        <div class="table-wrap"><table><tr><th>Region</th><th>Method Title</th><th>Account / Checkout URL</th><th>Note</th><th>Status</th><th>Action</th></tr>
-          ${list.map((m, idx) => `<tr>
-            <td><span class="badge info">${esc(m.scope)}</span></td>
-            <td><b>${esc(m.title)}</b></td>
-            <td>${m.checkout_url ? `<small>Checkout: ${esc(m.checkout_url)}</small>` : `<b>${esc(m.account_label)}:</b> <code>${esc(m.account_value)}</code>`}</td>
-            <td><small>${esc(m.extra_note || '-')}</small></td>
-            <td><span class="badge ${m.enabled ? 'ok' : 'lock'}">${m.enabled ? 'Active' : 'Hidden'}</span></td>
-            <td style="display:flex;gap:4px;">
-              <button class="btn-xs" onclick="window._saTogglePayMethod(${idx})">${m.enabled ? 'Hide' : 'Show'}</button>
-              <button class="red btn-xs" onclick="window._saDelPayMethod(${idx})">🗑️</button>
-            </td>
-          </tr>`).join('') || '<tr><td colspan="6">No custom payments yet.</td></tr>'}
+        <div class="table-wrap"><table><tr><th>Country / Scope</th><th>Method Title</th><th>Custom Fields / Link</th><th>Status</th><th>Actions</th></tr>
+          ${list.map((m, idx) => {
+            const fields = Array.isArray(m.fields) ? m.fields : [];
+            return `<tr>
+              <td><span class="badge info">${esc(m.scope)}</span></td>
+              <td><b>${esc(m.title)}</b></td>
+              <td>${m.checkout_url ? `<div><small>🔗 ${esc(m.checkout_url)}</small></div>` : ''}${fields.map(f => `<div style="font-size:12px;"><b>${esc(f.label)}:</b> <code>${esc(f.value)}</code></div>`).join('')}</td>
+              <td><span class="badge ${m.enabled ? 'ok' : 'lock'}">${m.enabled ? 'Active' : 'Hidden'}</span></td>
+              <td style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button class="btn-xs" onclick="window._saOpenPayMethodModal(${idx})">✏️ Edit</button>
+                <button class="gray btn-xs" onclick="window._saTogglePayMethod(${idx})">${m.enabled ? 'Hide' : 'Show'}</button>
+                <button class="red btn-xs" onclick="window._saDelPayMethod(${idx})">🗑️</button>
+              </td>
+            </tr>`;
+          }).join('') || '<tr><td colspan="5">No payment methods yet.</td></tr>'}
         </table></div>
 
         <h3>🔐 Polar.sh Webhook Secret (Optional Auto Card Verification)</h3>
@@ -875,34 +895,83 @@
       </div>`;
   }
 
-  window._saOpenPayMethodModal = function (scope) {
-    openModalBox(`
-      <h3 style="margin-top:0;">➕ Add ${scope === 'PK' ? 'Pakistan' : 'International'} Payment Option</h3>
-      <label>Region Visibility</label>
-      <select id="pm-scope" class="custom-select"><option value="PK" ${scope === 'PK' ? 'selected' : ''}>🇵🇰 Pakistan Only</option><option value="GLOBAL" ${scope === 'GLOBAL' ? 'selected' : ''}>🌍 International Only</option><option value="ALL">🌐 All Countries</option></select>
-      <input id="pm-title" class="custom-input" placeholder="Method Title (e.g. Binance Pay, Payoneer, Wise, JazzCash)">
-      <input id="pm-lbl" class="custom-input" placeholder="Field Label (e.g. Pay ID, Email, IBAN, Mobile #)">
-      <input id="pm-val" class="custom-input" placeholder="Account Number / Email / Wallet Address">
-      <input id="pm-note" class="custom-input" placeholder="Extra Note (e.g. Network: TRC20, Account Title)">
-      <input id="pm-url" class="custom-input" placeholder="OR Direct Checkout URL (optional, for Polar/Stripe link)">
-      <button class="green w-100" onclick="window._saAddPayMethodSave()">Save Payment Option</button>
-      <button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:6px;">Cancel</button>
-    `, '460px');
+  window._saQuickToggleTrial = async function (isOn) {
+    const cfg = JSON.parse(JSON.stringify(window._saSaasCfg || {}));
+    cfg.free_trial_enabled = !!isOn;
+    await call('PUT', '/saas/superadmin/config', cfg);
+    toast(isOn ? '✅ 24h Free Trial Enabled!' : '🔒 Free Trial Turned OFF (Paid Only)');
+    renderSaasPaymentsConfig();
   };
 
-  window._saAddPayMethodSave = async function () {
+  window._saOpenPayMethodModal = function (editIdx = -1) {
+    const cfg = window._saSaasCfg || {};
+    const existing = editIdx >= 0 ? (cfg.custom_payments || [])[editIdx] : null;
+    const fields = existing && Array.isArray(existing.fields) && existing.fields.length ? existing.fields : [{ label: 'Account / Pay ID', value: '' }];
+    openModalBox(`
+      <h3 style="margin-top:0;">${existing ? '✏️ Edit Payment Option' : '➕ Add Payment Option'}</h3>
+      <label>Country / Region Visibility</label>
+      <select id="pm-scope" class="custom-select">
+        <option value="PK" ${existing?.scope === 'PK' ? 'selected' : ''}>🇵🇰 Pakistan (PK)</option>
+        <option value="US" ${existing?.scope === 'US' ? 'selected' : ''}>🇺🇸 USA Only (US)</option>
+        <option value="ME" ${existing?.scope === 'ME' ? 'selected' : ''}>🇦🇪 Middle East Only (ME)</option>
+        <option value="UK" ${existing?.scope === 'UK' ? 'selected' : ''}>🇬🇧 United Kingdom Only (UK)</option>
+        <option value="IN" ${existing?.scope === 'IN' ? 'selected' : ''}>🇮🇳 India Only (IN)</option>
+        <option value="GLOBAL" ${existing?.scope === 'GLOBAL' ? 'selected' : ''}>🌍 All International (Non-PK)</option>
+        <option value="ALL" ${existing?.scope === 'ALL' ? 'selected' : ''}>🌐 All Countries Worldwide</option>
+      </select>
+      <label>Method Title</label>
+      <input id="pm-title" class="custom-input" value="${esc(existing?.title || '')}" placeholder="e.g. Bank Al-Habib, Binance Pay, Payoneer, Wise">
+      <label>Direct Checkout URL (Optional — for Polar / Stripe / PayFast links)</label>
+      <input id="pm-url" class="custom-input" value="${esc(existing?.checkout_url || '')}" placeholder="https://...">
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0;">
+        <label class="m0">Custom Fields (IBAN, SWIFT, Title, Network, etc.)</label>
+        <button type="button" class="btn-xs" onclick="window._saAddCustomFieldRow()">➕ Add Field</button>
+      </div>
+      <div id="pm-fields-wrap">
+        ${fields.map(f => `<div class="pm-field-row" style="display:flex;gap:6px;margin-bottom:6px;align-items:center;">
+          <input class="pm-flbl custom-input m0" value="${esc(f.label)}" placeholder="Field Name (e.g. IBAN)">
+          <input class="pm-fval custom-input m0" value="${esc(f.value)}" placeholder="Value (e.g. PK12...)">
+          <button type="button" class="red btn-xs" onclick="this.parentElement.remove()">✕</button>
+        </div>`).join('')}
+      </div>
+      <button class="green w-100" style="margin-top:10px;" onclick="window._saSavePayMethod(${editIdx})">💾 Save Payment Option</button>
+      <button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:6px;">Cancel</button>
+    `, '520px');
+  };
+
+  window._saAddCustomFieldRow = function () {
+    const wrap = $('#pm-fields-wrap');
+    if (!wrap) return;
+    const row = document.createElement('div');
+    row.className = 'pm-field-row';
+    row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;align-items:center;';
+    row.innerHTML = `<input class="pm-flbl custom-input m0" placeholder="Field Name (e.g. SWIFT / Title)"><input class="pm-fval custom-input m0" placeholder="Value"><button type="button" class="red btn-xs" onclick="this.parentElement.remove()">✕</button>`;
+    wrap.appendChild(row);
+  };
+
+  window._saSavePayMethod = async function (editIdx) {
     const cfg = JSON.parse(JSON.stringify(window._saSaasCfg || {}));
     const title = $('#pm-title').value.trim();
-    if (!title) return toast('Title required', 'error');
-    cfg.custom_payments = cfg.custom_payments || [];
-    cfg.custom_payments.push({
-      id: 'cp_' + Date.now(), scope: $('#pm-scope').value, type: $('#pm-url').value.trim() ? 'checkout_link' : 'manual',
-      title, account_label: $('#pm-lbl').value.trim() || 'Account', account_value: $('#pm-val').value.trim(),
-      extra_note: $('#pm-note').value.trim(), checkout_url: $('#pm-url').value.trim(), enabled: true
+    if (!title) return toast('Method Title required', 'error');
+    const fields = [];
+    $$('.pm-field-row').forEach(r => {
+      const lbl = r.querySelector('.pm-flbl')?.value.trim();
+      const val = r.querySelector('.pm-fval')?.value.trim();
+      if (lbl || val) fields.push({ label: lbl || 'Details', value: val || '' });
     });
+    const obj = {
+      id: editIdx >= 0 ? cfg.custom_payments[editIdx].id : ('cp_' + Date.now()),
+      scope: $('#pm-scope').value,
+      type: $('#pm-url').value.trim() ? 'checkout_link' : 'manual',
+      title, checkout_url: $('#pm-url').value.trim(), fields,
+      enabled: editIdx >= 0 ? cfg.custom_payments[editIdx].enabled : true
+    };
+    cfg.custom_payments = cfg.custom_payments || [];
+    if (editIdx >= 0) cfg.custom_payments[editIdx] = obj; else cfg.custom_payments.push(obj);
     await call('PUT', '/saas/superadmin/config', cfg);
     $('.modal-overlay').remove();
-    toast('✅ Payment Option Added!');
+    toast('✅ Payment Option Saved!');
     renderSaasPaymentsConfig();
   };
 
@@ -943,8 +1012,9 @@
   };
   window._saRunCleanup = async () => { toast('Running cleanup...', 'info'); const r = await call('POST', '/saas/superadmin/run-cleanup'); toast('✅ Clean! ' + (r.summary?.join(', ') || '')); };
 
+  // SuperAdmin: Inspect All Boards + 1-Click Test ANY Country/Portal inside Default School!
   async function renderSaasBoardsAndDemo() {
-    const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Boards & Demo...</div>';
+    const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Boards & Tester...</div>';
     const d = await call('GET', '/saas/superadmin/overview');
     const ds = d.demoStats, dr = d.demoRow;
     b.innerHTML = `
@@ -955,7 +1025,9 @@
           ${dr ? `<button class="green btn-xs" onclick="window._saInspectFullSchool(${dr.id})">📋 Inspect Demo Data</button>` : ''}
           <button class="red btn-xs" onclick="call('POST','/saas/superadmin/demo-reset').then(()=>{toast('Reset!');renderSaasBoardsAndDemo();})">🔄 Reset Demo Now</button>
         </div>
-        <h2>📚 All Countries & Boards (${d.boards.length})</h2>
+
+        <h2>📚 All Countries & Boards — Test Any Portal in Your Default School</h2>
+        <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;">Click Admin, Teacher, or Parent on any Country/Board below to open your <b>Default School</b> configured with that Country's Classes, Subjects, Currency & Exams!</p>
         ${d.boards.map(bd => `<div class="doc-card" style="display:block;">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
             <b style="color:var(--theme-mid);">${esc(bd.label)}</b>
@@ -963,11 +1035,29 @@
           </div>
           <div style="font-size:12px;"><b>Classes:</b> ${esc(bd.classes.join(', '))}</div>
           <div style="font-size:12px;margin-top:3px;"><b>Exams:</b> ${esc(bd.exams.join(', '))}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button class="green btn-xs" onclick="window._saTestDefaultPortal('${bd.key}','Admin')">👑 Open Admin</button>
+            <button class="btn-xs" onclick="window._saTestDefaultPortal('${bd.key}','Teacher')">👨‍🏫 Open Teacher</button>
+            <button class="gray btn-xs" onclick="window._saTestDefaultPortal('${bd.key}','Parent')">👨‍👩‍👧 Open Parent</button>
+          </div>
         </div>`).join('')}
       </div>`;
   }
 
-  // ============ MAIN LANDING PAGE WITH COUNTRY PICKER ON LOAD + CUSTOM FLEXIBILITY NOTICE ============
+  window._saTestDefaultPortal = async function (system_type, role) {
+    toast(`Opening ${role} portal (${system_type}) in Default School...`, 'info');
+    try {
+      const r = await call('POST', '/saas/superadmin/test-default-portal', { system_type, role });
+      token = r.token; sess = { role: r.role, name: r.name, id: r.id, school: r.school || 'default' };
+      setSchoolSlug(sess.school); sessionStorage.setItem('token', token); sessionStorage.setItem('sess', JSON.stringify(sess));
+      await loadBgLogo();
+      if (role !== 'Parent') await loadAllSubjects();
+      if (role === 'Admin') adminPanel(); else if (role === 'Teacher') teacherPanel(); else parentPanel();
+      showWelcomeAnimation(role, r.name);
+    } catch (e) {}
+  };
+
+  // ============ MAIN LANDING PAGE WITH TREE LOGO + ALL COUNTRIES DROPDOWN & CHIPS ============
   function shouldShowSaasLanding() {
     if (token) return false;
     const u = new URLSearchParams(location.search).get('school');
@@ -978,19 +1068,20 @@
     if (!shouldShowSaasLanding()) return;
     const appEl = document.getElementById('app');
     if (!appEl || appEl.querySelector('#saas-landing-page')) return;
-    const boot = await fetchSaasBootstrap();
-    const pricing = boot?.pricing || {}, templates = boot?.templates || {};
-    const curCountry = window._saasState.selectedCountry || 'PK';
+    const boot = await fetchSaasBootstrap(true);
+    const pricing = boot?.pricing || {};
+    const curCountry = window._saasState.selectedCountry || 'ALL';
     const activeKey = window._saasState.selectedPreset || 'PK_BOARDS';
     const cycle = window._saasState.cycle || 'monthly';
     const trialOn = !!boot?.free_trial_enabled;
+    const logoSrc = boot?.brandLogo || '/icon-192.png';
 
     appEl.innerHTML = `
       <div class="saas-page" id="saas-landing-page">
         <div class="saas-container">
           <div class="saas-nav">
             <div style="display:flex;align-items:center;gap:12px;">
-              <div class="saas-logo-box">🏫</div>
+              <div class="saas-logo-box"><img src="${esc(logoSrc)}" alt="SchoolField"></div>
               <div>
                 <h2 class="m0" style="font-size:19px;color:#153324;">SchoolField Cloud</h2>
                 <small style="color:#68766B;font-weight:600;">Global School ERP + Branded Android App</small>
@@ -1000,7 +1091,7 @@
               <select id="landing-country-sel" class="custom-select m0" style="width:auto;padding:8px 34px 8px 12px;font-size:12.5px;" onchange="window._saasSwitchCountry(this.value)">
                 ${COUNTRY_PRESETS_UI.map(c => `<option value="${c.code}" ${c.code === curCountry ? 'selected' : ''}>${c.label}</option>`).join('')}
               </select>
-              <button class="gray btn-xs" onclick="window._saasOpenCheckStatusModal()">🔍 Check Order Status</button>
+              <button class="gray btn-xs" onclick="window._saasOpenCheckStatusModal()">🔍 Order Status</button>
               <button class="gray btn-xs" onclick="window._saasOpenClientSignIn()">🔐 Client Login</button>
               <button class="green btn-xs" onclick="window._saasOpenRegisterModal('direct_buy')">💎 Subscribe Now</button>
             </div>
@@ -1008,7 +1099,7 @@
 
           <div class="saas-hero">
             <div class="saas-panel">
-              <div class="saas-tag">✨ Full Control: You can add your own Classes, Subjects, Exams & Grading anytime!</div>
+              <div class="saas-tag">✨ You can add your own Classes, Subjects, Exams & Grading anytime!</div>
               <div class="saas-h1">Your School Portal & Branded Android App — Tailored to Your Country</div>
               <p style="color:#5B6B60;font-size:14px;margin-bottom:14px;">
                 Every school gets an isolated cloud database, custom logo Android APK & QR Code, and region-matched fees, attendance, results & accounting.
@@ -1022,7 +1113,7 @@
               </div>
 
               <div>
-                <b style="font-size:13px;color:#153324;">📚 Select Board / Curriculum to Preview:</b>
+                <b style="font-size:13px;color:#153324;">🌐 Available Countries & Boards (Click to Preview):</b>
                 <div class="saas-chip-list" id="saas-board-chips"></div>
                 <div class="saas-spec-box" id="saas-preset-preview"></div>
               </div>
@@ -1046,7 +1137,7 @@
                   <li>✅ Downloadable QR Code for Parents & Teachers</li>
                   <li>✅ Add Unlimited Custom Classes, Subjects & Exams</li>
                   <li>✅ Admin, Teacher & Parent Portals Included</li>
-                  <li>✅ Payment Verified Before Activation (100% Secure)</li>
+                  <li>✅ Full Payment History & Printable Receipts</li>
                 </ul>
               </div>
 
@@ -1069,7 +1160,7 @@
   window._saasSwitchCountry = function (code) {
     window._saasState.selectedCountry = code;
     localStorage.setItem('schoolhub_visitor_country', code);
-    const def = COUNTRY_PRESETS_UI.find(c => c.code === code)?.defSys || 'CUSTOM';
+    const def = COUNTRY_PRESETS_UI.find(c => c.code === code)?.defSys || 'PK_BOARDS';
     window._saasState.selectedPreset = def;
     window._saasRenderCountryBoards(code, def);
   };
@@ -1078,12 +1169,11 @@
     const boot = window._saasState.bootstrap, pricing = boot?.pricing || {}, templates = boot?.templates || {};
     const chipsBox = document.getElementById('saas-board-chips');
     if (chipsBox) {
-      const entries = Object.entries(pricing).filter(([k, p]) => {
-        if (countryCode === 'PK') return k.startsWith('PK');
-        if (countryCode === 'INTL') return k === 'CUSTOM' || k === 'PK_OLEVELS';
-        return (p.country === countryCode) || k === 'PK_OLEVELS' || k === 'CUSTOM';
-      });
-      const list = entries.length ? entries : Object.entries(pricing);
+      let list = Object.entries(pricing);
+      if (countryCode && countryCode !== 'ALL') {
+        const filtered = list.filter(([k, p]) => countryCode === 'PK' ? k.startsWith('PK') : (countryCode === 'INTL' ? (k === 'CUSTOM' || k === 'PK_OLEVELS') : (p.country === countryCode || k === 'PK_OLEVELS')));
+        if (filtered.length) list = filtered;
+      }
       chipsBox.innerHTML = list.map(([k, p]) => `<span class="saas-chip ${k === activeKey ? 'active' : ''}" onclick="window._saasSelectPreset('${k}',this)">${esc(p.label)}</span>`).join('');
     }
     window._saasRenderPresetPreview(activeKey, templates, pricing);
@@ -1189,7 +1279,7 @@
   };
 
   window._saasOpenRegisterModal = async function (mode = 'direct_buy') {
-    const boot = window._saasState.bootstrap || (await fetchSaasBootstrap());
+    const boot = await fetchSaasBootstrap(true);
     if (mode === 'trial' && !boot?.free_trial_enabled) mode = 'direct_buy';
     const pricing = boot?.pricing || {}, sel = window._saasState.selectedPreset || 'PK_BOARDS', cycle = window._saasState.cycle || 'monthly';
     const isBuy = mode === 'direct_buy';
@@ -1227,8 +1317,9 @@
           <input id="sreg-trx" class="custom-input" placeholder="Transaction ID / Reference #">
         </div>
       ` : ''}
-      <button class="green w-100" onclick="window._saasSubmitRegister(this,'${mode}')">${isBuy ? '🔒 Submit for Verification & App Build' : '⏳ Launch Trial'}</button>
-      <button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Cancel</button>
+      <div id="sreg-err" style="display:none;background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;padding:8px 12px;border-radius:10px;font-size:12.5px;margin-bottom:10px;"></div>
+      <button type="button" class="green w-100" onclick="window._saasSubmitRegister(this,'${mode}')">${isBuy ? '🔒 Submit for Verification & App Build' : '⏳ Launch Trial'}</button>
+      <button type="button" class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Cancel</button>
     `, '560px');
     if (isBuy) window._saasRefreshModalCheckout();
   };
@@ -1258,30 +1349,42 @@
   }
 
   window._saasSubmitRegister = async function (btn, mode = 'direct_buy') {
-    const file = $('#sreg-logo')?.files?.[0];
-    let logo = '';
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) return toast('Logo must be under 2MB', 'error');
-      logo = await readLogoDataUrl(file);
-    }
-    const payload = {
-      mode, billing_cycle: $('#sreg-cycle')?.value || 'monthly',
-      system_type: $('#sreg-sys').value, name: $('#sreg-name').value.trim(), slug: $('#sreg-slug').value.trim(),
-      phone: $('#sreg-phone').value.trim(), email: $('#sreg-email').value.trim(), logo,
-      admin_name: $('#sreg-aname').value.trim(), admin_user: $('#sreg-auser').value.trim(), admin_pass: $('#sreg-apass').value,
-      pay_method: $('#sreg-pay-method')?.value || '', trx_id: $('#sreg-trx')?.value.trim() || ''
+    const errBox = $('#sreg-err');
+    const showErr = msg => {
+      if (errBox) { errBox.style.display = 'block'; errBox.textContent = '⚠️ ' + msg; }
+      toast(msg, 'error');
     };
-    if (!payload.name || !payload.slug || !payload.admin_user || payload.admin_pass.length < 6) {
-      return toast('Fill School Name, Portal ID, Username & 6+ char Password', 'error');
-    }
-    btn.disabled = true; btn.textContent = '⏳ Securing Request...';
+    if (errBox) errBox.style.display = 'none';
+
     try {
+      const file = $('#sreg-logo')?.files?.[0];
+      let logo = '';
+      if (file) {
+        if (file.size > 2 * 1024 * 1024) return showErr('Logo must be under 2MB');
+        logo = await readLogoDataUrl(file);
+      }
+      const payload = {
+        mode, billing_cycle: $('#sreg-cycle')?.value || 'monthly',
+        system_type: $('#sreg-sys').value, name: $('#sreg-name').value.trim(), slug: $('#sreg-slug').value.trim(),
+        phone: $('#sreg-phone').value.trim(), email: $('#sreg-email').value.trim(), logo,
+        admin_name: $('#sreg-aname').value.trim(), admin_user: $('#sreg-auser').value.trim(), admin_pass: $('#sreg-apass').value,
+        pay_method: $('#sreg-pay-method')?.value || '', trx_id: $('#sreg-trx')?.value.trim() || ''
+      };
+      if (!payload.name || !payload.slug || !payload.admin_user || payload.admin_pass.length < 6) {
+        return showErr('Fill School Name, Portal ID, Admin Username & 6+ char Password');
+      }
+      const isCard = payload.pay_method.toLowerCase().includes('polar') || payload.pay_method.toLowerCase().includes('card');
+      if (mode === 'direct_buy' && !isCard && !payload.trx_id) {
+        return showErr('Please enter your Payment Transaction ID / Reference #');
+      }
+
+      btn.disabled = true; btn.textContent = '⏳ Securing Request...';
       const r = await call('POST', '/saas/register-school', payload);
       if (r.pendingVerification) {
         openModalBox(`
           <div style="text-align:center;">
             <h2 style="color:#19472F;margin:0 0 8px;">⏳ Submitted for Payment Verification</h2>
-            <p style="font-size:13px;color:#64748b;">To protect against fraud, your Cloud Database, Portal & Branded Android APK unlock immediately once payment is verified.</p>
+            <p style="font-size:13px;color:#64748b;">Your Cloud Database, Portal & Branded Android APK unlock immediately once payment is verified.</p>
             <div style="background:#FAF5E8;border:1.5px solid #C8A24A;border-radius:12px;padding:12px;margin:12px 0;font-size:13px;">
               <div><b>Reference Code:</b> <code>${esc(r.ref_code)}</code></div>
               <div><b>Portal ID:</b> <code>${esc(r.slug)}</code></div>
@@ -1300,6 +1403,7 @@
       await loadBgLogo(); await loadAllSubjects(); adminPanel(); showWelcomeAnimation('Admin', r.name);
       toast('🎉 Trial Active!');
     } catch (e) {
+      showErr((e && e.error) || (e && e.message) || 'Submission failed, please check inputs');
       btn.disabled = false;
       btn.textContent = mode === 'direct_buy' ? '🔒 Submit for Verification & App Build' : '⏳ Launch Trial';
     }
@@ -1319,7 +1423,7 @@
   }).observe(document.body, { childList: true, subtree: true });
 
   setTimeout(async () => {
-    await fetchSaasBootstrap(); patchFinanceDelete(); enhanceAdminSidebar(); enhanceSuperAdmin(); renderTopBars(); localizeVisibleUi();
+    await fetchSaasBootstrap(true); patchFinanceDelete(); enhanceAdminSidebar(); enhanceSuperAdmin(); renderTopBars(); localizeVisibleUi();
     if (shouldShowSaasLanding()) renderSaasLandingIfNeeded();
   }, 50);
-})();
+})()

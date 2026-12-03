@@ -10,7 +10,7 @@ module.exports = function registerSaasAddon(app, deps) {
 
   const DEFAULT_CONFIG = {
     platform_url: process.env.APP_BASE_URL || '',
-    free_trial_enabled: false, // Default OFF: Verify payment before creating DB (scam-proof!)
+    free_trial_enabled: false,
     trial_hours: 24,
     demo_minutes: 60,
     auto_lock_expired: true,
@@ -18,8 +18,20 @@ module.exports = function registerSaasAddon(app, deps) {
     log_retention_days: 30,
     polar_webhook_secret: process.env.POLAR_WEBHOOK_SECRET || '',
     custom_payments: [
-      { id: 'pk_ep', scope: 'PK', type: 'manual', title: 'EasyPaisa', account_label: 'Mobile Number', account_value: '03165090716', extra_note: 'Account Title: SchoolField', checkout_url: '', enabled: true },
-      { id: 'pk_bah', scope: 'PK', type: 'manual', title: 'Bank Al-Habib', account_label: 'Account Number', account_value: '04610095000746011', extra_note: 'Account Title: SchoolField', checkout_url: '', enabled: true }
+      {
+        id: 'pk_ep', scope: 'PK', type: 'manual', title: 'EasyPaisa', checkout_url: '', enabled: true,
+        fields: [
+          { label: 'Mobile Number', value: '03165090716' },
+          { label: 'Account Title', value: 'SchoolField' }
+        ]
+      },
+      {
+        id: 'pk_bah', scope: 'PK', type: 'manual', title: 'Bank Al-Habib', checkout_url: '', enabled: true,
+        fields: [
+          { label: 'Account Number', value: '04610095000746011' },
+          { label: 'Account Title', value: 'SchoolField' }
+        ]
+      }
     ],
     pricing: {
       PK_BOARDS: { label: 'Pakistan (Matric / FSc Boards)', country: 'PK', currency: 'Rs.', price: 4000, yearly_price: 40000, polar_url: '', polar_yearly_url: '' },
@@ -28,7 +40,7 @@ module.exports = function registerSaasAddon(app, deps) {
       ME_INTL: { label: 'Middle East (UAE / KSA / Qatar)', country: 'ME', currency: 'AED', price: 149, yearly_price: 1490, polar_url: '', polar_yearly_url: '' },
       UK_GCSE: { label: 'United Kingdom (GCSE / A-Level)', country: 'UK', currency: '£', price: 35, yearly_price: 350, polar_url: '', polar_yearly_url: '' },
       IN_CBSE: { label: 'India (CBSE / ICSE)', country: 'IN', currency: '₹', price: 1999, yearly_price: 19990, polar_url: '', polar_yearly_url: '' },
-      CUSTOM: { label: 'Other Country / Custom Academy', country: 'INTL', currency: '$', price: 29, yearly_price: 290, polar_url: '', polar_yearly_url: '' }
+      CUSTOM: { label: 'Global / Custom Academy', country: 'INTL', currency: '$', price: 29, yearly_price: 290, polar_url: '', polar_yearly_url: '' }
     }
   };
 
@@ -193,6 +205,14 @@ module.exports = function registerSaasAddon(app, deps) {
     ]) { try { await db.execute(sql); } catch (e) {} }
   }
 
+  function normalizePaymentMethod(m) {
+    if (Array.isArray(m.fields)) return m;
+    const fields = [];
+    if (m.account_value) fields.push({ label: m.account_label || 'Account', value: m.account_value });
+    if (m.extra_note) fields.push({ label: 'Details', value: m.extra_note });
+    return { ...m, fields };
+  }
+
   async function getConfig() {
     await ensureSaasMaster();
     const r = await masterDb.execute({ sql: "SELECT value FROM saas_config WHERE key='main'" });
@@ -203,10 +223,11 @@ module.exports = function registerSaasAddon(app, deps) {
       for (const [k, defP] of Object.entries(DEFAULT_CONFIG.pricing)) {
         mergedPricing[k] = { ...defP, ...(saved.pricing?.[k] || {}) };
       }
+      const rawPays = Array.isArray(saved.custom_payments) ? saved.custom_payments : DEFAULT_CONFIG.custom_payments;
       return {
         ...DEFAULT_CONFIG,
         ...saved,
-        custom_payments: Array.isArray(saved.custom_payments) ? saved.custom_payments : DEFAULT_CONFIG.custom_payments,
+        custom_payments: rawPays.map(normalizePaymentMethod),
         pricing: mergedPricing
       };
     } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_CONFIG)); }
@@ -230,9 +251,9 @@ module.exports = function registerSaasAddon(app, deps) {
 
   function isSafeImageDataUrl(logo) {
     if (!logo) return true;
-    const s = String(logo);
+    const s = String(logo).trim();
     if (s.length > 3 * 1024 * 1024) return false;
-    return /^data:image\/(png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(s);
+    return /^data:image\/(png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/i.test(s);
   }
 
   async function applyTemplateToSchoolDb(db, systemKey, schoolName, overrides = {}) {
@@ -337,7 +358,7 @@ module.exports = function registerSaasAddon(app, deps) {
     const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     await masterDb.execute({
       sql: 'INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
-      args: [scRow.id, scRow.name, cycle === 'yearly' ? '1-Year Plan' : MONTHS[new Date().getMonth()], String(new Date().getFullYear()), ps.amount, todayStr, ps.pay_method, `Ref: ${ps.ref_code} | Trx: ${ps.trx_id}`, nextDue, new Date().toISOString()]
+      args: [scRow.id, scRow.name, cycle === 'yearly' ? '1-Year Initial Plan' : `${MONTHS[new Date().getMonth()]} (Initial)`, String(new Date().getFullYear()), ps.amount, todayStr, ps.pay_method, `Ref: ${ps.ref_code} | Trx: ${ps.trx_id}`, nextDue, new Date().toISOString()]
     });
     await masterDb.execute({
       sql: "UPDATE pending_signups SET status='approved', reviewed_at=?, approved_school_id=? WHERE id=?",
@@ -417,7 +438,6 @@ module.exports = function registerSaasAddon(app, deps) {
     const summary = [];
 
     await masterDb.execute({ sql: 'DELETE FROM sessions WHERE created_at < ?', args: [Date.now() - 12 * 60 * 60 * 1000] }).catch(() => {});
-    // Prune rejected/abandoned pending_signups older than 14 days
     await masterDb.execute({ sql: "DELETE FROM pending_signups WHERE status!='approved' AND created_at < ?", args: [new Date(Date.now() - 14 * 86400000).toISOString()] }).catch(() => {});
 
     for (const s of schools.rows) {
@@ -512,6 +532,16 @@ module.exports = function registerSaasAddon(app, deps) {
       const cfg = await getConfig();
       const requestedSlug = String(req.query.school || req.headers['x-school'] || '').trim().toLowerCase();
       const schoolRow = requestedSlug ? await resolveSchool({ query: { school: requestedSlug }, headers: req.headers }) : await resolveSchool(req);
+      const defaultRow = (await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1')).rows[0];
+
+      let brandLogo = '';
+      if (defaultRow) {
+        try {
+          const defDb = await getSchoolClient(defaultRow);
+          const defSc = await defDb.execute('SELECT logo FROM school WHERE id=1');
+          brandLogo = defSc.rows[0]?.logo || '';
+        } catch (e) {}
+      }
 
       let schoolMeta = null;
       if (schoolRow) {
@@ -534,6 +564,7 @@ module.exports = function registerSaasAddon(app, deps) {
       }
 
       res.json({
+        brandLogo,
         platform_url: resolvePlatformUrl(req, cfg),
         free_trial_enabled: !!cfg.free_trial_enabled,
         trial_hours: cfg.trial_hours || 24,
@@ -547,15 +578,20 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Returns ONLY enabled payment options relevant to selected country/system
   app.get('/api/saas/checkout-methods', async (req, res) => {
     try {
       const cfg = await getConfig();
       const sysKey = String(req.query.system_type || 'PK_BOARDS');
       const priceInfo = cfg.pricing[sysKey] || cfg.pricing.CUSTOM;
-      const isPk = (priceInfo.country || (sysKey.startsWith('PK') ? 'PK' : 'INTL')) === 'PK';
-      const methods = (cfg.custom_payments || []).filter(m => m.enabled && (m.scope === 'ALL' || (isPk ? m.scope === 'PK' : m.scope === 'GLOBAL')));
-      res.json({ pricing: priceInfo, isPk, methods });
+      const countryCode = priceInfo.country || (sysKey.startsWith('PK') ? 'PK' : 'INTL');
+      const isPk = countryCode === 'PK';
+      const methods = (cfg.custom_payments || []).filter(m => {
+        if (!m.enabled) return false;
+        if (m.scope === 'ALL') return true;
+        if (m.scope === 'GLOBAL' && !isPk) return true;
+        return m.scope === countryCode;
+      });
+      res.json({ pricing: priceInfo, isPk, countryCode, methods });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -583,9 +619,43 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // SCAM-PROOF SIGNUP:
-  // - For direct_buy: creates NO Turso DB until payment is verified! Saves logo + hashed password in pending_signups.
-  // - Only if free_trial_enabled=true & mode='trial': creates limited trial DB (no APK).
+  // SuperAdmin 1-Click: Switch default school to ANY Country/Board & open Admin/Teacher/Parent portal!
+  app.post('/api/saas/superadmin/test-default-portal', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const system_type = String(req.body?.system_type || 'PK_BOARDS');
+      const role = ['Admin', 'Teacher', 'Parent'].includes(req.body?.role) ? req.body.role : 'Admin';
+      const defRow = (await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1')).rows[0];
+      if (!defRow) return res.status(404).json({ error: 'Default school not found' });
+      const defDb = await getSchoolClient(defRow);
+      await applyTemplateToSchoolDb(defDb, system_type, '');
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      if (role === 'Admin') {
+        const a = await defDb.execute('SELECT * FROM admins ORDER BY id ASC LIMIT 1');
+        const t = await createSession({ role: 'Admin', school_id: defRow.id, school_slug: defRow.slug, user_id: a.rows[0].id, user_key: a.rows[0].user, name: a.rows[0].name || 'Admin' });
+        return res.json({ token: t, role: 'Admin', name: a.rows[0].name || 'Admin', id: a.rows[0].id, school: defRow.slug });
+      }
+      if (role === 'Teacher') {
+        let tc = await defDb.execute('SELECT * FROM teachers WHERE active=1 ORDER BY id ASC LIMIT 1');
+        if (!tc.rows.length) {
+          await defDb.execute({ sql: 'INSERT INTO teachers(name,email,phone,joining_date,pass,active) VALUES(?,?,?,?,?,1)', args: ['Test Teacher', 'testteacher', '03000000000', todayStr, bcrypt.hashSync('test123', 10)] });
+          tc = await defDb.execute('SELECT * FROM teachers WHERE active=1 ORDER BY id ASC LIMIT 1');
+        }
+        const t = await createSession({ role: 'Teacher', school_id: defRow.id, school_slug: defRow.slug, user_id: tc.rows[0].id, user_key: tc.rows[0].email, name: tc.rows[0].name });
+        return res.json({ token: t, role: 'Teacher', name: tc.rows[0].name, id: tc.rows[0].id, school: defRow.slug });
+      }
+      let st = await defDb.execute('SELECT * FROM students WHERE portalLocked=0 ORDER BY id ASC LIMIT 1');
+      if (!st.rows.length) {
+        const tpl = SYSTEM_TEMPLATES[system_type] || SYSTEM_TEMPLATES.PK_BOARDS;
+        await defDb.execute({ sql: 'INSERT INTO students(name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(?,?,?,?,?,?,?,1,0)', args: ['Test Student', tpl.classes[0] || '1', '101', '1000000000001', 'Test Parent', '03000000000', todayStr] });
+        st = await defDb.execute('SELECT * FROM students WHERE portalLocked=0 ORDER BY id ASC LIMIT 1');
+      }
+      const t = await createSession({ role: 'Parent', school_id: defRow.id, school_slug: defRow.slug, user_key: st.rows[0].cnic, name: st.rows[0].parent_name || st.rows[0].name });
+      return res.json({ token: t, role: 'Parent', name: st.rows[0].parent_name || st.rows[0].name, school: defRow.slug });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   app.post('/api/saas/register-school', async (req, res) => {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many requests. Wait 15 minutes.' });
@@ -603,7 +673,7 @@ module.exports = function registerSaasAddon(app, deps) {
         return res.status(403).json({ error: 'Free trial is disabled. Please select a subscription plan.' });
       }
       if (!isSafeImageDataUrl(logo)) {
-        return res.status(400).json({ error: 'Invalid school logo (Only PNG/JPG/WEBP under 2MB allowed).' });
+        return res.status(400).json({ error: 'Invalid school logo (PNG/JPG/WEBP under 2MB allowed).' });
       }
 
       const slug = String(rawSlug || name || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -625,8 +695,8 @@ module.exports = function registerSaasAddon(app, deps) {
       if (mode === 'direct_buy') {
         const cleanTrx = String(trx_id || '').trim();
         const isAutoCard = String(pay_method || '').toLowerCase().includes('polar') || String(pay_method || '').toLowerCase().includes('card');
-        if (!isAutoCard && cleanTrx.length < 4) {
-          return res.status(400).json({ error: 'Enter a valid Transaction ID / Reference Number!' });
+        if (!isAutoCard && cleanTrx.length < 1) {
+          return res.status(400).json({ error: 'Please enter Transaction ID / Reference Number!' });
         }
         if (cleanTrx) {
           const [dupTrx1, dupTrx2] = await Promise.all([
@@ -660,7 +730,7 @@ module.exports = function registerSaasAddon(app, deps) {
         });
       }
 
-      // Free Trial mode (only if enabled in SuperAdmin)
+      // Free Trial mode
       const dbInfo = await provisionTursoDatabase(slug);
       const schoolDb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
       await initSchool(schoolDb, name.trim());
@@ -687,7 +757,6 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Secure Status Check (requires Ref Code / Portal ID + Admin Password)
   app.post('/api/saas/check-signup-status', async (req, res) => {
     const ip = getClientIp(req);
     if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many attempts.' });
@@ -710,8 +779,7 @@ module.exports = function registerSaasAddon(app, deps) {
       if (ps.status === 'rejected') return res.json({ status: 'rejected', ref_code: ps.ref_code });
       if (ps.status !== 'approved') return res.json({ status: 'pending', ref_code: ps.ref_code, slug: ps.slug, name: ps.name });
 
-      const cfg = await getConfig();
-      const portalBase = resolvePlatformUrl(req, cfg);
+      const cfg = await getConfig(), portalBase = resolvePlatformUrl(req, cfg);
       const scRes = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [ps.approved_school_id] });
       const sc = scRes.rows[0];
       let apkReady = false;
@@ -731,7 +799,6 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Update school system / exams (works in default school & all schools!)
   app.put('/api/saas/school-appearance', auth(['Admin']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
@@ -748,6 +815,7 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  // Returns BOTH official paid subscription history (school_payments) AND submitted renewal requests!
   app.get('/api/saas/school-billing-apk', auth(['Admin']), async (req, res) => {
     try {
       await ensureSaasMaster();
@@ -761,11 +829,15 @@ module.exports = function registerSaasAddon(app, deps) {
           if (sc.apk_status !== 'ready') await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='ready' WHERE id=?", args: [sc.id] });
         }
       }
-      const reqs = await masterDb.execute({ sql: 'SELECT id, billing_cycle, amount, currency, method, trx_id, status, created_at FROM payment_requests WHERE school_id=? ORDER BY id DESC LIMIT 10', args: [sc.id] });
+      const [reqs, officialPayments] = await Promise.all([
+        masterDb.execute({ sql: 'SELECT id, billing_cycle, amount, currency, method, trx_id, status, created_at FROM payment_requests WHERE school_id=? ORDER BY id DESC LIMIT 20', args: [sc.id] }),
+        masterDb.execute({ sql: 'SELECT id, month, year, amount, paid_date, method, note, next_due_after FROM school_payments WHERE school_id=? ORDER BY id DESC LIMIT 50', args: [sc.id] })
+      ]);
       const sysKey = sc.system_type || 'PK_BOARDS';
       const priceInfo = cfg.pricing[sysKey] || cfg.pricing.CUSTOM;
-      const isPk = (priceInfo.country || sc.country) === 'PK';
-      const methods = (cfg.custom_payments || []).filter(m => m.enabled && (m.scope === 'ALL' || (isPk ? m.scope === 'PK' : m.scope === 'GLOBAL')));
+      const countryCode = priceInfo.country || sc.country || 'PK';
+      const isPk = countryCode === 'PK';
+      const methods = (cfg.custom_payments || []).filter(m => m.enabled && (m.scope === 'ALL' || (m.scope === 'GLOBAL' && !isPk) || m.scope === countryCode));
       res.json({
         school: {
           id: sc.id, name: sc.name, slug: sc.slug, plan_status: sc.plan_status || 'active', plan_cycle: sc.plan_cycle || 'monthly',
@@ -775,7 +847,8 @@ module.exports = function registerSaasAddon(app, deps) {
         apk: { status: apkStatus, downloadUrl: apkUrl, qrDownloadUrl: `${qrUrl}?download=1`, qrPreviewUrl: qrUrl },
         pricing: priceInfo,
         methods,
-        requests: reqs.rows
+        requests: reqs.rows,
+        paidHistory: officialPayments.rows
       });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -786,7 +859,7 @@ module.exports = function registerSaasAddon(app, deps) {
       const cfg = await getConfig();
       const { method, trx_id, note, billing_cycle = 'monthly' } = req.body;
       const cleanTrx = String(trx_id || '').trim();
-      if (cleanTrx.length < 4) return res.status(400).json({ error: 'Valid Transaction ID required!' });
+      if (cleanTrx.length < 1) return res.status(400).json({ error: 'Transaction ID required!' });
 
       const dup = await masterDb.execute({ sql: 'SELECT id FROM payment_requests WHERE LOWER(trx_id)=LOWER(?)', args: [cleanTrx] });
       if (dup.rows.length) return res.status(400).json({ error: 'Transaction ID already used!' });
@@ -819,7 +892,6 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.json({ rows: [], retentionDays: 30 }); }
   });
 
-  // Polar.sh Automated Webhook: provisions pending_signups OR renews existing school!
   app.post('/api/saas/webhook/polar', async (req, res) => {
     try {
       await ensureSaasMaster();
@@ -861,7 +933,6 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // ============ SUPERADMIN: SIMPLIFIED OVERVIEW, APPROVALS, CUSTOM PAYMENTS ============
   app.get('/api/saas/superadmin/overview', auth(['SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
