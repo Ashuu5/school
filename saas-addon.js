@@ -58,7 +58,7 @@ module.exports = function registerSaasAddon(app, deps) {
       subjectsByClass: null
     },
     PK_OLEVELS: {
-      country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC / ID', weekend_days: 'Saturday,Sunday',
+      country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC / Family ID', weekend_days: 'Saturday,Sunday',
       classes: ['Pre-O', 'O-Level I', 'O-Level II', 'O-Level III', 'AS Level', 'A2 Level'],
       exams: ['Mid-Term', 'Term 1', 'Term 2', 'Send-Up Exam', 'Mock Exam', 'CAIE Prep Test', 'Monthly Assessment'],
       grading: [
@@ -77,7 +77,7 @@ module.exports = function registerSaasAddon(app, deps) {
       }
     },
     US_K12: {
-      country: 'US', currency: '$', id_label: 'Parent Email / Student ID', weekend_days: 'Saturday,Sunday',
+      country: 'US', currency: '$', id_label: 'Parent Family ID / Email / Phone', weekend_days: 'Saturday,Sunday',
       classes: ['Pre-K', 'Kindergarten', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)],
       exams: ['Quarter 1', 'Quarter 2', 'Mid-Term Exam', 'Quarter 3', 'Quarter 4', 'Final Exam', 'Weekly Quiz'],
       grading: [
@@ -95,7 +95,7 @@ module.exports = function registerSaasAddon(app, deps) {
       }
     },
     ME_INTL: {
-      country: 'ME', currency: 'AED', id_label: 'Emirates ID / Iqama', weekend_days: 'Friday,Saturday',
+      country: 'ME', currency: 'AED', id_label: 'Emirates ID / Iqama / Family Phone', weekend_days: 'Friday,Saturday',
       classes: ['KG 1', 'KG 2', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)],
       exams: ['Term 1', 'Term 2', 'Term 3', 'Mid-Term', 'Final Assessment', 'Monthly Quiz'],
       grading: [
@@ -111,7 +111,7 @@ module.exports = function registerSaasAddon(app, deps) {
       }
     },
     UK_GCSE: {
-      country: 'UK', currency: '£', id_label: 'Parent Phone / UPN', weekend_days: 'Saturday,Sunday',
+      country: 'UK', currency: '£', id_label: 'Parent Family ID / Email / Phone', weekend_days: 'Saturday,Sunday',
       classes: ['Reception', ...Array.from({ length: 13 }, (_, i) => `Year ${i + 1}`)],
       exams: ['Autumn Term', 'Spring Term', 'Summer Term', 'Mock Exam', 'GCSE Assessment'],
       grading: [
@@ -127,7 +127,7 @@ module.exports = function registerSaasAddon(app, deps) {
       }
     },
     IN_CBSE: {
-      country: 'IN', currency: '₹', id_label: 'Parent Phone / Aadhaar', weekend_days: 'Sunday',
+      country: 'IN', currency: '₹', id_label: 'Parent Phone / Aadhaar / Family ID', weekend_days: 'Sunday',
       classes: ['Nursery', 'LKG', 'UKG', ...Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`)],
       exams: ['Unit Test 1', 'Half-Yearly Exam', 'Unit Test 2', 'Annual Exam', 'Pre-Board'],
       grading: [
@@ -145,7 +145,7 @@ module.exports = function registerSaasAddon(app, deps) {
       }
     },
     CUSTOM: {
-      country: 'INTL', currency: '$', id_label: 'Guardian ID / Phone', weekend_days: 'Saturday,Sunday',
+      country: 'INTL', currency: '$', id_label: 'Parent Family ID / Email / Phone', weekend_days: 'Saturday,Sunday',
       classes: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5'],
       exams: ['Term 1', 'Mid-Term', 'Final Exam', 'Monthly Test'],
       grading: [
@@ -224,12 +224,7 @@ module.exports = function registerSaasAddon(app, deps) {
         mergedPricing[k] = { ...defP, ...(saved.pricing?.[k] || {}) };
       }
       const rawPays = Array.isArray(saved.custom_payments) ? saved.custom_payments : DEFAULT_CONFIG.custom_payments;
-      return {
-        ...DEFAULT_CONFIG,
-        ...saved,
-        custom_payments: rawPays.map(normalizePaymentMethod),
-        pricing: mergedPricing
-      };
+      return { ...DEFAULT_CONFIG, ...saved, custom_payments: rawPays.map(normalizePaymentMethod), pricing: mergedPricing };
     } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_CONFIG)); }
   }
 
@@ -335,14 +330,8 @@ module.exports = function registerSaasAddon(app, deps) {
     const schoolDb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
     await initSchool(schoolDb, ps.name);
 
-    await schoolDb.execute({
-      sql: 'UPDATE admins SET user=?, name=?, pass=? WHERE user=?',
-      args: [ps.admin_user, ps.admin_name || 'Head Admin', ps.admin_pass_hash, 'admin']
-    });
-    await schoolDb.execute({
-      sql: 'UPDATE school SET name=?, logo=?, phone=?, email=? WHERE id=1',
-      args: [ps.name, ps.logo || '', ps.phone || '', ps.email || '']
-    });
+    await schoolDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=? WHERE user=?', args: [ps.admin_user, ps.admin_name || 'Head Admin', ps.admin_pass_hash, 'admin'] });
+    await schoolDb.execute({ sql: 'UPDATE school SET name=?, logo=?, phone=?, email=? WHERE id=1', args: [ps.name, ps.logo || '', ps.phone || '', ps.email || ''] });
     await applyTemplateToSchoolDb(schoolDb, ps.system_type, ps.name, { currency: ps.currency || tpl.currency });
 
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -360,10 +349,7 @@ module.exports = function registerSaasAddon(app, deps) {
       sql: 'INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
       args: [scRow.id, scRow.name, cycle === 'yearly' ? '1-Year Initial Plan' : `${MONTHS[new Date().getMonth()]} (Initial)`, String(new Date().getFullYear()), ps.amount, todayStr, ps.pay_method, `Ref: ${ps.ref_code} | Trx: ${ps.trx_id}`, nextDue, new Date().toISOString()]
     });
-    await masterDb.execute({
-      sql: "UPDATE pending_signups SET status='approved', reviewed_at=?, approved_school_id=? WHERE id=?",
-      args: [new Date().toISOString(), scRow.id, ps.id]
-    });
+    await masterDb.execute({ sql: "UPDATE pending_signups SET status='approved', reviewed_at=?, approved_school_id=? WHERE id=?", args: [new Date().toISOString(), scRow.id, ps.id] });
 
     let apkMsg = '';
     try { await triggerGithubApkBuild(scRow, req); apkMsg = ' & APK Build started!'; }
@@ -619,7 +605,6 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // SuperAdmin 1-Click: Switch default school to ANY Country/Board & open Admin/Teacher/Parent portal!
   app.post('/api/saas/superadmin/test-default-portal', auth(['SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
@@ -700,7 +685,7 @@ module.exports = function registerSaasAddon(app, deps) {
         }
         if (cleanTrx) {
           const [dupTrx1, dupTrx2] = await Promise.all([
-            masterDb.execute({ sql: 'SELECT id FROM pending_signups WHERE LOWER(trx_id)=LOWER(?) AND trx_id!=""', args: [cleanTrx] }),
+            masterDb.execute({ sql: "SELECT id FROM pending_signups WHERE LOWER(trx_id)=LOWER(?) AND trx_id!=''", args: [cleanTrx] }),
             masterDb.execute({ sql: 'SELECT id FROM payment_requests WHERE LOWER(trx_id)=LOWER(?)', args: [cleanTrx] })
           ]);
           if (dupTrx1.rows.length || dupTrx2.rows.length) {
@@ -815,7 +800,6 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Returns BOTH official paid subscription history (school_payments) AND submitted renewal requests!
   app.get('/api/saas/school-billing-apk', auth(['Admin']), async (req, res) => {
     try {
       await ensureSaasMaster();

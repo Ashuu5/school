@@ -1,12 +1,11 @@
 // ============================================================
-// SCHOOLFIELD GLOBAL SAAS + EDITABLE CUSTOM PAYMENTS + DEEP TESTER
+// SCHOOLFIELD GLOBAL SAAS + PERIOD ATTENDANCE + FAMILY ID LOGIN
 // ============================================================
 (function () {
   if (!document.getElementById('saas-clean-style')) {
     const st = document.createElement('style');
     st.id = 'saas-clean-style';
     st.textContent = `
-      /* Fix toast visibility above modals */
       .custom-toast { z-index: 9999999 !important; }
 
       input[type="checkbox"], input[type="radio"] {
@@ -110,13 +109,7 @@
     { code: 'INTL', label: '🌍 Other Countries (Global)', defSys: 'CUSTOM' }
   ];
 
-  function detectInitialCountry() {
-    const saved = localStorage.getItem('schoolhub_visitor_country');
-    if (saved) return saved;
-    return 'ALL';
-  }
-
-  const initC = detectInitialCountry();
+  const initC = localStorage.getItem('schoolhub_visitor_country') || 'ALL';
   const initSys = COUNTRY_PRESETS_UI.find(c => c.code === initC)?.defSys || 'PK_BOARDS';
   window._saasState = { bootstrap: null, schoolMeta: null, selectedCountry: initC, selectedPreset: initSys, cycle: 'monthly' };
 
@@ -192,6 +185,18 @@
     };
   }
 
+  // Override setRole so Parent login placeholder matches the Country's Family/Guardian ID label!
+  if (typeof window.setRole === 'function') {
+    const _origSetRole = window.setRole;
+    window.setRole = function (r) {
+      _origSetRole(r);
+      const u = document.querySelector('#u');
+      if (u && r === 'Parent') {
+        u.placeholder = getActiveCountry() === 'PK' ? '3520112345671' : getActiveIdLabel();
+      }
+    };
+  }
+
   function hideSchoolLoadInPortals() {
     const inp = document.getElementById('school-code');
     if (inp && inp.parentElement) inp.parentElement.style.display = 'none';
@@ -207,7 +212,12 @@
       if (country !== 'PK') {
         ['#s-ci', '#ed-st-cnic', '#sa-s-cnic'].forEach(sel => {
           const inp = document.querySelector(sel);
-          if (inp) { inp.removeAttribute('maxlength'); inp.removeAttribute('oninput'); inp.removeAttribute('inputmode'); inp.placeholder = idLabel; }
+          if (inp) {
+            inp.removeAttribute('maxlength');
+            inp.removeAttribute('oninput');
+            inp.removeAttribute('inputmode');
+            inp.placeholder = `${idLabel} (Same for all siblings)`;
+          }
         });
         const uInp = document.querySelector('#u');
         if (uInp && $('#role')?.value === 'Parent') uInp.placeholder = idLabel;
@@ -242,7 +252,7 @@
 
   const MENU_ALIASES = {
     search: 'student admission profile roll cnic', add: 'new student admission bulk',
-    attendance: 'present absent leave daily', diary: 'homework daily task',
+    attendance: 'present absent leave daily period subject', diary: 'homework daily task',
     teachers: 'staff faculty add edit', salaries: 'payroll pay slip teacher',
     fee: 'dues challan receipt unpaid paid invoice', finance: 'accounts profit loss expense collection cash',
     messages: 'notice announcement pdf syllabus word document', grading: 'gpa marks percentage result policy',
@@ -391,6 +401,141 @@
     return _origCall(m, u, b, s);
   };
 
+  // ====== DAILY + PERIOD/SUBJECT-WISE ATTENDANCE FOR TEACHER ======
+  function getPeriodOptionsForClass(c) {
+    const subs = (typeof window.customSubjects === 'object') ? [] : [];
+    const customSubs = (window.customSubjects?.custom || []).filter(s => s.class === c).map(s => s.subject);
+    const defaultSubs = ['Playgroup', 'Nursery', 'Prep'].includes(c) ? ['English', 'Urdu', 'Maths', 'Drawing']
+      : ['1', '2', '3'].includes(c) ? ['English', 'Urdu', 'Maths', 'GK', 'Islamiat', 'Computer']
+      : ['4', '5'].includes(c) ? ['English', 'Urdu', 'Maths', 'Islamiat', 'Science', 'Social Studies', 'Computer']
+      : ['6', '7'].includes(c) ? ['English', 'Urdu', 'Maths', 'Islamiat', 'Science', 'History', 'Geography', 'Computer']
+      : ['English', 'Mathematics', 'Science', 'Computer', 'Physics', 'Chemistry', 'Biology'];
+    const allSubs = customSubs.length ? customSubs : defaultSubs;
+    const periods = Array.from({ length: 8 }, (_, i) => `Period ${i + 1}`);
+    return [...allSubs, ...periods];
+  }
+
+  function injectPeriodSelectorIntoTeacherAtt() {
+    if (!sess || sess.role !== 'Teacher') return;
+    const attC = document.getElementById('att-c');
+    const attList = document.getElementById('att-list');
+    if (!attC || !attList || document.getElementById('att-period-sel')) return;
+    const bar = attC.closest('.theme-filter-bar');
+    if (!bar) return;
+
+    const wrap = document.createElement('div');
+    const opts = getPeriodOptionsForClass(attC.value);
+    wrap.innerHTML = `<select id="att-period-sel" class="custom-select m0" onchange="loadAtt()">
+      <option value="">🌞 Full Day (Daily Attendance)</option>
+      ${opts.map(o => `<option value="${esc(o)}">📘 ${esc(o)} (Period/Subject)</option>`).join('')}
+    </select>`;
+    bar.appendChild(wrap);
+
+    attC.addEventListener('change', () => {
+      const ps = document.getElementById('att-period-sel');
+      if (ps) {
+        const cur = ps.value;
+        const newOpts = getPeriodOptionsForClass(attC.value);
+        ps.innerHTML = `<option value="">🌞 Full Day (Daily Attendance)</option>` + newOpts.map(o => `<option value="${esc(o)}">📘 ${esc(o)} (Period/Subject)</option>`).join('');
+        if (newOpts.includes(cur)) ps.value = cur;
+      }
+    });
+  }
+
+  if (typeof window.loadAtt === 'function') {
+    window.loadAtt = async function () {
+      injectPeriodSelectorIntoTeacherAtt();
+      const c = $('#att-c')?.value, dt = $('#dt')?.value, pSub = $('#att-period-sel')?.value || '';
+      if (!c || !dt) return;
+      const [sts, allEx] = await Promise.all([
+        call('GET', '/students?class=' + encodeURIComponent(c)),
+        call('GET', `/records?type=attendance&date=${dt}&class=${encodeURIComponent(c)}`)
+      ]);
+      const ex = allEx.filter(e => (e.subject || '') === pSub);
+      window._prevAttMap = {};
+      ex.forEach(e => { window._prevAttMap[String(e.student_id)] = e.data.status; });
+      $('#att-list').innerHTML = sts.length ? `
+        <div class="msg info" style="font-size:12px;margin-bottom:10px;">Marking: <b>${pSub ? `📘 ${esc(pSub)}` : '🌞 Full Day (Daily Attendance)'}</b> for Class <b>${esc(c)}</b> (${dt})</div>
+        <div class="table-wrap"><table><tr><th>Roll</th><th>Name</th><th>Attendance</th></tr>${sts.map(s => {
+          const r = ex.find(e => String(e.student_id) === String(s.id));
+          if (r) {
+            const st = r.data.status, sh = st === 'Present' ? 'P' : st === 'Absent' ? 'A' : 'L';
+            return `<tr class="att-saved-row"><td>${esc(s.roll || '-')}</td><td><b>${esc(s.name)}</b><span class="att-saved-tick">✓ Marked</span></td><td><div style="display:flex;gap:8px;align-items:center;" class="att-row-ctrl" data-sid="${s.id}" data-status="${st}" data-saved="1" data-unlocked="0"><span class="att-btn ${sh} sel" title="Click to Edit (Admin Pass)" onclick="unlockSavedAtt(this,${s.id},'${esc(s.name)}','${st}')">${sh}</span><button type="button" class="gray" onclick="unlockSavedAtt(this,${s.id},'${esc(s.name)}','${st}')" style="width:auto;padding:4px 9px;font-size:11px;margin:0;">✏️</button></div></td></tr>`;
+          }
+          return `<tr><td>${esc(s.roll || '-')}</td><td><b>${esc(s.name)}</b></td><td><div style="display:flex;gap:6px;" class="att-row-ctrl" data-sid="${s.id}" data-status="" data-saved="0" data-unlocked="0"><div class="att-btn P" onclick="selAtt(this,'Present')">P</div><div class="att-btn A" onclick="selAtt(this,'Absent')">A</div><div class="att-btn L" onclick="selAtt(this,'Leave')">L</div></div></td></tr>`;
+        }).join('')}</table></div><button onclick="saveAtt()" style="margin-top:10px">💾 Save ${pSub ? esc(pSub) : 'Daily'} Attendance</button>` : '<div class="msg">No students</div>';
+    };
+
+    window.saveAtt = async function () {
+      const c = $('#att-c').value, dt = $('#dt').value, pSub = $('#att-period-sel')?.value || '';
+      const sts = await call('GET', '/students?class=' + encodeURIComponent(c));
+      const rows = [], uc = [];
+      let ap = null;
+      $$('#att-list .att-row-ctrl').forEach(ctrl => {
+        const sid = +ctrl.dataset.sid, st = ctrl.dataset.status, isS = ctrl.dataset.saved === '1', isU = ctrl.dataset.unlocked === '1';
+        if (!st || (isS && !isU)) return;
+        if (ctrl.dataset.adminPass) ap = ctrl.dataset.adminPass;
+        const s = sts.find(x => String(x.id) === String(sid));
+        if (s) {
+          rows.push({ type: 'attendance', date: dt, class: c, subject: pSub || null, student_id: s.id, student_name: s.name, data: { status: st } });
+          if (isU) uc.push(`${s.name} (${window._prevAttMap[String(s.id)]} → ${st})`);
+        }
+      });
+      if (!rows.length) return toast('Select attendance first!', 'error');
+      if (!ap && dt < today()) { ap = await verifyAdminPasswordPrompt('⚠️ Previous date requires Admin password:'); if (!ap) return; }
+      if (uc.length && !ap) { ap = await verifyAdminPasswordPrompt('⚠️ Admin password required:'); if (!ap) return; }
+      await call('POST', '/records', { items: rows, adminPassword: ap || undefined });
+      if (uc.length) await logNotif(`Teacher ${getActorName()} [Admin Password Used] changed Attendance (${c}${pSub ? ', ' + pSub : ''}, ${dt}) — ${uc.join(', ')}`);
+      else if (dt < today()) await logNotif(`Teacher ${getActorName()} [Admin Password Used] marked Attendance (${c}${pSub ? ', ' + pSub : ''}, ${dt})`);
+      toast(`Saved (${rows.length})!`);
+      loadAtt();
+    };
+  }
+
+  // Show Subject / Period column in Admin Daily Attendance + Student Daily Attendance!
+  if (typeof window.loadAdminAttendance === 'function') {
+    const _origAdminAtt = window.loadAdminAttendance;
+    window.loadAdminAttendance = async function () {
+      await _origAdminAtt();
+      const recs = window._adminAttRecs || [];
+      const tbl = document.querySelector('#ad-list table');
+      if (!tbl || !recs.length) return;
+      const rows = tbl.querySelectorAll('tr');
+      if (rows[0]) {
+        const th = document.createElement('th'); th.textContent = 'Period / Subject';
+        rows[0].appendChild(th);
+      }
+      recs.forEach((r, i) => {
+        if (rows[i + 1]) {
+          const td = document.createElement('td');
+          td.innerHTML = r.subject ? `<span class="badge info">📘 ${esc(r.subject)}</span>` : '<span class="badge ok">🌞 Full Day</span>';
+          rows[i + 1].appendChild(td);
+        }
+      });
+    };
+  }
+
+  if (typeof window.viewDailyAttendance === 'function') {
+    const _origViewDaily = window.viewDailyAttendance;
+    window.viewDailyAttendance = async function (ym, sid) {
+      await _origViewDaily(ym, sid);
+      const d = await call('GET', '/students/' + sid, undefined, true).catch(() => null);
+      const fc = $('#f-class')?.value || '';
+      const ar = (d?.records || []).filter(r => r.type === 'attendance' && (!fc || r.class === fc) && r.date.startsWith(ym));
+      const tbl = document.querySelector('#prof-body table');
+      if (!tbl || !ar.length) return;
+      const rows = tbl.querySelectorAll('tr');
+      if (rows[0]) { const th = document.createElement('th'); th.textContent = 'Period / Subject'; rows[0].appendChild(th); }
+      ar.forEach((r, i) => {
+        if (rows[i + 1]) {
+          const td = document.createElement('td');
+          td.innerHTML = r.subject ? `<span class="badge info">📘 ${esc(r.subject)}</span>` : '<span class="badge ok">🌞 Full Day</span>';
+          rows[i + 1].appendChild(td);
+        }
+      });
+    };
+  }
+
   if (typeof window.tTab === 'function') {
     const _origTTab = window.tTab;
     window.tTab = async function (name, el) { pushNav(() => window.tTab(name)); return _origTTab(name, el); };
@@ -407,9 +552,20 @@
     if (name === 'AppBilling') { $$('.sidebar-item').forEach(t => t.classList.remove('active')); if (el) el.classList.add('active'); return renderAdminAppBilling(); }
     const res = await _origATab(name, el);
     if (name === 'Settings') injectCountrySettings();
+    if (name === 'Add') injectSiblingFamilyTip('#a-body .card');
     if (name === 'Classes' || name === 'Subjects') injectCustomHintBanner('#a-body .card');
     return res;
   };
+
+  function injectSiblingFamilyTip(sel) {
+    const card = document.querySelector(sel);
+    if (!card || card.querySelector('.saas-sibling-tip')) return;
+    const idLabel = getActiveIdLabel();
+    const tip = document.createElement('div');
+    tip.className = 'msg info saas-sibling-tip'; tip.style.cssText = 'font-size:12.5px;margin-bottom:12px;';
+    tip.innerHTML = `👨‍👩‍👧 <b>Multi-Child Family Login (${esc(idLabel)}):</b> Enter the <b>SAME ${esc(idLabel)}</b> for all siblings of one family so the parent can view all their children (2, 3, 5+) from a single login!`;
+    card.insertBefore(tip, card.children[1] || null);
+  }
 
   function injectCustomHintBanner(sel) {
     const card = document.querySelector(sel);
@@ -479,7 +635,7 @@
           <option value="CUSTOM" ${meta.system_type === 'CUSTOM' ? 'selected' : ''}>🌍 Custom Curriculum</option>
         </select></div>
         <div><label>Currency Symbol</label><input id="sc-currency" class="custom-input" value="${esc(meta.currency || 'Rs.')}"></div>
-        <div><label>Parent Login ID Label</label><input id="sc-idlabel" class="custom-input" value="${esc(meta.id_label || 'Parent CNIC')}"></div>
+        <div><label>Parent Family Login ID Label</label><input id="sc-idlabel" class="custom-input" value="${esc(meta.id_label || 'Parent CNIC')}"></div>
         <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;">
           <input type="checkbox" id="sc-apply-cur"> <span>Reset & Apply Classes / Subjects / Exams</span>
         </label>
@@ -525,7 +681,6 @@
     return h;
   }
 
-  // School Admin: App, QR, Complete Paid Billing History + Renewal Requests
   async function renderAdminAppBilling() {
     const b = $('#a-body'); b.innerHTML = '<div class="card">Loading App & Payment History...</div>';
     try {
@@ -656,7 +811,6 @@
     };
   }
 
-  // ============ SUPERADMIN: APPROVALS, EDITABLE CUSTOM PAYMENTS + DEFAULT SCHOOL DEEP PORTAL TESTER ============
   function enhanceSuperAdmin() {
     if (!sess || sess.role !== 'SuperAdmin') return;
     const menu = document.querySelector('.sidebar-menu');
@@ -821,13 +975,12 @@
         <h3>👨‍🏫 Teachers (${d.teachers.length})</h3>
         <div class="table-wrap"><table><tr><th>Name</th><th>Username</th><th>Phone</th></tr>${d.teachers.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.email)}</td><td>${esc(t.phone || '-')}</td></tr>`).join('') || '<tr><td colspan="3">None</td></tr>'}</table></div>
         <h3>🎓 Students (${d.students.length})</h3>
-        <div class="table-wrap"><table><tr><th>Name</th><th>Parent</th><th>Class</th><th>ID/CNIC</th><th>Phone</th></tr>${d.students.map(st => `<tr><td>${esc(st.name)}</td><td>${esc(st.parent_name || '-')}</td><td>${esc(st.class)}</td><td>${esc(st.cnic || '-')}</td><td>${esc(st.phone || '-')}</td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div>
+        <div class="table-wrap"><table><tr><th>Name</th><th>Parent</th><th>Class</th><th>Family ID/CNIC</th><th>Phone</th></tr>${d.students.map(st => `<tr><td>${esc(st.name)}</td><td>${esc(st.parent_name || '-')}</td><td>${esc(st.class)}</td><td>${esc(st.cnic || '-')}</td><td>${esc(st.phone || '-')}</td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div>
         <h3>💳 Subscription Billing History (${d.billingHistory.length})</h3>
         <div class="table-wrap"><table><tr><th>Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref</th><th>Next Due</th></tr>${d.billingHistory.map(p => `<tr><td>${esc(p.paid_date)}</td><td>${esc(p.month)} ${esc(p.year)}</td><td>${esc(s.currency || '')} ${p.amount}</td><td>${esc(p.method)}</td><td>${esc(p.note || '-')}</td><td>${esc(p.next_due_after || '-')}</td></tr>`).join('') || '<tr><td colspan="6">No payments yet</td></tr>'}</table></div>
       </div>`;
   };
 
-  // Editable Custom Payment Options with Custom Fields per Country
   async function renderSaasPaymentsConfig() {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Payment Controls...</div>';
     const cfg = await call('GET', '/saas/superadmin/config');
@@ -941,11 +1094,9 @@
   };
 
   window._saAddCustomFieldRow = function () {
-    const wrap = $('#pm-fields-wrap');
-    if (!wrap) return;
+    const wrap = $('#pm-fields-wrap'); if (!wrap) return;
     const row = document.createElement('div');
-    row.className = 'pm-field-row';
-    row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;align-items:center;';
+    row.className = 'pm-field-row'; row.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;align-items:center;';
     row.innerHTML = `<input class="pm-flbl custom-input m0" placeholder="Field Name (e.g. SWIFT / Title)"><input class="pm-fval custom-input m0" placeholder="Value"><button type="button" class="red btn-xs" onclick="this.parentElement.remove()">✕</button>`;
     wrap.appendChild(row);
   };
@@ -956,36 +1107,30 @@
     if (!title) return toast('Method Title required', 'error');
     const fields = [];
     $$('.pm-field-row').forEach(r => {
-      const lbl = r.querySelector('.pm-flbl')?.value.trim();
-      const val = r.querySelector('.pm-fval')?.value.trim();
+      const lbl = r.querySelector('.pm-flbl')?.value.trim(), val = r.querySelector('.pm-fval')?.value.trim();
       if (lbl || val) fields.push({ label: lbl || 'Details', value: val || '' });
     });
     const obj = {
       id: editIdx >= 0 ? cfg.custom_payments[editIdx].id : ('cp_' + Date.now()),
-      scope: $('#pm-scope').value,
-      type: $('#pm-url').value.trim() ? 'checkout_link' : 'manual',
+      scope: $('#pm-scope').value, type: $('#pm-url').value.trim() ? 'checkout_link' : 'manual',
       title, checkout_url: $('#pm-url').value.trim(), fields,
       enabled: editIdx >= 0 ? cfg.custom_payments[editIdx].enabled : true
     };
     cfg.custom_payments = cfg.custom_payments || [];
     if (editIdx >= 0) cfg.custom_payments[editIdx] = obj; else cfg.custom_payments.push(obj);
     await call('PUT', '/saas/superadmin/config', cfg);
-    $('.modal-overlay').remove();
-    toast('✅ Payment Option Saved!');
-    renderSaasPaymentsConfig();
+    $('.modal-overlay').remove(); toast('✅ Payment Option Saved!'); renderSaasPaymentsConfig();
   };
 
   window._saTogglePayMethod = async idx => {
     const cfg = JSON.parse(JSON.stringify(window._saSaasCfg || {}));
     if (cfg.custom_payments[idx]) cfg.custom_payments[idx].enabled = !cfg.custom_payments[idx].enabled;
-    await call('PUT', '/saas/superadmin/config', cfg);
-    renderSaasPaymentsConfig();
+    await call('PUT', '/saas/superadmin/config', cfg); renderSaasPaymentsConfig();
   };
   window._saDelPayMethod = async idx => {
     const cfg = JSON.parse(JSON.stringify(window._saSaasCfg || {}));
     cfg.custom_payments.splice(idx, 1);
-    await call('PUT', '/saas/superadmin/config', cfg);
-    renderSaasPaymentsConfig();
+    await call('PUT', '/saas/superadmin/config', cfg); renderSaasPaymentsConfig();
   };
 
   window._saSaveSaasConfig = async function () {
@@ -1007,12 +1152,10 @@
         cfg.pricing[k].polar_yearly_url = document.querySelector(`.scfg-pyurl[data-key="${k}"]`).value.trim();
       }
     });
-    await call('PUT', '/saas/superadmin/config', cfg);
-    toast('✅ Settings Saved!');
+    await call('PUT', '/saas/superadmin/config', cfg); toast('✅ Settings Saved!');
   };
   window._saRunCleanup = async () => { toast('Running cleanup...', 'info'); const r = await call('POST', '/saas/superadmin/run-cleanup'); toast('✅ Clean! ' + (r.summary?.join(', ') || '')); };
 
-  // SuperAdmin: Inspect All Boards + 1-Click Test ANY Country/Portal inside Default School!
   async function renderSaasBoardsAndDemo() {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Boards & Tester...</div>';
     const d = await call('GET', '/saas/superadmin/overview');
@@ -1027,7 +1170,7 @@
         </div>
 
         <h2>📚 All Countries & Boards — Test Any Portal in Your Default School</h2>
-        <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;">Click Admin, Teacher, or Parent on any Country/Board below to open your <b>Default School</b> configured with that Country's Classes, Subjects, Currency & Exams!</p>
+        <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;">Click Admin, Teacher, or Parent on any Country/Board below to open your <b>Default School</b> configured with that Country's Classes, Subjects, Currency, Family ID & Exams!</p>
         ${d.boards.map(bd => `<div class="doc-card" style="display:block;">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
             <b style="color:var(--theme-mid);">${esc(bd.label)}</b>
@@ -1057,7 +1200,6 @@
     } catch (e) {}
   };
 
-  // ============ MAIN LANDING PAGE WITH TREE LOGO + ALL COUNTRIES DROPDOWN & CHIPS ============
   function shouldShowSaasLanding() {
     if (token) return false;
     const u = new URLSearchParams(location.search).get('school');
@@ -1102,7 +1244,7 @@
               <div class="saas-tag">✨ You can add your own Classes, Subjects, Exams & Grading anytime!</div>
               <div class="saas-h1">Your School Portal & Branded Android App — Tailored to Your Country</div>
               <p style="color:#5B6B60;font-size:14px;margin-bottom:14px;">
-                Every school gets an isolated cloud database, custom logo Android APK & QR Code, and region-matched fees, attendance, results & accounting.
+                Every school gets an isolated cloud database, custom logo Android APK & QR Code, daily or period-wise attendance, multi-child family login, and region-matched fees & results.
               </p>
 
               <div style="font-size:12px;font-weight:800;color:#19472F;">🧪 TRY 1-HOUR INTERACTIVE DEMO (CREATE STUDENTS, TEACHERS & TEST ALL 3 PORTALS):</div>
@@ -1135,9 +1277,9 @@
                   <li>✅ Dedicated Cloud Database & Branded Portal</li>
                   <li>✅ Custom Android .APK Built With Your School Logo</li>
                   <li>✅ Downloadable QR Code for Parents & Teachers</li>
+                  <li>✅ Daily + Period/Subject-Wise Attendance Support</li>
+                  <li>✅ Single Family Login for All Siblings (Global IDs)</li>
                   <li>✅ Add Unlimited Custom Classes, Subjects & Exams</li>
-                  <li>✅ Admin, Teacher & Parent Portals Included</li>
-                  <li>✅ Full Payment History & Printable Receipts</li>
                 </ul>
               </div>
 
@@ -1205,7 +1347,7 @@
       box.innerHTML = `
         <div><b>Classes:</b> ${esc((t.classes || []).slice(0, 7).join(', '))}${(t.classes || []).length > 7 ? '...' : ''}</div>
         <div style="margin-top:4px;"><b>Exams:</b> ${esc((t.exams || []).slice(0, 4).join(', '))}</div>
-        <div style="margin-top:4px;"><b>Parent ID:</b> ${esc(t.id_label || 'ID')} • <b>Currency:</b> ${esc(t.currency || '$')}</div>
+        <div style="margin-top:4px;"><b>Parent Family ID:</b> ${esc(t.id_label || 'Family ID')} • <b>Currency:</b> ${esc(t.currency || '$')}</div>
         <div style="margin-top:6px;color:#19472F;font-weight:700;">✏️ You can add your own custom Classes, Subjects & Exams anytime!</div>
       `;
     }
@@ -1418,12 +1560,12 @@
   }
 
   new MutationObserver(() => {
-    patchFinanceDelete(); enhanceAdminSidebar(); enhanceSuperAdmin(); renderTopBars(); localizeVisibleUi();
+    patchFinanceDelete(); enhanceAdminSidebar(); enhanceSuperAdmin(); renderTopBars(); localizeVisibleUi(); injectPeriodSelectorIntoTeacherAtt();
     if (shouldShowSaasLanding() && document.querySelector('.login-card') && !document.getElementById('saas-landing-page')) renderSaasLandingIfNeeded();
   }).observe(document.body, { childList: true, subtree: true });
 
   setTimeout(async () => {
-    await fetchSaasBootstrap(true); patchFinanceDelete(); enhanceAdminSidebar(); enhanceSuperAdmin(); renderTopBars(); localizeVisibleUi();
+    await fetchSaasBootstrap(true); patchFinanceDelete(); enhanceAdminSidebar(); enhanceSuperAdmin(); renderTopBars(); localizeVisibleUi(); injectPeriodSelectorIntoTeacherAtt();
     if (shouldShowSaasLanding()) renderSaasLandingIfNeeded();
   }, 50);
 })()
