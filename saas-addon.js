@@ -43,14 +43,14 @@ module.exports = function registerSaasAddon(app, deps) {
     PK_BOARDS: {
       country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC', login_key_type: 'cnic', attendance_mode: 'daily', weekend_days: 'Sunday',
       classes: ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
-      exams: ['1st Term', '2nd Term', '3rd Term', ...MONTHS.map(m => `${m} Test`)],
+      exams: ['1st Term', '2nd Term', '3rd Term', 'Send-Up Exam', 'Annual Board Exam (9th-12th)', ...MONTHS.map(m => `${m} Test`)],
       grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'F', color: '#991b1b' }],
       subjectsByClass: null
     },
     PK_OLEVELS: {
       country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC / Family ID', login_key_type: 'family_id', attendance_mode: 'subject', weekend_days: 'Saturday,Sunday',
       classes: ['Pre-O', 'O-Level I', 'O-Level II', 'O-Level III', 'AS Level', 'A2 Level'],
-      exams: ['1st Term', '2nd Term', 'Mid-Term', 'Send-Up Exam', 'Mock Exam', 'CAIE Prep Exam', ...MONTHS.map(m => `${m} Test`)],
+      exams: ['1st Term', '2nd Term', 'Mid-Term Exam', 'Send-Up Exam', 'Mock Exam', 'CAIE O-Level / A-Level Exam', ...MONTHS.map(m => `${m} Test`)],
       grading: [{ min: 90, max: 100, grade: 'A*', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'U', color: '#991b1b' }],
       subjectsByClass: {
         'Pre-O': ['English', 'Mathematics', 'Urdu', 'Science', 'History', 'Geography', 'Islamiat', 'Computer'],
@@ -64,7 +64,7 @@ module.exports = function registerSaasAddon(app, deps) {
     US_K12: {
       country: 'US', currency: '$', id_label: 'Parent Email / Family ID', login_key_type: 'email', attendance_mode: 'period', weekend_days: 'Saturday,Sunday',
       classes: ['Pre-K', 'Kindergarten', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)],
-      exams: ['Quarter 1', 'Quarter 2', 'Mid-Term Exam', 'Quarter 3', 'Quarter 4', 'Final Exam', 'SAT / AP Prep', ...MONTHS.map(m => `${m} Quiz`)],
+      exams: ['Quarter 1', 'Quarter 2', 'Mid-Term Exam', 'Quarter 3', 'Quarter 4', 'Final Exam', 'State Assessment', 'SAT / ACT / AP Exam (Grade 9-12)', ...MONTHS.map(m => `${m} Quiz`)],
       grading: [{ min: 93, max: 100, grade: 'A', color: '#16a34a' }, { min: 90, max: 92, grade: 'A-', color: '#10b981' }, { min: 87, max: 89, grade: 'B+', color: '#22c55e' }, { min: 83, max: 86, grade: 'B', color: '#3b82f6' }, { min: 80, max: 82, grade: 'B-', color: '#6366f1' }, { min: 70, max: 79, grade: 'C', color: '#f59e0b' }, { min: 60, max: 69, grade: 'D', color: '#f97316' }, { min: 0, max: 59, grade: 'F', color: '#dc2626' }],
       subjectsByClass: c => {
         if (['Pre-K', 'Kindergarten'].includes(c)) return ['English Language Arts', 'Basic Math', 'Science Exploration', 'Art & Music', 'Physical Education'];
@@ -77,7 +77,7 @@ module.exports = function registerSaasAddon(app, deps) {
     ME_INTL: {
       country: 'ME', currency: 'AED', id_label: 'Emirates ID / Iqama', login_key_type: 'national_id', attendance_mode: 'daily', weekend_days: 'Friday,Saturday',
       classes: ['KG 1', 'KG 2', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)],
-      exams: ['Term 1', 'Term 2', 'Term 3', 'Mid-Term Exam', 'Final Assessment', 'Ministry Exam', ...MONTHS.map(m => `${m} Assessment`)],
+      exams: ['Term 1 Exam', 'Term 2 Exam', 'Term 3 Exam', 'Mid-Term Assessment', 'Ministry Final Exam (Grade 1-12)', 'EmSAT / National Exam (Grade 11-12)', ...MONTHS.map(m => `${m} Assessment`)],
       grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }],
       subjectsByClass: c => {
         if (['KG 1', 'KG 2'].includes(c)) return ['English', 'Arabic', 'Mathematics', 'Science', 'Islamic Studies', 'Art & Play'];
@@ -89,7 +89,7 @@ module.exports = function registerSaasAddon(app, deps) {
     UK_GCSE: {
       country: 'UK', currency: '£', id_label: 'Parent Phone / UPN', login_key_type: 'phone', attendance_mode: 'period', weekend_days: 'Saturday,Sunday',
       classes: ['Reception', ...Array.from({ length: 13 }, (_, i) => `Year ${i + 1}`)],
-      exams: ['Autumn Term', 'Spring Term', 'Summer Term', 'Half-Term Assessment', 'Mock Exam', 'GCSE / A-Level Exam', ...MONTHS.map(m => `${m} Test`)],
+      exams: ['Autumn Term', 'Spring Term', 'Summer Term', 'Half-Term Assessment', 'Mock Exam', 'SATs / GCSE (Year 10-11)', 'A-Level Exam (Year 12-13)', ...MONTHS.map(m => `${m} Test`)],
       grading: [{ min: 90, max: 100, grade: '9 (A*)', color: '#16a34a' }, { min: 80, max: 89, grade: '8 (A*)', color: '#10b981' }, { min: 70, max: 79, grade: '7 (A)', color: '#3b82f6' }, { min: 60, max: 69, grade: '6 (B)', color: '#6366f1' }, { min: 50, max: 59, grade: '5 (C+)', color: '#f59e0b' }, { min: 40, max: 49, grade: '4 (C)', color: '#f97316' }, { min: 0, max: 39, grade: 'U', color: '#dc2626' }],
       subjectsByClass: c => {
         const y = parseInt(String(c).replace(/\D/g, ''), 10) || 0;
@@ -100,7 +100,7 @@ module.exports = function registerSaasAddon(app, deps) {
     IN_CBSE: {
       country: 'IN', currency: '₹', id_label: 'Parent Phone / Aadhaar', login_key_type: 'phone', attendance_mode: 'daily', weekend_days: 'Sunday',
       classes: ['Nursery', 'LKG', 'UKG', ...Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`)],
-      exams: ['Periodic Test 1', 'Half-Yearly Exam', 'Periodic Test 2', 'Annual Exam', 'Pre-Board 1', 'Pre-Board 2', ...MONTHS.map(m => `${m} Test`)],
+      exams: ['Periodic Test 1', 'Half-Yearly Exam', 'Periodic Test 2', 'Annual Exam', 'Pre-Board 1', 'Pre-Board 2', 'CBSE Board Exam (Class 10 & 12)', ...MONTHS.map(m => `${m} Test`)],
       grading: [{ min: 91, max: 100, grade: 'A1', color: '#16a34a' }, { min: 81, max: 90, grade: 'A2', color: '#10b981' }, { min: 71, max: 80, grade: 'B1', color: '#3b82f6' }, { min: 61, max: 70, grade: 'B2', color: '#6366f1' }, { min: 51, max: 60, grade: 'C1', color: '#f59e0b' }, { min: 41, max: 50, grade: 'C2', color: '#f97316' }, { min: 33, max: 40, grade: 'D', color: '#dc2626' }, { min: 0, max: 32, grade: 'E', color: '#991b1b' }],
       subjectsByClass: c => {
         if (['Nursery', 'LKG', 'UKG'].includes(c)) return ['English', 'Hindi', 'Maths', 'Rhymes & Drawing'];
@@ -134,8 +134,7 @@ module.exports = function registerSaasAddon(app, deps) {
       `ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`, `ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,
       `ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`, `ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,
       `ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`, `ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,
-      `ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,
-      `ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`
+      `ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`, `ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`
     ]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
   }
@@ -429,34 +428,37 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Live Portal Alert Counts (Chat, Support, Complaints)
+  // Live Portal Alert Polling (Messages, Chats, Complaints, Support Chats)
   app.get('/api/saas/portal-alerts', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db); await ensureSaasMaster();
       const role = req.sess.role;
-      let latestChatId = 0, latestCompId = 0, openCompCount = 0, latestSupportId = 0;
+      let latestChatId = 0, latestCompId = 0, openCompCount = 0, latestSupportId = 0, latestBroadcastId = 0;
       if (role === 'Admin') {
         const [c1, c2, s1] = await Promise.all([
           req.db.execute("SELECT MAX(id) m FROM school_chats WHERE sender_role!='Admin'").catch(() => ({ rows: [{ m: 0 }] })),
           req.db.execute("SELECT MAX(id) m, SUM(CASE WHEN status!='Resolved' THEN 1 ELSE 0 END) o FROM school_complaints").catch(() => ({ rows: [{ m: 0, o: 0 }] })),
-          masterDb.execute({ sql: "SELECT MAX(id) m FROM saas_support_chats WHERE school_id=? AND sender_role='SuperAdmin'", args: [req.sess.school_id] }).catch(() => ({ rows: [{ m: 0 }] }))
+          masterDb.execute({ sql: "SELECT MAX(id) m FROM saas_support_chats WHERE school_id=? AND sender_role!='Admin'", args: [req.sess.school_id] }).catch(() => ({ rows: [{ m: 0 }] }))
         ]);
         latestChatId = Number(c1.rows[0]?.m || 0); latestCompId = Number(c2.rows[0]?.m || 0); openCompCount = Number(c2.rows[0]?.o || 0); latestSupportId = Number(s1.rows[0]?.m || 0);
       } else if (role === 'Parent') {
-        const [c1, c2] = await Promise.all([
+        const [c1, c2, m1] = await Promise.all([
           req.db.execute({ sql: "SELECT MAX(id) m FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role='Admin'", args: [String(req.sess.cnic)] }).catch(() => ({ rows: [{ m: 0 }] })),
-          req.db.execute({ sql: "SELECT MAX(id) m, SUM(CASE WHEN status!='Resolved' THEN 1 ELSE 0 END) o FROM school_complaints WHERE parent_cnic=?", args: [String(req.sess.cnic)] }).catch(() => ({ rows: [{ m: 0, o: 0 }] }))
+          req.db.execute({ sql: "SELECT MAX(id) m, SUM(CASE WHEN status!='Resolved' THEN 1 ELSE 0 END) o FROM school_complaints WHERE parent_cnic=?", args: [String(req.sess.cnic)] }).catch(() => ({ rows: [{ m: 0, o: 0 }] })),
+          req.db.execute("SELECT MAX(id) m FROM school_messages WHERE target IN ('All','Parent')").catch(() => ({ rows: [{ m: 0 }] }))
         ]);
-        latestChatId = Number(c1.rows[0]?.m || 0); latestCompId = Number(c2.rows[0]?.m || 0); openCompCount = Number(c2.rows[0]?.o || 0);
+        latestChatId = Number(c1.rows[0]?.m || 0); latestCompId = Number(c2.rows[0]?.m || 0); openCompCount = Number(c2.rows[0]?.o || 0); latestBroadcastId = Number(m1.rows[0]?.m || 0);
       } else {
-        const c1 = await req.db.execute({ sql: "SELECT MAX(id) m FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin'", args: [Number(req.sess.id)] }).catch(() => ({ rows: [{ m: 0 }] }));
-        latestChatId = Number(c1.rows[0]?.m || 0);
+        const [c1, m1] = await Promise.all([
+          req.db.execute({ sql: "SELECT MAX(id) m FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin'", args: [Number(req.sess.id)] }).catch(() => ({ rows: [{ m: 0 }] })),
+          req.db.execute("SELECT MAX(id) m FROM school_messages WHERE target IN ('All','Teacher')").catch(() => ({ rows: [{ m: 0 }] }))
+        ]);
+        latestChatId = Number(c1.rows[0]?.m || 0); latestBroadcastId = Number(m1.rows[0]?.m || 0);
       }
-      res.json({ latestChatId, latestCompId, openCompCount, latestSupportId });
-    } catch (e) { res.json({ latestChatId: 0, latestCompId: 0, openCompCount: 0, latestSupportId: 0 }); }
+      res.json({ latestChatId, latestCompId, openCompCount, latestSupportId, latestBroadcastId });
+    } catch (e) { res.json({ latestChatId: 0, latestCompId: 0, openCompCount: 0, latestSupportId: 0, latestBroadcastId: 0 }); }
   });
 
-  // School Internal Chat (Admin <-> Selected Parent / Teacher; Parent <-> Admin ONLY; Teacher <-> Admin ONLY)
   app.get('/api/saas/chat/contacts', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
@@ -497,7 +499,7 @@ module.exports = function registerSaasAddon(app, deps) {
       let room_type = String(req.body.room_type || 'admin_parent');
       if (req.sess.role === 'Parent') room_type = 'admin_parent';
       if (req.sess.role === 'Teacher') room_type = 'admin_teacher';
-      if (!['admin_parent', 'admin_teacher'].includes(room_type)) return res.status(403).json({ error: 'Parent-Teacher direct chat is disabled.' });
+      if (!['admin_parent', 'admin_teacher'].includes(room_type)) return res.status(403).json({ error: 'Parent-Teacher chat is disabled.' });
       const msg = String(req.body.message || '').trim();
       if (!msg) return res.status(400).json({ error: 'Message cannot be empty' });
       const parent_cnic = req.sess.role === 'Parent' ? String(req.sess.cnic) : String(req.body.parent_cnic || '').trim();
@@ -510,13 +512,10 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // School Admin <-> SuperAdmin Built-in Robot Support Chat + SuperAdmin Delete with Notification
   app.get('/api/saas/support-chat', auth(['Admin', 'SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
-      if (req.sess.role === 'Admin') {
-        return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [req.sess.school_id] })).rows);
-      }
+      if (req.sess.role === 'Admin') return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [req.sess.school_id] })).rows);
       const sid = Number(req.query.school_id || 0);
       if (sid) return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [sid] })).rows);
       const schools = (await masterDb.execute("SELECT id, name, slug, phone, email FROM super_schools WHERE slug!='demo' ORDER BY id ASC")).rows;
@@ -528,8 +527,7 @@ module.exports = function registerSaasAddon(app, deps) {
   app.post('/api/saas/support-chat', auth(['Admin', 'SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
-      const msg = String(req.body.message || '').trim();
-      if (!msg) return res.status(400).json({ error: 'Message required' });
+      const msg = String(req.body.message || '').trim(); if (!msg) return res.status(400).json({ error: 'Message required' });
       let sid = req.sess.school_id, sname = req.school?.name || 'School', sslug = req.school?.slug || '';
       if (req.sess.role === 'SuperAdmin') {
         sid = Number(req.body.school_id);
@@ -537,10 +535,7 @@ module.exports = function registerSaasAddon(app, deps) {
         if (!sc) return res.status(404).json({ error: 'School not found' });
         sname = sc.name; sslug = sc.slug;
       }
-      await masterDb.execute({
-        sql: 'INSERT INTO saas_support_chats(school_id,school_name,school_slug,sender_role,sender_name,message,created_at) VALUES(?,?,?,?,?,?,?)',
-        args: [sid, sname, sslug, req.sess.role, req.sess.name || req.sess.user || req.sess.role, msg, new Date().toISOString()]
-      });
+      await masterDb.execute({ sql: 'INSERT INTO saas_support_chats(school_id,school_name,school_slug,sender_role,sender_name,message,created_at) VALUES(?,?,?,?,?,?,?)', args: [sid, sname, sslug, req.sess.role, req.sess.name || req.sess.user || req.sess.role, msg, new Date().toISOString()] });
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -548,34 +543,23 @@ module.exports = function registerSaasAddon(app, deps) {
   app.delete('/api/saas/superadmin/support-chat/:schoolId', auth(['SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
-      const sid = Number(req.params.schoolId);
-      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      const sid = Number(req.params.schoolId), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
       if (!sc) return res.status(404).json({ error: 'School not found' });
       await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE school_id=?', args: [sid] });
       const now = new Date().toISOString();
-      await masterDb.execute({
-        sql: 'INSERT INTO saas_support_chats(school_id,school_name,school_slug,sender_role,sender_name,message,created_at) VALUES(?,?,?,?,?,?,?)',
-        args: [sid, sc.name, sc.slug, 'System', 'Support Notice', '🛡️ SuperAdmin cleared previous support chat history (SuperAdmin holds authority to delete support chats).', now]
-      });
-      try {
-        const sdb = await getSchoolClient(sc);
-        await sdb.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: ['SuperAdmin', `Support chat history was deleted by SuperAdmin (${now.slice(0, 10)})`, now] });
-      } catch (e) {}
-      res.json({ ok: 1, message: 'Chat cleared & Admin notified!' });
+      await masterDb.execute({ sql: 'INSERT INTO saas_support_chats(school_id,school_name,school_slug,sender_role,sender_name,message,created_at) VALUES(?,?,?,?,?,?,?)', args: [sid, sc.name, sc.slug, 'System', 'Notice', '🛡️ SuperAdmin deleted/cleared support chat history (SuperAdmin holds authority to delete support chats).', now] });
+      try { await (await getSchoolClient(sc)).execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: ['SuperAdmin', `Support chat deleted by SuperAdmin (${now.slice(0, 10)})`, now] }); } catch (e) {}
+      res.json({ ok: 1, message: 'Chat deleted & Admin notified!' });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Complaints
-  app.get('/api/saas/complaints', auth(['Admin', 'Parent']), async (req, res) => {
-    try { await ensureSchoolSaasMeta(req.db); if (req.sess.role === 'Parent') return res.json((await req.db.execute({ sql: 'SELECT * FROM school_complaints WHERE parent_cnic=? ORDER BY id DESC LIMIT 100', args: [String(req.sess.cnic)] })).rows); res.json((await req.db.execute('SELECT * FROM school_complaints ORDER BY id DESC LIMIT 200')).rows); } catch (e) { res.json([]); }
-  });
+  app.get('/api/saas/complaints', auth(['Admin', 'Parent']), async (req, res) => { try { await ensureSchoolSaasMeta(req.db); if (req.sess.role === 'Parent') return res.json((await req.db.execute({ sql: 'SELECT * FROM school_complaints WHERE parent_cnic=? ORDER BY id DESC LIMIT 100', args: [String(req.sess.cnic)] })).rows); res.json((await req.db.execute('SELECT * FROM school_complaints ORDER BY id DESC LIMIT 200')).rows); } catch (e) { res.json([]); } });
   app.post('/api/saas/complaints', auth(['Admin', 'Parent']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
       const { student_id, category = 'Other', priority = 'Normal', subject, description } = req.body;
       if (!student_id || !subject || !description) return res.status(400).json({ error: 'Student, Subject & Details required' });
-      const st = (await req.db.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [student_id] })).rows[0];
-      if (!st) return res.status(404).json({ error: 'Student not found' });
+      const st = (await req.db.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [student_id] })).rows[0]; if (!st) return res.status(404).json({ error: 'Student not found' });
       if (req.sess.role === 'Parent' && String(st.cnic) !== String(req.sess.cnic)) return res.status(403).json({ error: 'Unauthorized' });
       const now = new Date().toISOString();
       await req.db.execute({ sql: `INSERT INTO school_complaints(student_id,student_name,student_class,student_roll,parent_cnic,parent_name,filed_by_role,filed_by_name,category,priority,subject,description,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [st.id, st.name, st.class, st.roll || '', st.cnic || '', st.parent_name || '', req.sess.role, req.sess.name || req.sess.user || req.sess.role, category, priority, String(subject).trim(), String(description).trim(), 'Open', now, now] });
@@ -615,10 +599,8 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  // Register School (Requires Mandatory Payment Screenshot for Binance/EasyPaisa/JazzCash/Bank/Manual!)
   app.post('/api/saas/register-school', async (req, res) => {
-    const ip = getClientIp(req);
-    if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many requests. Wait 15 minutes.' });
+    const ip = getClientIp(req); if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many requests. Wait 15 minutes.' });
     try {
       await ensureSaasMaster();
       const cfg = await getConfig();
