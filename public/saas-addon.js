@@ -1,4 +1,4 @@
-// SCHOOLFIELD GLOBAL SAAS + REAL GLASS PC CARDS + EASYPAISA ROBOT + WHATSAPP CHAT + MEDIA
+// SCHOOLFIELD SAAS: GLASS PC HUB + CHROME HELLO ROBOT + INTERCOM CHAT + 6M PLAN + MEDIA + PASSWORD VAULT
 (function () {
   const _hasSchoolParam = !!(new URLSearchParams(location.search).get('school') || '').trim();
   if (!sessionStorage.getItem('token') && !_hasSchoolParam) document.documentElement.classList.add('saas-preboot-landing');
@@ -10,14 +10,14 @@
     { id: 'aurora-pearl', name: '✨ Aurora Pearl Gloss' }
   ];
   const RESULT_DESIGNS = [
-    { id: 'classic-royal', name: '👑 1. Royal Academic (Classic)' },
+    { id: 'classic-royal', name: '👑 1. Royal Academic' },
     { id: 'modern-dashboard', name: '📊 2. Modern Scoreboard Card' },
     { id: 'board-transcript', name: '📜 3. Official Board Transcript' },
     { id: 'certificate-ribbon', name: '🏆 4. Gold Certificate Award' },
     { id: 'minimal-grid', name: '📄 5. Executive Swiss Minimal' }
   ];
   const VOUCHER_DESIGNS = [
-    { id: 'classic-official', name: '🧾 1. Classic Official Voucher' },
+    { id: 'classic-official', name: '🧾 1. Classic Official' },
     { id: 'modern-invoice', name: '💎 2. Modern Split Invoice' },
     { id: 'strip-express', name: '⚡ 3. Express Compact Slip' },
     { id: 'gold-challan', name: '🏆 4. Gold Framed Challan' },
@@ -34,13 +34,13 @@
   const FALLBACK_BOOT = {
     brandLogo: '/icon-192.png', free_trial_enabled: false, trial_hours: 24, demo_minutes: 60, activeSchoolsCount: 1, media: [],
     pricing: {
-      PK_BOARDS: { label: 'Pakistan (Matric / FSc Boards)', country: 'PK', currency: 'Rs.', price: 4000, yearly_price: 40000, checkout_mode: 'manual' },
-      PK_OLEVELS: { label: 'Cambridge O & A Levels', country: 'PK', currency: 'Rs.', price: 6000, yearly_price: 60000, checkout_mode: 'both' },
-      US_K12: { label: 'USA (K-12 System)', country: 'US', currency: '$', price: 39, yearly_price: 390, checkout_mode: 'both' },
-      ME_INTL: { label: 'Middle East (UAE / KSA / Qatar)', country: 'ME', currency: 'AED', price: 149, yearly_price: 1490, checkout_mode: 'both' },
-      UK_GCSE: { label: 'United Kingdom (GCSE / A-Level)', country: 'UK', currency: '£', price: 35, yearly_price: 350, checkout_mode: 'both' },
-      IN_CBSE: { label: 'India (CBSE / ICSE)', country: 'IN', currency: '₹', price: 1999, yearly_price: 19990, checkout_mode: 'both' },
-      CUSTOM: { label: 'Global / Custom Academy', country: 'INTL', currency: '$', price: 29, yearly_price: 290, checkout_mode: 'both' }
+      PK_BOARDS: { label: 'Pakistan (Matric / FSc Boards)', country: 'PK', currency: 'Rs.', price: 4000, six_month_price: 21000, yearly_price: 40000, checkout_mode: 'manual' },
+      PK_OLEVELS: { label: 'Cambridge O & A Levels', country: 'PK', currency: 'Rs.', price: 6000, six_month_price: 32000, yearly_price: 60000, checkout_mode: 'both' },
+      US_K12: { label: 'USA (K-12 System)', country: 'US', currency: '$', price: 39, six_month_price: 210, yearly_price: 390, checkout_mode: 'both' },
+      ME_INTL: { label: 'Middle East (UAE / KSA / Qatar)', country: 'ME', currency: 'AED', price: 149, six_month_price: 799, yearly_price: 1490, checkout_mode: 'both' },
+      UK_GCSE: { label: 'United Kingdom (GCSE / A-Level)', country: 'UK', currency: '£', price: 35, six_month_price: 189, yearly_price: 350, checkout_mode: 'both' },
+      IN_CBSE: { label: 'India (CBSE / ICSE)', country: 'IN', currency: '₹', price: 1999, six_month_price: 10999, yearly_price: 19990, checkout_mode: 'both' },
+      CUSTOM: { label: 'Global / Custom Academy', country: 'INTL', currency: '$', price: 29, six_month_price: 159, yearly_price: 290, checkout_mode: 'both' }
     },
     templates: {
       PK_BOARDS: { country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC', attendance_mode: 'daily', classes: ['Playgroup','Nursery','Prep','1','2','3','4','5','6','7','8','9','10','11','12'], exams: ['1st Term','2nd Term','3rd Term','Annual Board Exam'] },
@@ -56,9 +56,9 @@
   const TEMPLATE_PRINT_CSS = `
     .sh-dark-meta, .sh-dark-meta *, #print-result-area h2, #print-result-area h3, #print-result-area div, #print-result-area td, #print-result-area th { color: #0F172A !important; }
     .sh-dark-meta { font-weight: 700 !important; opacity: 1 !important; font-size: 14.5px !important; }
-    .sh-auth-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 20px; padding: 0 12px; }
-    .sh-auth-box { text-align: center; min-width: 135px; }
-    .sh-auth-img { max-width: 120px; max-height: 68px; object-fit: contain; display: block; margin: 0 auto 4px; }
+    .sh-auth-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-top: 22px; padding: 0 14px; }
+    .sh-auth-box { text-align: center; min-width: 145px; }
+    .sh-auth-img { max-width: 125px; max-height: 68px; object-fit: contain; display: block; margin: 0 auto 4px; }
     .sh-auth-line { border-top: 1.5px solid #0F172A; padding-top: 4px; font-size: 11.5px; font-weight: 700; color: #0F172A !important; }
     .receipt-box { margin: 0 auto !important; }
     .sh-rtpl-banner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 14px 18px; border-radius: 14px; margin-bottom: 14px; }
@@ -100,55 +100,37 @@
       .custom-toast { z-index: 9999999 !important; }
       input[type="checkbox"], input[type="radio"] { width: 18px !important; min-width: 18px !important; height: 18px !important; padding: 0 !important; margin: 0 !important; flex: 0 0 auto !important; border-radius: 5px !important; -webkit-appearance: checkbox !important; appearance: auto !important; box-shadow: none !important; background: transparent !important; }
       ${TEMPLATE_PRINT_CSS}
-
-      /* ====== PC ADMIN HUB (REAL GLASS CARDS + 4 LOOKS) ====== */
       @media (min-width: 993px) {
         body.admin-pc-hub .sidebar { display: none !important; }
         body.admin-pc-hub .app-container { display: block !important; max-width: 1440px; padding: 16px 24px 60px; }
         body.admin-pc-hub .main-content { width: 100%; }
       }
-      @media (max-width: 992px) { #admin-pc-topbar, .pc-only-hub { display: none !important; } }
-      @media (min-width: 993px) { body.admin-pc-hub .pc-hub-wrap { display: block; } }
-      #admin-pc-topbar {
-        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-        background: linear-gradient(135deg, rgba(255,255,255,0.16), rgba(0,0,0,0.18)), linear-gradient(135deg, var(--theme-light), var(--theme-dark));
-        color: #FBF7EE; border: 1.5px solid rgba(229,200,120,0.75); border-radius: 20px; padding: 12px 20px; margin-bottom: 16px;
-        backdrop-filter: blur(16px); box-shadow: 0 14px 32px var(--theme-shadow), inset 0 1px 1px rgba(255,255,255,0.35); position: relative; z-index: 50;
-      }
-      .pc-theme-menu { position: absolute; right: 18px; top: calc(100% + 8px); width: 220px; background: #FFFDF9; border: 1.5px solid #C8A24A; border-radius: 16px; padding: 8px; box-shadow: 0 18px 40px rgba(0,0,0,0.28); display: none; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; z-index: 99999; }
+      @media (max-width: 992px) { #admin-pc-topbar { display: none !important; } }
+      #admin-pc-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: linear-gradient(135deg, rgba(255,255,255,0.16), rgba(0,0,0,0.18)), linear-gradient(135deg, var(--theme-light), var(--theme-dark)); color: #FBF7EE; border: 1.5px solid rgba(229,200,120,0.75); border-radius: 20px; padding: 12px 20px; margin-bottom: 16px; backdrop-filter: blur(16px); box-shadow: 0 14px 32px var(--theme-shadow), inset 0 1px 1px rgba(255,255,255,0.35); position: relative; z-index: 50; }
+      .pc-theme-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 220px; background: #FFFDF9; border: 1.5px solid #C8A24A; border-radius: 16px; padding: 8px; box-shadow: 0 18px 40px rgba(0,0,0,0.28); display: none; flex-direction: column; gap: 4px; max-height: 340px; overflow-y: auto; z-index: 99999; }
       .pc-theme-menu.open { display: flex; }
-
       .pc-hub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 16px; margin-bottom: 22px; }
-      .pc-hub-card {
-        position: relative; overflow: hidden; cursor: pointer; border-radius: 20px; padding: 20px 14px; text-align: center;
-        display: flex; flex-direction: column; align-items: center; gap: 10px; transition: all .25s ease;
-        background: linear-gradient(145deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.48) 55%, var(--theme-tint) 120%);
-        backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%);
-        border: 1.5px solid rgba(255,255,255,0.92);
-        box-shadow: 0 14px 30px rgba(15,23,42,0.08), inset 0 2px 2px rgba(255,255,255,0.95), inset 0 -2px 6px rgba(0,0,0,0.05);
-      }
+      .pc-hub-card { position: relative; overflow: hidden; cursor: pointer; border-radius: 20px; padding: 20px 14px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; transition: all .25s ease; background: linear-gradient(145deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.48) 55%, var(--theme-tint) 120%); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%); border: 1.5px solid rgba(255,255,255,0.92); box-shadow: 0 14px 30px rgba(15,23,42,0.08), inset 0 2px 2px rgba(255,255,255,0.95), inset 0 -2px 6px rgba(0,0,0,0.05); }
       .pc-hub-card::after { content: ""; position: absolute; top: -50%; left: -40%; width: 70%; height: 180%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,0.55) 50%, transparent 60%); transform: rotate(12deg); pointer-events: none; transition: left .4s ease; }
       .pc-hub-card:hover { transform: translateY(-4px) scale(1.015); border-color: #C8A24A; box-shadow: 0 20px 38px var(--theme-shadow), inset 0 2px 3px #fff; }
       .pc-hub-card:hover::after { left: 110%; }
       .pc-hub-icon { width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(145deg, var(--theme-light), var(--theme-dark)); color: #FBF7EE; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 1.5px solid rgba(229,200,120,0.8); box-shadow: 0 8px 18px var(--theme-shadow), inset 0 2px 2px rgba(255,255,255,0.35); }
       .pc-hub-title { font-weight: 700; font-size: 13.5px; color: var(--theme-text); }
       .pc-hub-badge { position: absolute; top: 10px; right: 10px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 20px; }
-
-      /* 4 Selectable PC Hub Glossy Looks */
       [data-pclook="liquid-chrome"] .pc-hub-card { background: linear-gradient(180deg, rgba(255,255,255,0.95) 0%, var(--theme-tint) 49%, rgba(255,255,255,0.82) 51%, #fff 100%) !important; border: 1.5px solid var(--gold-primary) !important; }
       [data-pclook="royal-velvet"] .pc-hub-card { background: linear-gradient(145deg, rgba(255,255,255,0.16) 0%, rgba(0,0,0,0.22) 100%), linear-gradient(145deg, var(--theme-light), var(--theme-dark)) !important; border: 1.5px solid rgba(229,200,120,0.65) !important; }
       [data-pclook="royal-velvet"] .pc-hub-title { color: #FBF7EE !important; }
       [data-pclook="royal-velvet"] .pc-hub-icon { background: rgba(255,255,255,0.14) !important; }
       [data-pclook="aurora-pearl"] .pc-hub-card { background: linear-gradient(135deg, rgba(255,255,255,0.92), var(--theme-tint) 70%, #FAF0DC 120%) !important; border: 1.5px solid rgba(255,255,255,0.95) !important; }
-
       .pc-uni-search-results { background: #FFFDF9; border: 1.5px solid #C8A24A; border-radius: 16px; padding: 14px; margin-bottom: 16px; box-shadow: 0 12px 30px rgba(0,0,0,0.10); }
+      .scfg-pmode { min-width: 120px !important; } .scfg-pcur { min-width: 70px !important; } .scfg-pamt, .scfg-p6amt, .scfg-pyamt { min-width: 90px !important; }
 
-      /* Persistent Mobile-Style Notification Stack */
+      /* Persistent Mobile Notification Stack */
       #sh-notif-stack { position: fixed; top: 14px; right: 14px; z-index: 9999998; display: flex; flex-direction: column; gap: 10px; max-width: 340px; width: calc(100vw - 28px); pointer-events: none; }
-      .sh-mob-notif { pointer-events: auto; background: linear-gradient(135deg, #111827, #1E293B); color: #F8FAFC; border: 1.5px solid #C8A24A; border-radius: 16px; padding: 12px 14px; box-shadow: 0 16px 36px rgba(0,0,0,0.35); display: flex; gap: 10px; align-items: flex-start; animation: saasFadeUp .25s ease; }
+      .sh-mob-notif { pointer-events: auto; background: linear-gradient(135deg, #0F172A, #1E293B); color: #F8FAFC; border: 1.5px solid #C8A24A; border-radius: 16px; padding: 12px 14px; box-shadow: 0 16px 36px rgba(0,0,0,0.35); display: flex; gap: 10px; align-items: flex-start; animation: saasFadeUp .25s ease; }
       .sh-mob-notif-close { width: 24px !important; height: 24px !important; min-width: 24px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; background: rgba(255,255,255,0.16) !important; border: none !important; color: #fff !important; font-size: 12px !important; flex-shrink: 0; }
 
-      /* Landing Page + Device Mockups */
+      /* Landing + Sections */
       @keyframes saasFadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
       @keyframes saasFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
       @keyframes robotWave { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-6px) rotate(4deg); } }
@@ -172,19 +154,18 @@
       .saas-demo-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 18px; }
       @media (max-width: 540px) { .saas-demo-row { grid-template-columns: 1fr; } }
       .saas-demo-btn { padding: 13px 10px !important; border-radius: 15px !important; flex-direction: column; gap: 4px !important; font-size: 13px !important; }
+      .saas-chip-list { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 12px; }
+      .saas-chip { padding: 7px 13px; border-radius: 50px; border: 1.5px solid #DCD2BC; background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; color: #153324; transition: all .2s; }
+      .saas-chip.active { background: #19472F; color: #FBF7EE; border-color: #C8A24A; }
+      .saas-spec-box { background: #FAF6EC; border: 1px solid #E2D9C2; border-radius: 16px; padding: 14px; font-size: 12.5px; color: #153324; }
       .saas-plan-box { background: linear-gradient(155deg, #19472F 0%, #0A2014 100%); color: #FBF7EE; border: 2px solid #C8A24A; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 24px 52px rgba(19,52,35,0.24); }
       .saas-cycle-toggle { display: inline-flex; background: rgba(255,255,255,0.12); border: 1px solid rgba(229,200,120,0.45); border-radius: 50px; padding: 4px; gap: 4px; }
-      .saas-cycle-btn { padding: 6px 14px !important; border-radius: 50px !important; font-size: 12px !important; background: transparent !important; border: none !important; box-shadow: none !important; color: #E2ECE6 !important; text-shadow: none !important; }
+      .saas-cycle-btn { padding: 6px 12px !important; border-radius: 50px !important; font-size: 11.5px !important; background: transparent !important; border: none !important; box-shadow: none !important; color: #E2ECE6 !important; text-shadow: none !important; }
       .saas-cycle-btn.active { background: #C8A24A !important; color: #133423 !important; font-weight: 800 !important; }
       .saas-wa-notice { background: rgba(37,211,102,0.16); border: 1px solid #25D366; border-radius: 14px; padding: 10px 12px; font-size: 12px; color: #ECFDF5; margin: 10px 0 12px; line-height: 1.5; }
       .saas-wa-notice a { color: #86EFAC; font-weight: 800; }
-
-      /* All Country Packages Grid */
       .pkg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 34px; }
       .pkg-card { background: #FFFDF9; border: 1.5px solid #EAE0C8; border-radius: 20px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 10px 26px rgba(19,52,35,0.06); }
-      .pkg-card:hover { border-color: #C8A24A; transform: translateY(-3px); transition: all .2s; }
-
-      /* PC View & Mobile View Showcase Frames */
       .showcase-box { background: #FFFDF9; border: 1.5px solid #EAE0C8; border-radius: 24px; padding: 26px; margin-bottom: 32px; box-shadow: 0 16px 38px rgba(19,52,35,0.07); }
       .frame-pc { max-width: 960px; margin: 0 auto; border: 8px solid #1E293B; border-radius: 18px; background: #0F172A; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,0.22); }
       .frame-pc-bar { background: #1E293B; padding: 8px 14px; display: flex; align-items: center; gap: 6px; }
@@ -194,11 +175,14 @@
       .media-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; padding: 16px; background: #F8FAFC; }
       .media-item { background: #fff; border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; padding: 10px; text-align: center; }
       .media-item img, .media-item video, .media-item iframe { width: 100%; border-radius: 10px; max-height: 280px; object-fit: contain; background: #000; }
+      .portal-funcs-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 32px; }
+      @media (max-width: 920px) { .portal-funcs-grid { grid-template-columns: 1fr; } }
+      .portal-func-col { background: #FFFDF9; border: 1.5px solid #EAE0C8; border-radius: 22px; padding: 22px; box-shadow: 0 10px 26px rgba(19,52,35,0.05); }
+      .portal-func-col ul { padding-left: 18px; margin: 10px 0 0; font-size: 13px; color: #334155; line-height: 1.75; }
+      .contact-band { background: linear-gradient(135deg, #19472F, #0F2E1E); color: #FBF7EE; border: 2px solid #C8A24A; border-radius: 24px; padding: 28px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 18px; margin-bottom: 24px; }
+      .contact-band h2 { color: #F5DF98 !important; margin: 0 0 6px !important; }
 
-      .saas-bento { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; margin-bottom: 30px; }
-      .saas-bento-card { background: #FFFDF9; border: 1px solid #EAE0C8; border-radius: 18px; padding: 18px; box-shadow: 0 8px 22px rgba(19,52,35,0.05); }
-
-      /* WhatsApp Chat & Easypaisa-style Mascot Robot */
+      /* Modern Glass Intercom Chat Interface (Replaces WhatsApp style!) */
       .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 18px; }
       .kpi-card { background: linear-gradient(155deg, #fff 0%, var(--theme-tint) 140%); border: 1.5px solid var(--border-cream); border-radius: 16px; padding: 14px 16px; }
       .kpi-card small { font-size: 11px; font-weight: 700; color: var(--theme-muted); text-transform: uppercase; }
@@ -210,34 +194,29 @@
       .bar-track { width: 100%; height: 10px; background: #EFECE3; border-radius: 20px; overflow: hidden; }
       .bar-fill { height: 100%; border-radius: 20px; background: linear-gradient(90deg, var(--theme-light), var(--theme-mid)); }
 
-      .chat-shell { display: grid; grid-template-columns: 290px 1fr; gap: 14px; height: 540px; }
+      .chat-shell { display: grid; grid-template-columns: 295px 1fr; gap: 14px; height: 540px; }
       @media (max-width: 820px) { .chat-shell { grid-template-columns: 1fr; height: auto; } }
-      .chat-sidebar { border: 1.5px solid var(--border-cream); border-radius: 16px; padding: 10px; background: #fff; overflow-y: auto; max-height: 540px; }
-      .chat-contact { padding: 10px 12px; border-radius: 12px; cursor: pointer; margin-bottom: 6px; border: 1px solid #F1F5F9; background: #fff; display: flex; align-items: center; gap: 10px; }
-      .chat-contact.active { background: #E7F8ED; border-color: #25D366; }
-      .chat-avatar { width: 38px; height: 38px; border-radius: 50%; background: #075E54; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex-shrink: 0; }
-      .chat-unread-pill { background: #25D366; color: #fff; font-size: 11px; font-weight: 800; min-width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; margin-left: auto; }
-      .chat-window { display: flex; flex-direction: column; border: 1.5px solid #CBD5E1; border-radius: 16px; background: #EFEAE2; overflow: hidden; height: 540px; }
-      .chat-win-head { padding: 12px 16px; background: #075E54; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
-      .chat-messages { flex: 1; padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background: #EFEAE2; }
-      .chat-bubble { max-width: 78%; padding: 9px 13px; border-radius: 12px; font-size: 13.5px; line-height: 1.42; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
-      .chat-bubble.mine { align-self: flex-end; background: #D9FDD3; color: #111B21; border-top-right-radius: 2px; }
-      .chat-bubble.theirs { align-self: flex-start; background: #FFFFFF; color: #111B21; border-top-left-radius: 2px; }
+      .chat-sidebar { border: 1.5px solid #E2E8F0; border-radius: 18px; padding: 10px; background: #F8FAFC; overflow-y: auto; max-height: 540px; }
+      .chat-contact { padding: 10px 12px; border-radius: 14px; cursor: pointer; margin-bottom: 6px; border: 1px solid #E2E8F0; background: #fff; display: flex; align-items: center; gap: 10px; transition: all .15s; }
+      .chat-contact.active { background: #EEF2FF; border-color: #4F46E5; box-shadow: 0 4px 12px rgba(79,70,229,0.12); }
+      .chat-avatar { width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #1E293B, #0F172A); color: #F5DF98; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; flex-shrink: 0; border: 1px solid #C8A24A; }
+      .chat-unread-pill { background: #EF4444; color: #fff; font-size: 11px; font-weight: 800; min-width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; padding: 0 5px; margin-left: auto; }
+      .chat-window { display: flex; flex-direction: column; border: 1.5px solid #CBD5E1; border-radius: 18px; background: #FFFFFF; overflow: hidden; height: 540px; box-shadow: 0 12px 30px rgba(15,23,42,0.08); }
+      .chat-win-head { padding: 13px 16px; background: linear-gradient(135deg, #0F172A, #1E293B); color: #F8FAFC; font-weight: 700; display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #C8A24A; }
+      .chat-messages { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%); }
+      .chat-bubble { max-width: 78%; padding: 10px 14px; border-radius: 16px; font-size: 13.5px; line-height: 1.45; box-shadow: 0 4px 12px rgba(15,23,42,0.06); }
+      .chat-bubble.mine { align-self: flex-end; background: linear-gradient(135deg, var(--theme-light), var(--theme-dark)); color: #FBF7EE; border-bottom-right-radius: 4px; }
+      .chat-bubble.theirs { align-self: flex-start; background: #FFFFFF; border: 1px solid #E2E8F0; color: #0F172A; border-bottom-left-radius: 4px; }
       .chat-bubble.sys { align-self: center; background: #FEF2F2; border: 1px solid #FECACA; color: #991B1B; font-size: 12px; max-width: 92%; }
-      .chat-meta { font-size: 10px; color: #667781; margin-top: 3px; text-align: right; display: flex; justify-content: flex-end; gap: 4px; align-items: center; }
-      .chat-tick-read { color: #34B7F1; font-weight: 900; }
-      .chat-input-bar { display: flex; gap: 8px; padding: 10px; background: #F0F2F5; align-items: center; }
+      .chat-meta { font-size: 10px; opacity: .78; margin-top: 4px; text-align: right; display: flex; justify-content: flex-end; gap: 4px; align-items: center; }
+      .chat-tick-read { color: #38BDF8; font-weight: 900; }
+      .chat-input-bar { display: flex; gap: 8px; padding: 10px 12px; background: #FFFFFF; border-top: 1px solid #E2E8F0; align-items: center; }
 
-      /* Easypaisa-style Floating Robot Widget */
+      /* Chrome Futuristic "HELLO" Robot Support Widget */
       #sh-robot-wrap { position: fixed; right: 18px; bottom: 18px; z-index: 99990; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-      .ep-robot-btn {
-        width: 68px !important; height: 68px !important; padding: 0 !important; border-radius: 50% !important;
-        background: radial-gradient(circle at 30% 25%, #22C55E, #065F46) !important;
-        border: 3px solid #FFFDF8 !important; box-shadow: 0 12px 30px rgba(6,95,70,0.42) !important;
-        animation: robotWave 2.6s ease-in-out infinite; position: relative;
-      }
+      .ep-robot-btn { width: 72px !important; height: 72px !important; padding: 0 !important; border-radius: 50% !important; background: radial-gradient(circle at 30% 25%, #FFFFFF, #CBD5E1 60%, #64748B) !important; border: 2.5px solid #C8A24A !important; box-shadow: 0 14px 32px rgba(15,23,42,0.35) !important; animation: robotWave 2.6s ease-in-out infinite; position: relative; }
       .ep-robot-badge { position: absolute; top: -4px; right: -4px; background: #EF4444; color: #fff; font-size: 11px; font-weight: 800; min-width: 22px; height: 22px; border-radius: 50%; display: none; align-items: center; justify-content: center; border: 2px solid #fff; }
-      .ep-robot-drawer { width: 350px; max-width: calc(100vw - 24px); height: 460px; background: #EFEAE2; border: 2px solid #075E54; border-radius: 20px; box-shadow: 0 24px 56px rgba(0,0,0,0.34); display: none; flex-direction: column; overflow: hidden; }
+      .ep-robot-drawer { width: 355px; max-width: calc(100vw - 24px); height: 470px; background: #FFFFFF; border: 2px solid #1E293B; border-radius: 22px; box-shadow: 0 24px 60px rgba(15,23,42,0.34); display: none; flex-direction: column; overflow: hidden; }
       .ep-robot-drawer.open { display: flex; animation: saasFadeUp .2s ease; }
 
       .sa-hero-head { background: linear-gradient(135deg, var(--theme-dark), var(--theme-mid)); color: #FBF7EE; border-radius: 18px; padding: 18px 22px; margin-bottom: 16px; border: 1.5px solid #C8A24A; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
@@ -273,11 +252,7 @@
     const sl = getSchoolSlug();
     if (!force && window._saasState.lastSlug === sl && window._saasState._loadedLive) return window._saasState.bootstrap;
     const d = await call('GET', '/saas/bootstrap' + (sl ? `?school=${encodeURIComponent(sl)}` : ''), undefined, true).catch(() => null);
-    if (d) {
-      window._saasState.bootstrap = d; window._saasState.lastSlug = sl; window._saasState._loadedLive = true;
-      try { localStorage.setItem('schoolhub_boot_cache', JSON.stringify(d)); } catch (e) {}
-      if (d.schoolMeta) applySchoolMetadata(d.schoolMeta);
-    }
+    if (d) { window._saasState.bootstrap = d; window._saasState.lastSlug = sl; window._saasState._loadedLive = true; try { localStorage.setItem('schoolhub_boot_cache', JSON.stringify(d)); } catch (e) {} if (d.schoolMeta) applySchoolMetadata(d.schoolMeta); }
     return d || window._saasState.bootstrap;
   }
   function applySchoolMetadata(meta) {
@@ -302,7 +277,6 @@
   if (typeof window.openModalBox === 'function') { const _om = window.openModalBox; window.openModalBox = function (h, w, b) { try { history.pushState({ shModal: true }, ''); } catch (e) {} return _om(h, w, b); }; }
   if (typeof window.setRole === 'function') { const _os = window.setRole; window.setRole = function (r) { _os(r); const u = document.querySelector('#u'); if (u && r === 'Parent') u.placeholder = getActiveKeyType() === 'cnic' ? '3520112345671' : getActiveIdLabel(); }; }
 
-  // Persistent Mobile-Style Notification Banner (Stays until user clicks ✕!)
   function showPersistentNotif(idKey, icon, title, body, onOpen) {
     let stack = document.getElementById('sh-notif-stack');
     if (!stack) { stack = document.createElement('div'); stack.id = 'sh-notif-stack'; stack.className = 'no-print'; document.body.appendChild(stack); }
@@ -313,76 +287,57 @@
     stack.appendChild(el);
   }
 
-  // Easypaisa-Style Animated Robot Support (Landing Visitors + Every School Admin!)
+  // Chrome Futuristic "HELLO" Robot Support Widget
   function getVisitorKey() { let k = localStorage.getItem('sh_visitor_key'); if (!k) { k = 'vis_' + Math.random().toString(36).slice(2, 10); localStorage.setItem('sh_visitor_key', k); } return k; }
   let robotPoll = null;
   function syncRobotWidget() {
-    const showForVisitor = shouldShowSaasLanding(), showForAdmin = token && sess && sess.role === 'Admin';
-    const ex = document.getElementById('sh-robot-wrap');
+    const showForVisitor = shouldShowSaasLanding(), showForAdmin = token && sess && sess.role === 'Admin', ex = document.getElementById('sh-robot-wrap');
     if (!showForVisitor && !showForAdmin) { if (ex) ex.remove(); return; }
     if (ex) return;
     const wrap = document.createElement('div'); wrap.id = 'sh-robot-wrap'; wrap.className = 'no-print';
     wrap.innerHTML = `
       <div class="ep-robot-drawer" id="sh-robot-drawer">
-        <div class="chat-win-head" style="padding:10px 14px;">
-          <span>🤖 SchoolField Live Assistant</span>
-          <button type="button" class="gray btn-xs" onclick="document.getElementById('sh-robot-drawer').classList.remove('open')" style="padding:3px 8px!important;">✕</button>
-        </div>
-        ${showForVisitor ? `<div style="padding:6px 10px;background:#fff;border-bottom:1px solid #ddd;"><input id="vis-chat-name" class="custom-input m0" style="padding:6px 10px;font-size:12px;" value="${esc(localStorage.getItem('sh_vis_name') || '')}" placeholder="Your Name / WhatsApp (Optional)" onchange="localStorage.setItem('sh_vis_name',this.value)"></div>` : ''}
+        <div class="chat-win-head" style="padding:11px 14px;"><span>🤖 Live Support Desk</span><button type="button" class="gray btn-xs" onclick="document.getElementById('sh-robot-drawer').classList.remove('open')" style="padding:3px 8px!important;">✕</button></div>
+        ${showForVisitor ? `<div style="padding:6px 10px;background:#fff;border-bottom:1px solid #E2E8F0;"><input id="vis-chat-name" class="custom-input m0" style="padding:6px 10px;font-size:12px;" value="${esc(localStorage.getItem('sh_vis_name') || '')}" placeholder="Your Name / WhatsApp (Optional)" onchange="localStorage.setItem('sh_vis_name',this.value)"></div>` : ''}
         <div class="chat-messages" id="robot-chat-msgs" style="padding:10px;">Loading...</div>
         <div class="chat-input-bar" style="padding:8px;"><input id="robot-chat-inp" class="custom-input m0" placeholder="Type a message..." onkeydown="if(event.key==='Enter')window._saasSendRobotSupport()"><button type="button" class="green btn-xs" onclick="window._saasSendRobotSupport()">➤</button></div>
       </div>
       <button type="button" class="ep-robot-btn" title="Live Chat Support" onclick="window._saasToggleRobotChat()">
         <span class="ep-robot-badge" id="ep-robot-badge"></span>
-        <svg width="42" height="42" viewBox="0 0 64 64" fill="none">
-          <line x1="32" y1="6" x2="32" y2="15" stroke="#F5DF98" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="5" r="4" fill="#F5DF98"/>
-          <rect x="14" y="15" width="36" height="28" rx="12" fill="#FFFFFF" stroke="#065F46" stroke-width="2.5"/>
-          <rect x="20" y="22" width="24" height="14" rx="7" fill="#0F172A"/>
-          <circle cx="27" cy="29" r="3" fill="#34D399"/><circle cx="37" cy="29" r="3" fill="#34D399"/>
-          <path d="M27 39 Q32 42 37 39" stroke="#065F46" stroke-width="2.2" stroke-linecap="round"/>
-          <rect x="20" y="45" width="24" height="12" rx="6" fill="#F5DF98" stroke="#065F46" stroke-width="2"/>
+        <svg width="56" height="56" viewBox="0 0 80 80" fill="none">
+          <defs><linearGradient id="chr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="50%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs>
+          <rect x="17" y="10" width="46" height="28" rx="13" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/>
+          <rect x="23" y="15" width="34" height="17" rx="7" fill="#0F172A"/>
+          <text x="40" y="27" text-anchor="middle" fill="#EC4899" font-family="monospace" font-size="10" font-weight="900" letter-spacing="1">HELLO</text>
+          <circle cx="14" cy="24" r="4" fill="#EC4899"/><circle cx="66" cy="24" r="4" fill="#EC4899"/>
+          <rect x="23" y="42" width="34" height="26" rx="10" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/>
+          <rect x="29" y="47" width="22" height="16" rx="5" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
+          <path d="M40 59 C34 54 34 49 38 49 C39.5 49 40 50.5 40 50.5 C40 50.5 40.5 49 42 49 C46 49 46 54 40 59 Z" fill="#EC4899"/>
+          <path d="M21 48 L9 36" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/><circle cx="8" cy="34" r="4.5" fill="#1E293B"/>
+          <path d="M59 48 L67 57" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/>
         </svg>
       </button>`;
     document.body.appendChild(wrap);
   }
   window._saasToggleRobotChat = () => {
-    const dr = document.getElementById('sh-robot-drawer'); if (!dr) return;
-    dr.classList.toggle('open');
-    if (dr.classList.contains('open')) {
-      const b = document.getElementById('ep-robot-badge'); if (b) b.style.display = 'none';
-      window._saasLoadRobotSupport(false);
-      if (robotPoll) clearInterval(robotPoll);
-      robotPoll = setInterval(() => { if (!document.getElementById('sh-robot-drawer')?.classList.contains('open')) { clearInterval(robotPoll); robotPoll = null; return; } window._saasLoadRobotSupport(true); }, 4000);
-    }
+    const dr = document.getElementById('sh-robot-drawer'); if (!dr) return; dr.classList.toggle('open');
+    if (dr.classList.contains('open')) { const b = document.getElementById('ep-robot-badge'); if (b) b.style.display = 'none'; window._saasLoadRobotSupport(false); if (robotPoll) clearInterval(robotPoll); robotPoll = setInterval(() => { if (!document.getElementById('sh-robot-drawer')?.classList.contains('open')) { clearInterval(robotPoll); robotPoll = null; return; } window._saasLoadRobotSupport(true); }, 4000); }
   };
   window._saasLoadRobotSupport = async (silent = false) => {
     const box = document.getElementById('robot-chat-msgs'); if (!box) return;
     const isAdmin = token && sess && sess.role === 'Admin';
     const msgs = isAdmin ? await call('GET', '/saas/support-chat', undefined, true).catch(() => []) : await call('GET', `/saas/visitor-chat?visitor_key=${encodeURIComponent(getVisitorKey())}`, undefined, true).catch(() => []);
-    box.innerHTML = msgs.length ? msgs.map(m => {
-      const mine = isAdmin ? m.sender_role === 'Admin' : m.sender_role === 'Visitor';
-      const ticks = mine ? `<span class="${m.is_read ? 'chat-tick-read' : ''}">${m.is_read ? '✓✓' : '✓'}</span>` : '';
-      return `<div class="chat-bubble ${m.sender_role === 'System' ? 'sys' : (mine ? 'mine' : 'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at || '').slice(11, 16))} ${ticks}</div></div>`;
-    }).join('') : '<div class="msg info">Assalam-o-Alaikum! Ask any question — our team replies live!</div>';
+    box.innerHTML = msgs.length ? msgs.map(m => { const mine = isAdmin ? m.sender_role === 'Admin' : m.sender_role === 'Visitor', ticks = mine ? `<span class="${m.is_read ? 'chat-tick-read' : ''}">${m.is_read ? '✓✓' : '✓'}</span>` : ''; return `<div class="chat-bubble ${m.sender_role === 'System' ? 'sys' : (mine ? 'mine' : 'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at || '').slice(11, 16))} ${ticks}</div></div>`; }).join('') : '<div class="msg info">HELLO! Ask us anything — live support replies directly here!</div>';
     if (!silent) box.scrollTop = box.scrollHeight;
   };
-  window._saasSendRobotSupport = async () => {
-    const inp = document.getElementById('robot-chat-inp'); if (!inp) return;
-    const message = inp.value.trim(); if (!message) return; inp.value = '';
-    if (token && sess && sess.role === 'Admin') await call('POST', '/saas/support-chat', { message });
-    else await call('POST', '/saas/visitor-chat', { visitor_key: getVisitorKey(), visitor_name: document.getElementById('vis-chat-name')?.value?.trim() || 'Website Visitor', message });
-    window._saasLoadRobotSupport(false);
-  };
+  window._saasSendRobotSupport = async () => { const inp = document.getElementById('robot-chat-inp'); if (!inp) return; const message = inp.value.trim(); if (!message) return; inp.value = ''; if (token && sess && sess.role === 'Admin') await call('POST', '/saas/support-chat', { message }); else await call('POST', '/saas/visitor-chat', { visitor_key: getVisitorKey(), visitor_name: document.getElementById('vis-chat-name')?.value?.trim() || 'Website Visitor', message }); window._saasLoadRobotSupport(false); };
 
-  // Transform Results & Vouchers + Principal Signature & School Stamp with Crisp Lines
   function transformResultAndVoucherLayouts() {
     const rTpl = getActiveResultTpl(), vTpl = getActiveVoucherTpl(), stamp = getActiveStamp(), sig = getActiveSignature();
     const authFooterHtml = (stamp || sig) ? `<div class="sh-auth-row">${sig ? `<div class="sh-auth-box"><img src="${sig}" class="sh-auth-img" alt="Principal Signature"><div class="sh-auth-line">Principal</div></div>` : '<div></div>'}${stamp ? `<div class="sh-auth-box"><img src="${stamp}" class="sh-auth-img" alt="School Stamp"><div class="sh-auth-line">Official Stamp</div></div>` : '<div></div>'}</div>` : '';
-
     const resArea = document.getElementById('print-result-area');
     if (resArea) {
-      RESULT_DESIGNS.forEach(t => resArea.classList.remove('rtpl-' + t.id));
-      resArea.classList.add('rtpl-' + rTpl);
+      RESULT_DESIGNS.forEach(t => resArea.classList.remove('rtpl-' + t.id)); resArea.classList.add('rtpl-' + rTpl);
       resArea.querySelectorAll('div, h3, span').forEach(n => { if (n.textContent && (n.textContent.includes('Class:') || n.textContent.includes('Name:'))) n.classList.add('sh-dark-meta'); });
       if (!resArea.dataset.shTransformed) {
         resArea.dataset.shTransformed = rTpl;
@@ -391,26 +346,16 @@
           const sn = hdrDiv.querySelector('h2')?.textContent || '', lg = hdrDiv.querySelector('img')?.src || '', nm = metaDiv?.children[1]?.textContent || '', cl = metaDiv?.children[2]?.textContent || '', ex = metaDiv?.children[0]?.textContent || '';
           hdrDiv.outerHTML = `<div class="sh-rtpl-banner"><div style="display:flex;align-items:center;gap:12px;">${lg ? `<img src="${lg}" style="width:52px;height:52px;background:#fff;border-radius:50%;padding:3px;">` : ''}<div><h2 style="margin:0;color:#fff!important;">${esc(sn)}</h2><div style="font-size:12px;opacity:.9;">${esc(ex)}</div></div></div><div style="text-align:right;"><b>${esc(nm)}</b><div style="font-size:12px;">${esc(cl)}</div></div></div><div class="sh-kpi-strip"><div class="sh-kpi-box"><small>Obtained</small><b>${esc(tds[1]?.textContent || '-')}</b></div><div class="sh-kpi-box"><small>Total Marks</small><b>${esc(tds[2]?.textContent || '-')}</b></div><div class="sh-kpi-box"><small>Percentage</small><b>${esc(tds[3]?.textContent || '-')}</b></div><div class="sh-kpi-box"><small>Grade</small><b>${esc(tds[4]?.textContent || '-')}</b></div></div>`;
           if (metaDiv) metaDiv.style.display = 'none';
-        } else if (rTpl === 'board-transcript' && metaDiv) {
-          metaDiv.outerHTML = `<div class="sh-rtpl-grid"><div><b>${esc(metaDiv.children[1]?.textContent || '')}</b></div><div><b>${esc(metaDiv.children[2]?.textContent || '')}</b></div><div><b>Examination:</b> ${esc(metaDiv.children[0]?.textContent || '')}</div><div><b>Issue Date:</b> ${today()}</div></div>`;
-        } else if (rTpl === 'certificate-ribbon' && metaDiv) {
-          metaDiv.insertAdjacentHTML('afterbegin', `<div class="sh-ribbon-title">OFFICIAL ACADEMIC ACHIEVEMENT</div><br>`);
-          metaDiv.insertAdjacentHTML('beforeend', `<div style="margin-top:8px;"><span class="sh-grade-shield">${esc(tds[4]?.textContent || 'A')}</span></div>`);
-        }
+        } else if (rTpl === 'board-transcript' && metaDiv) metaDiv.outerHTML = `<div class="sh-rtpl-grid"><div><b>${esc(metaDiv.children[1]?.textContent || '')}</b></div><div><b>${esc(metaDiv.children[2]?.textContent || '')}</b></div><div><b>Examination:</b> ${esc(metaDiv.children[0]?.textContent || '')}</div><div><b>Issue Date:</b> ${today()}</div></div>`;
+        else if (rTpl === 'certificate-ribbon' && metaDiv) { metaDiv.insertAdjacentHTML('afterbegin', `<div class="sh-ribbon-title">OFFICIAL ACADEMIC ACHIEVEMENT</div><br>`); metaDiv.insertAdjacentHTML('beforeend', `<div style="margin-top:8px;"><span class="sh-grade-shield">${esc(tds[4]?.textContent || 'A')}</span></div>`); }
       }
-      if (authFooterHtml && !resArea.querySelector('.sh-auth-row')) {
-        const sb = resArea.querySelector('.share-bar'), tmp = document.createElement('div'); tmp.innerHTML = authFooterHtml;
-        if (sb && sb.parentNode === resArea) resArea.insertBefore(tmp.firstChild, sb); else resArea.appendChild(tmp.firstChild);
-      }
+      if (authFooterHtml && !resArea.querySelector('.sh-auth-row')) { const sb = resArea.querySelector('.share-bar'), tmp = document.createElement('div'); tmp.innerHTML = authFooterHtml; if (sb && sb.parentNode === resArea) resArea.insertBefore(tmp.firstChild, sb); else resArea.appendChild(tmp.firstChild); }
     }
     ['#print-area', '#print-diary-voucher', '#print-att-voucher', '#print-dt-v'].forEach(sel => {
       const el = document.querySelector(sel); if (!el) return;
       VOUCHER_DESIGNS.forEach(t => el.classList.remove('vtpl-' + t.id)); el.classList.add('vtpl-' + vTpl);
       const body = el.querySelector('.receipt-body');
-      if (vTpl === 'modern-invoice' && body && !body.querySelector('.sh-v-total')) {
-        const amtRow = Array.from(body.querySelectorAll('.receipt-row')).find(r => r.textContent.includes('Amount'));
-        if (amtRow) body.insertAdjacentHTML('beforeend', `<div class="sh-v-total"><span>Total Paid</span><span>${esc(amtRow.lastElementChild?.textContent || '')}</span></div>`);
-      }
+      if (vTpl === 'modern-invoice' && body && !body.querySelector('.sh-v-total')) { const amtRow = Array.from(body.querySelectorAll('.receipt-row')).find(r => r.textContent.includes('Amount')); if (amtRow) body.insertAdjacentHTML('beforeend', `<div class="sh-v-total"><span>Total Paid</span><span>${esc(amtRow.lastElementChild?.textContent || '')}</span></div>`); }
       if (authFooterHtml && body && !el.querySelector('.sh-auth-row')) body.insertAdjacentHTML('beforeend', authFooterHtml);
     });
   }
@@ -427,25 +372,20 @@
     };
   }
 
-  // Persistent Notification Polling (Works for SuperAdmin, School Admin, Teacher, Parent!)
   async function pollPortalAlerts() {
     if (!token || !sess) return;
     const d = await call('GET', '/saas/portal-alerts', undefined, true).catch(() => null); if (!d) return;
     const p = window._saasState.alerts;
     if (sess.role === 'SuperAdmin') {
-      const rb = document.getElementById('sa-support-unread-badge');
-      if (rb) { rb.textContent = d.unreadSupport || ''; rb.style.display = d.unreadSupport ? 'inline-flex' : 'none'; }
-      if (p._ready && d.latestSupportId > p.latestSupportId && d.latestMsg) {
-        showPersistentNotif('sa_sup_' + d.latestSupportId, '🤖', `New Support Chat (${d.latestMsg.school_name})`, d.latestMsg.message, () => saTab('SaasSupportChats'));
-      }
+      const rb = document.getElementById('sa-support-unread-badge'); if (rb) { rb.textContent = d.unreadSupport || ''; rb.style.display = d.unreadSupport ? 'inline-flex' : 'none'; }
+      if (p._ready && d.latestSupportId > p.latestSupportId && d.latestMsg) showPersistentNotif('sa_sup_' + d.latestSupportId, '🤖', `Support Chat (${d.latestMsg.school_name})`, d.latestMsg.message, () => saTab('SaasSupportChats'));
     } else {
-      const rb = document.getElementById('ep-robot-badge');
-      if (rb) { rb.textContent = d.unreadSupport || ''; rb.style.display = d.unreadSupport ? 'inline-flex' : 'none'; }
+      const rb = document.getElementById('ep-robot-badge'); if (rb) { rb.textContent = d.unreadSupport || ''; rb.style.display = d.unreadSupport ? 'inline-flex' : 'none'; }
       const cb = document.getElementById('hub-badge-Chat'); if (cb) { cb.textContent = d.unreadChats || ''; cb.style.display = d.unreadChats ? 'inline-block' : 'none'; }
       const cpb = document.getElementById('hub-badge-Complaints'); if (cpb) { cpb.textContent = d.openCompCount || ''; cpb.style.display = d.openCompCount ? 'inline-block' : 'none'; }
       if (p._ready) {
-        if (d.latestChatId > p.latestChatId) showPersistentNotif('chat_' + d.latestChatId, '💬', 'New Chat Message', d.latestAlertText || 'You have an unread message', () => sess.role === 'Admin' ? aTab('Chat') : sess.role === 'Teacher' ? tTab('Chat') : window._saasParentTab('Chat'));
-        if (d.latestCompId > p.latestCompId) showPersistentNotif('comp_' + d.latestCompId, '📢', 'New Complaint Update', 'Open Complaints tab to view details', () => sess.role === 'Admin' ? aTab('Complaints') : window._saasParentTab('Complaints'));
+        if (d.latestChatId > p.latestChatId) showPersistentNotif('chat_' + d.latestChatId, '💬', 'New Chat Message', d.latestAlertText || 'Unread message received', () => sess.role === 'Admin' ? aTab('Chat') : sess.role === 'Teacher' ? tTab('Chat') : window._saasParentTab('Chat'));
+        if (d.latestCompId > p.latestCompId) showPersistentNotif('comp_' + d.latestCompId, '📢', 'New Complaint Update', d.latestCompText || 'Open Complaints tab', () => sess.role === 'Admin' ? aTab('Complaints') : window._saasParentTab('Complaints'));
         if (d.latestSupportId > p.latestSupportId) showPersistentNotif('sup_' + d.latestSupportId, '🤖', 'SuperAdmin Support Reply', 'Click to open Support Assistant', () => window._saasToggleRobotChat());
         if (d.latestBroadcastId > p.latestBroadcastId) showPersistentNotif('brd_' + d.latestBroadcastId, '📣', 'New School Notice', 'Check Messages & Documents', null);
       }
@@ -481,10 +421,6 @@
     };
   }
 
-  const MENU_ALIASES = { dashboard: 'analytics chart graph hub', students: 'all students list roll cnic', add: 'new student admission bulk', attendance: 'present absent leave daily period', diary: 'homework task', teachers: 'staff faculty', salaries: 'payroll slip', fee: 'dues challan receipt unpaid', finance: 'accounts profit loss expense collection', messages: 'notice pdf syllabus word', grading: 'gpa marks result', chat: 'message parent teacher', complaints: 'issue report discipline', locked: 'blocked defaulter', notifications: 'logs audit deleted', classes: 'grade promote', subjects: 'course books', exams: 'term test quiz', app: 'apk billing upgrade qr', settings: 'logo stamp signature template' };
-  window.filterAdminSidebar = val => { const q = String(val || '').trim().toLowerCase(); document.querySelectorAll('#pc-hub-grid .pc-hub-card, .sidebar-menu .sidebar-item').forEach(item => { const txt = item.textContent.toLowerCase(); let ah = false; for (const [k, w] of Object.entries(MENU_ALIASES)) if (txt.includes(k) && w.includes(q)) { ah = true; break; } item.style.display = (!q || txt.includes(q) || ah) ? 'flex' : 'none'; }); };
-
-  // PC Topbar Working Theme Switcher + Hub Look Switcher
   window._saasTogglePcTheme = e => { e.stopPropagation(); const m = document.getElementById('pcThemeMenu'); if (m) m.classList.toggle('open'); };
   document.addEventListener('click', e => { const m = document.getElementById('pcThemeMenu'); if (m && !m.contains(e.target) && !e.target.closest('.pc-theme-btn')) m.classList.remove('open'); });
 
@@ -506,18 +442,7 @@
       if (main && !document.getElementById('admin-pc-topbar')) {
         const curT = localStorage.getItem(getThemeKey()) || 'emerald', curL = getActivePcLook();
         const tb = document.createElement('div'); tb.id = 'admin-pc-topbar'; tb.className = 'no-print';
-        tb.innerHTML = `
-          <div style="display:flex;align-items:center;gap:12px;">
-            ${window.schoolData?.logo ? `<img src="${window.schoolData.logo}" style="width:42px;height:42px;border-radius:50%;object-fit:contain;background:#fff;padding:3px;border:1.5px solid #E5C878;">` : '🏫'}
-            <div><b style="font-size:16px;color:#F5DF98;">${esc(window.schoolData?.name || 'School Admin')}</b><div style="font-size:11.5px;opacity:.9;">👑 ${esc(getActorName())}</div></div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;">
-            <select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;" onchange="applyPcHubLook(this.value);call('PUT','/saas/school-appearance',{pc_hub_look:this.value},true).catch(()=>{});">${PC_HUB_LOOKS.map(l => `<option value="${l.id}" ${l.id === curL ? 'selected' : ''}>${l.name}</option>`).join('')}</select>
-            <button type="button" class="pc-theme-btn btn-xs" onclick="window._saasTogglePcTheme(event)">🎨 Theme ▾</button>
-            <div class="pc-theme-menu" id="pcThemeMenu">${(typeof THEME_LIST !== 'undefined' ? THEME_LIST : []).map(t => `<button type="button" class="theme-option ${curT === t.id ? 'active' : ''}" data-set-theme="${t.id}" onclick="applyTheme('${t.id}');document.getElementById('pcThemeMenu').classList.remove('open');"><span class="theme-dot" style="background:${t.grad};"></span>${t.name}</button>`).join('')}</div>
-            <button class="green btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">🏠 All Modules</button>
-            <button class="gray btn-xs" onclick="logout()">Logout</button>
-          </div>`;
+        tb.innerHTML = `<div style="display:flex;align-items:center;gap:12px;">${window.schoolData?.logo ? `<img src="${window.schoolData.logo}" style="width:42px;height:42px;border-radius:50%;object-fit:contain;background:#fff;padding:3px;border:1.5px solid #E5C878;">` : '🏫'}<div><b style="font-size:16px;color:#F5DF98;">${esc(window.schoolData?.name || 'School Admin')}</b><div style="font-size:11.5px;opacity:.9;">👑 ${esc(getActorName())}</div></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;"><select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;" onchange="applyPcHubLook(this.value);call('PUT','/saas/school-appearance',{pc_hub_look:this.value},true).catch(()=>{});">${PC_HUB_LOOKS.map(l => `<option value="${l.id}" ${l.id === curL ? 'selected' : ''}>${l.name}</option>`).join('')}</select><button type="button" class="pc-theme-btn btn-xs" onclick="window._saasTogglePcTheme(event)">🎨 Theme ▾</button><div class="pc-theme-menu" id="pcThemeMenu">${(typeof THEME_LIST !== 'undefined' ? THEME_LIST : []).map(t => `<button type="button" class="theme-option ${curT === t.id ? 'active' : ''}" data-set-theme="${t.id}" onclick="applyTheme('${t.id}');document.getElementById('pcThemeMenu').classList.remove('open');"><span class="theme-dot" style="background:${t.grad};"></span>${t.name}</button>`).join('')}</div><button class="green btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">🏠 All Modules</button><button class="gray btn-xs" onclick="logout()">Logout</button></div>`;
         main.insertBefore(tb, main.firstChild);
       }
     } else if (sess.role === 'Teacher' && !menu.querySelector('[data-saas-tchat="1"]')) {
@@ -528,13 +453,7 @@
     }
   }
 
-  if (typeof window.adminPanel === 'function') {
-    const _oa = window.adminPanel;
-    window.adminPanel = async function () {
-      await _oa(); enhanceAllPortalsSidebars(); pollPortalAlerts();
-      if (window.innerWidth >= 993) { const d = document.querySelector('[data-saas-dash-tab="1"]'); if (d) aTab('Dashboard', d); }
-    };
-  }
+  if (typeof window.adminPanel === 'function') { const _oa = window.adminPanel; window.adminPanel = async function () { await _oa(); enhanceAllPortalsSidebars(); pollPortalAlerts(); if (window.innerWidth >= 993) { const d = document.querySelector('[data-saas-dash-tab="1"]'); if (d) aTab('Dashboard', d); } }; }
 
   let demoTimerInt = null;
   function renderTopBars() {
@@ -598,49 +517,60 @@
     };
   }
 
-  // PC Admin Hub: Universal Top Search (Students & Teachers) + All Students Card + Real Glass Cards + Analytics
+  // PC Admin Hub: Universal Search + Category Dropdown + Working Cards (NO inline JSON quotes!)
   window._saasUniversalSearch = async val => {
     const box = document.getElementById('pc-uni-search-res'); if (!box) return;
-    const q = String(val || '').trim();
-    if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
-    const d = await call('GET', '/saas/admin-quick-search?q=' + encodeURIComponent(q), undefined, true).catch(() => null);
-    if (!d) return;
+    const q = String(val || '').trim(); if (!q) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    const d = await call('GET', '/saas/admin-quick-search?q=' + encodeURIComponent(q), undefined, true).catch(() => null); if (!d) return;
     box.style.display = 'block';
-    box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>🔍 Search Results for "${esc(q)}"</b><button type="button" class="gray btn-xs" onclick="document.getElementById('pc-uni-search-res').style.display='none'">✕</button></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-        <div><small style="font-weight:800;color:var(--theme-mid);">🎓 STUDENTS (${d.students.length})</small>${d.students.slice(0, 8).map(s => `<div class="doc-card" style="padding:8px 10px;margin:4px 0;cursor:pointer;" onclick="openAdminStudentOptions(${s.id})"><div><b>${esc(s.name)}</b> (Class ${esc(s.class)})<br><small>Parent: ${esc(s.parent_name || '-')} • ${esc(s.cnic || '-')}</small></div><span class="badge ok">Manage →</span></div>`).join('') || '<div style="font-size:12px;color:#64748b;">No students matched</div>'}</div>
-        <div><small style="font-weight:800;color:var(--theme-mid);">👨‍🏫 TEACHERS (${d.teachers.length})</small>${d.teachers.slice(0, 8).map(t => `<div class="doc-card" style="padding:8px 10px;margin:4px 0;cursor:pointer;" onclick="viewTeacherActivity(${t.id})"><div><b>${esc(t.name)}</b><br><small>${esc(t.email)} • ${esc(t.phone || '-')}</small></div><span class="badge info">Activity →</span></div>`).join('') || '<div style="font-size:12px;color:#64748b;">No teachers matched</div>'}</div>
-      </div>`;
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>🔍 Search Results for "${esc(q)}"</b><button type="button" class="gray btn-xs" onclick="document.getElementById('pc-uni-search-res').style.display='none'">✕</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div><small style="font-weight:800;color:var(--theme-mid);">🎓 STUDENTS (${d.students.length})</small>${d.students.slice(0, 8).map(s => `<div class="doc-card" style="padding:8px 10px;margin:4px 0;cursor:pointer;" onclick="openAdminStudentOptions(${s.id})"><div><b>${esc(s.name)}</b> (Class ${esc(s.class)})<br><small>Parent: ${esc(s.parent_name || '-')} • ${esc(s.cnic || '-')}</small></div><span class="badge ok">Manage →</span></div>`).join('') || '<div style="font-size:12px;color:#64748b;">No students</div>'}</div><div><small style="font-weight:800;color:var(--theme-mid);">👨‍🏫 TEACHERS (${d.teachers.length})</small>${d.teachers.slice(0, 8).map(t => `<div class="doc-card" style="padding:8px 10px;margin:4px 0;cursor:pointer;" onclick="viewTeacherActivity(${t.id})"><div><b>${esc(t.name)}</b><br><small>${esc(t.email)} • ${esc(t.phone || '-')}</small></div><span class="badge info">Activity →</span></div>`).join('') || '<div style="font-size:12px;color:#64748b;">No teachers</div>'}</div></div>`;
+  };
+
+  function getHubCardCategory(raw) {
+    const l = raw.toLowerCase();
+    if (l.includes('student') || l.includes('add') || l.includes('attendance') || l.includes('diary') || l.includes('locked')) return 'students';
+    if (l.includes('teacher') || l.includes('salaries')) return 'teachers';
+    if (l.includes('fee') || l.includes('accounts') || l.includes('profit')) return 'finance';
+    if (l.includes('chat') || l.includes('complaint') || l.includes('message') || l.includes('notification') || l.includes('support')) return 'comm';
+    if (l.includes('grading') || l.includes('class') || l.includes('subject') || l.includes('exam')) return 'academics';
+    return 'settings';
+  }
+  window._saasFilterHubDropdown = cat => {
+    document.querySelectorAll('#pc-hub-grid .pc-hub-card').forEach(c => { c.style.display = (!cat || cat === 'all' || c.dataset.cat === cat) ? 'flex' : 'none'; });
+  };
+  window._saasOpenHubCard = idx => {
+    if (idx === -1) return aTab('Search');
+    const items = Array.from(document.querySelectorAll('.sidebar-menu .sidebar-item'));
+    if (items[idx]) items[idx].click();
   };
 
   async function renderAdminGraphicalDashboard() {
     const b = $('#a-body'); b.innerHTML = '<div class="card">Loading Admin Hub...</div>';
     try {
       const [an, fin] = await Promise.all([call('GET', '/saas/admin-analytics'), call('GET', `/finance/yearly?year=${new Date().getFullYear()}`, undefined, true).catch(() => null)]);
-      const cur = getActiveCurrency(), att = an.attendanceToday, fm = an.feesMonth, attPct = att.totalMarked ? Math.round((att.present / att.totalMarked) * 100) : 0, feePct = (fm.paidStudents + fm.unpaidStudents) ? Math.round((fm.paidStudents / (fm.paidStudents + fm.unpaidStudents)) * 100) : 0, maxCls = Math.max(1, ...(an.classBreakdown || []).map(x => x.count)), r = 44, c = 2 * Math.PI * r, pDash = (attPct / 100) * c;
-      const al = window._saasState.alerts;
-      const sidebarItems = Array.from(document.querySelectorAll('.sidebar-menu .sidebar-item')).filter(x => x.dataset.saasDashTab !== '1' && !x.textContent.includes('Search Students'));
-      let cardsHtml = `<div class="pc-hub-card" onclick="aTab('Search')"><div class="pc-hub-icon">🎓</div><div class="pc-hub-title">All Students (${an.totalStudents})</div></div>`;
-      cardsHtml += sidebarItems.map(el => {
-        const raw = el.textContent.trim(), parts = raw.split(' '), icon = parts[0] || '📌', label = parts.slice(1).join(' ') || raw;
-        const badgeHtml = raw.includes('Complaints') ? `<span class="pc-hub-badge" id="hub-badge-Complaints" style="display:${an.openComplaints ? 'inline-block' : 'none'}">${an.openComplaints || ''}</span>`
-          : raw.includes('Parent & Staff Chat') ? `<span class="pc-hub-badge" id="hub-badge-Chat" style="display:${al.unreadChats ? 'inline-block' : 'none'}">${al.unreadChats || ''}</span>` : '';
-        return `<div class="pc-hub-card" onclick="Array.from(document.querySelectorAll('.sidebar-menu .sidebar-item')).find(x=>x.textContent.trim()===${JSON.stringify(raw)})?.click()">${badgeHtml}<div class="pc-hub-icon">${esc(icon)}</div><div class="pc-hub-title">${esc(label)}</div></div>`;
-      }).join('');
-
+      const cur = getActiveCurrency(), att = an.attendanceToday, fm = an.feesMonth, attPct = att.totalMarked ? Math.round((att.present / att.totalMarked) * 100) : 0, feePct = (fm.paidStudents + fm.unpaidStudents) ? Math.round((fm.paidStudents / (fm.paidStudents + fm.unpaidStudents)) * 100) : 0, maxCls = Math.max(1, ...(an.classBreakdown || []).map(x => x.count)), r = 44, c = 2 * Math.PI * r, pDash = (attPct / 100) * c, al = window._saasState.alerts;
+      const allSidebar = Array.from(document.querySelectorAll('.sidebar-menu .sidebar-item'));
+      let cardsHtml = `<div class="pc-hub-card" data-cat="students" onclick="window._saasOpenHubCard(-1)"><div class="pc-hub-icon">🎓</div><div class="pc-hub-title">All Students (${an.totalStudents})</div></div>`;
+      allSidebar.forEach((el, idx) => {
+        if (el.dataset.saasDashTab === '1' || el.textContent.includes('Search Students')) return;
+        const raw = el.textContent.trim(), parts = raw.split(' '), icon = parts[0] || '📌', label = parts.slice(1).join(' ') || raw, cat = getHubCardCategory(raw);
+        const badgeHtml = raw.includes('Complaints') ? `<span class="pc-hub-badge" id="hub-badge-Complaints" style="display:${an.openComplaints ? 'inline-block' : 'none'}">${an.openComplaints || ''}</span>` : raw.includes('Parent & Staff Chat') ? `<span class="pc-hub-badge" id="hub-badge-Chat" style="display:${al.unreadChats ? 'inline-block' : 'none'}">${al.unreadChats || ''}</span>` : '';
+        cardsHtml += `<div class="pc-hub-card" data-cat="${cat}" onclick="window._saasOpenHubCard(${idx})">${badgeHtml}<div class="pc-hub-icon">${esc(icon)}</div><div class="pc-hub-title">${esc(label)}</div></div>`;
+      });
       b.innerHTML = `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
             <h2 class="m0">🚀 School Command Hub & Analytics</h2>
             <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end;min-width:260px;">
               <input class="custom-input m0" style="max-width:340px;" placeholder="🔍 Search Students or Teachers..." oninput="window._saasUniversalSearch(this.value)">
-              <input class="custom-input m0" style="max-width:200px;" placeholder="Filter modules..." oninput="filterAdminSidebar(this.value)">
+              <select class="custom-select m0" style="width:auto;min-width:190px;" onchange="window._saasFilterHubDropdown(this.value)">
+                <option value="all">🧩 All Modules</option><option value="students">🎓 Students & Attendance</option><option value="teachers">👨‍🏫 Teachers & Salaries</option><option value="finance">💰 Fees & Accounts</option><option value="academics">📚 Classes, Subjects & Exams</option><option value="comm">💬 Chat, Complaints & Docs</option><option value="settings">⚙️ Settings & App</option>
+              </select>
             </div>
           </div>
           <div id="pc-uni-search-res" class="pc-uni-search-results" style="display:none;"></div>
           <div class="kpi-grid"><div class="kpi-card"><small>🎓 Students</small><b>${an.totalStudents}</b><small>${an.lockedCount} Locked</small></div><div class="kpi-card"><small>👨‍🏫 Teachers</small><b>${an.totalTeachers}</b><small>Att: ${esc(getActiveAttMode().toUpperCase())}</small></div><div class="kpi-card"><small>💵 ${esc(fm.month)} Fees</small><b style="color:#16a34a;">${esc(cur)} ${fm.totalCollected.toLocaleString()}</b><small>${fm.paidStudents} Paid / ${fm.unpaidStudents} Due</small></div><div class="kpi-card"><small>💰 Salaries Paid</small><b style="color:#d97706;">${esc(cur)} ${fm.salariesPaid.toLocaleString()}</b><small>Open Complaints: ${an.openComplaints}</small></div></div>
-          <h3 style="margin:6px 0 12px;">🧩 All School Modules</h3>
+          <h3 style="margin:6px 0 12px;">🧩 School Modules</h3>
           <div class="pc-hub-grid" id="pc-hub-grid">${cardsHtml}</div>
           <div class="chart-grid"><div class="chart-card"><h3 style="margin-top:0;">🗓️ Today's Attendance</h3><div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="${r}" fill="none" stroke="#EAE0C8" stroke-width="13"/><circle cx="55" cy="55" r="${r}" fill="none" stroke="var(--theme-mid)" stroke-width="13" stroke-dasharray="${pDash} ${c}" transform="rotate(-90 55 55)" stroke-linecap="round"/><text x="55" y="60" text-anchor="middle" font-size="18" font-weight="800" fill="var(--theme-text)">${attPct}%</text></svg><div style="flex:1;min-width:130px;font-size:13px;"><div style="margin-bottom:5px;"><span class="badge ok">✅ Present: ${att.present}</span></div><div style="margin-bottom:5px;"><span class="badge lock">❌ Absent: ${att.absent}</span></div><div><span class="badge leave">🟡 Leave: ${att.leave}</span></div></div></div><div style="margin-top:12px;"><div class="bar-row-head"><span>💵 Fee Collection (${esc(fm.month)})</span><span>${feePct}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${feePct}%;background:linear-gradient(90deg,#16a34a,#10b981);"></div></div></div></div>
           <div class="chart-card"><h3 style="margin-top:0;">🏫 Students by Class</h3>${(an.classBreakdown || []).slice(0, 7).map(cb => `<div class="bar-row"><div class="bar-row-head"><span>Class ${esc(cb.class)}</span><span>${cb.count}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((cb.count / maxCls) * 100)}%;"></div></div></div>`).join('') || '<div class="msg info">No students yet.</div>'}</div></div>
@@ -649,14 +579,14 @@
     } catch (e) { b.innerHTML = '<div class="card msg error">Failed to load hub.</div>'; }
   }
 
-  // WhatsApp-Style Internal Chat (Unread TOP + Unread Numbers + ✓ / ✓✓ Read Ticks)
+  // Modern Glass Chat (Unread Top + Read Ticks ✓✓)
   let chatPollTimer = null, activeChatCtx = null;
   async function renderPortalChat(targetSelector) {
     const box = document.querySelector(targetSelector); if (!box) return;
-    box.innerHTML = '<div class="card">Loading WhatsApp Chat...</div>';
+    box.innerHTML = '<div class="card">Loading Chat...</div>';
     if (sess.role === 'Admin') {
       const data = await call('GET', '/saas/chat/contacts'); window._chatContacts = { parents: data.parents || [], teachers: data.teachers || [] };
-      box.innerHTML = `<div class="card"><h2 style="margin-top:0;">💬 Live Chat (Unread Messages Appear First)</h2><div class="chat-shell" id="sh-chat-box"><div class="chat-sidebar"><input id="chat-c-search" class="custom-input" placeholder="Search Parent / Child..." oninput="window._saasFilterChatContacts(this.value)" style="padding:8px 12px;font-size:12.5px;"><div id="chat-c-list"></div></div><div class="chat-window"><div class="chat-win-head" id="chat-head">Select a Parent or Teacher</div><div class="chat-messages" id="chat-msgs"><div class="msg info">Select a contact on the left!</div></div><div class="chat-input-bar"><input id="chat-txt" class="custom-input m0" placeholder="Type message..." onkeydown="if(event.key==='Enter')window._saasSendChat()"><button class="green btn-xs" onclick="window._saasSendChat()">Send ➤</button></div></div></div></div>`;
+      box.innerHTML = `<div class="card"><h2 style="margin-top:0;">💬 Live Chat (Unread Appear First)</h2><div class="chat-shell" id="sh-chat-box"><div class="chat-sidebar"><input id="chat-c-search" class="custom-input" placeholder="Search Parent / Child..." oninput="window._saasFilterChatContacts(this.value)" style="padding:8px 12px;font-size:12.5px;"><div id="chat-c-list"></div></div><div class="chat-window"><div class="chat-win-head" id="chat-head">Select a Parent or Teacher</div><div class="chat-messages" id="chat-msgs"><div class="msg info">Select a contact on the left!</div></div><div class="chat-input-bar"><input id="chat-txt" class="custom-input m0" placeholder="Type message..." onkeydown="if(event.key==='Enter')window._saasSendChat()"><button class="green btn-xs" onclick="window._saasSendChat()">Send ➤</button></div></div></div></div>`;
       window._saasFilterChatContacts('');
       if (data.parents?.length) window._saasOpenChatRoom('admin_parent', data.parents[0].parent_cnic, data.parents[0].parent_name, null, '');
       else if (data.teachers?.length) window._saasOpenChatRoom('admin_teacher', '', '', data.teachers[0].id, data.teachers[0].name);
@@ -668,33 +598,16 @@
       window._saasOpenChatRoom('admin_teacher', '', '', sess.id, 'Admin');
     }
     if (chatPollTimer) clearInterval(chatPollTimer);
-    chatPollTimer = setInterval(async () => {
-      if (!document.getElementById('sh-chat-box')) { clearInterval(chatPollTimer); chatPollTimer = null; return; }
-      if (activeChatCtx) await window._saasLoadChatThread(true);
-      if (sess.role === 'Admin') { const d = await call('GET', '/saas/chat/contacts', undefined, true).catch(() => null); if (d) { window._chatContacts = { parents: d.parents || [], teachers: d.teachers || [] }; window._saasFilterChatContacts($('#chat-c-search')?.value || ''); } }
-    }, 4000);
+    chatPollTimer = setInterval(async () => { if (!document.getElementById('sh-chat-box')) { clearInterval(chatPollTimer); chatPollTimer = null; return; } if (activeChatCtx) await window._saasLoadChatThread(true); if (sess.role === 'Admin') { const d = await call('GET', '/saas/chat/contacts', undefined, true).catch(() => null); if (d) { window._chatContacts = { parents: d.parents || [], teachers: d.teachers || [] }; window._saasFilterChatContacts($('#chat-c-search')?.value || ''); } } }, 4000);
   }
   window._saasFilterChatContacts = q => {
     const listEl = document.getElementById('chat-c-list'); if (!listEl) return;
     const { parents = [], teachers = [] } = window._chatContacts || {}, lw = String(q || '').trim().toLowerCase();
-    const fp = parents.filter(p => !lw || p.parent_name.toLowerCase().includes(lw) || p.parent_cnic.toLowerCase().includes(lw) || p.children.join(' ').toLowerCase().includes(lw));
-    const ft = teachers.filter(t => !lw || t.name.toLowerCase().includes(lw));
-    listEl.innerHTML = `<div style="font-size:11px;font-weight:800;color:#075E54;margin:6px 0;">PARENTS (${fp.length})</div>` + (fp.map(p => `<div class="chat-contact ${activeChatCtx?.parent_cnic === p.parent_cnic ? 'active' : ''}" onclick="window._saasOpenChatRoom('admin_parent','${esc(p.parent_cnic)}','${esc(p.parent_name)}',null,'',this)"><div class="chat-avatar">${esc((p.parent_name || 'P')[0].toUpperCase())}</div><div style="flex:1;min-width:0;"><b>${esc(p.parent_name)}</b><br><small style="color:#667781;">${esc(p.lastMsg ? p.lastMsg.slice(0, 28) : p.children.join(', '))}</small></div>${p.unread ? `<span class="chat-unread-pill">${p.unread}</span>` : ''}</div>`).join('') || '<small>No parents</small>')
-      + `<div style="font-size:11px;font-weight:800;color:#075E54;margin:10px 0 6px;">TEACHERS (${ft.length})</div>` + ft.map(t => `<div class="chat-contact ${activeChatCtx?.teacher_id === t.id ? 'active' : ''}" onclick="window._saasOpenChatRoom('admin_teacher','','',${t.id},'${esc(t.name)}',this)"><div class="chat-avatar">👨‍🏫</div><div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#667781;">${esc(t.lastMsg ? t.lastMsg.slice(0, 28) : t.email)}</small></div>${t.unread ? `<span class="chat-unread-pill">${t.unread}</span>` : ''}</div>`).join('');
+    const fp = parents.filter(p => !lw || p.parent_name.toLowerCase().includes(lw) || p.parent_cnic.toLowerCase().includes(lw) || p.children.join(' ').toLowerCase().includes(lw)), ft = teachers.filter(t => !lw || t.name.toLowerCase().includes(lw));
+    listEl.innerHTML = `<div style="font-size:11px;font-weight:800;color:#475569;margin:6px 0;">PARENTS (${fp.length})</div>` + (fp.map(p => `<div class="chat-contact ${activeChatCtx?.parent_cnic === p.parent_cnic ? 'active' : ''}" onclick="window._saasOpenChatRoom('admin_parent','${esc(p.parent_cnic)}','${esc(p.parent_name)}',null,'',this)"><div class="chat-avatar">${esc((p.parent_name || 'P')[0].toUpperCase())}</div><div style="flex:1;min-width:0;"><b>${esc(p.parent_name)}</b><br><small style="color:#64748b;">${esc(p.lastMsg ? p.lastMsg.slice(0, 28) : p.children.join(', '))}</small></div>${p.unread ? `<span class="chat-unread-pill">${p.unread}</span>` : ''}</div>`).join('') || '<small>No parents</small>') + `<div style="font-size:11px;font-weight:800;color:#475569;margin:10px 0 6px;">TEACHERS (${ft.length})</div>` + ft.map(t => `<div class="chat-contact ${activeChatCtx?.teacher_id === t.id ? 'active' : ''}" onclick="window._saasOpenChatRoom('admin_teacher','','',${t.id},'${esc(t.name)}',this)"><div class="chat-avatar">👨‍🏫</div><div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#64748b;">${esc(t.lastMsg ? t.lastMsg.slice(0, 28) : t.email)}</small></div>${t.unread ? `<span class="chat-unread-pill">${t.unread}</span>` : ''}</div>`).join('');
   };
-  window._saasOpenChatRoom = async (rt, pc, pn, tid, tn, el) => {
-    if (el) { document.querySelectorAll('.chat-contact').forEach(c => c.classList.remove('active')); el.classList.add('active'); const pil = el.querySelector('.chat-unread-pill'); if (pil) pil.remove(); }
-    activeChatCtx = { room_type: rt, parent_cnic: pc, parent_name: pn, teacher_id: tid, teacher_name: tn };
-    const h = document.getElementById('chat-head'); if (h && sess.role === 'Admin') h.innerHTML = `<span>${rt === 'admin_parent' ? `👨‍👩‍👧 ${esc(pn)} (${esc(pc)})` : `👨‍🏫 ${esc(tn)}`}</span><small>● Live</small>`;
-    await window._saasLoadChatThread(false); pollPortalAlerts();
-  };
-  window._saasLoadChatThread = async (silent = false) => {
-    if (!activeChatCtx) return; const box = document.getElementById('chat-msgs'); if (!box) return;
-    const p = new URLSearchParams({ room_type: activeChatCtx.room_type }); if (activeChatCtx.parent_cnic) p.set('parent_cnic', activeChatCtx.parent_cnic); if (activeChatCtx.teacher_id) p.set('teacher_id', activeChatCtx.teacher_id);
-    const msgs = await call('GET', '/saas/chat/messages?' + p, undefined, true).catch(() => []), atB = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-    box.innerHTML = msgs.length ? msgs.map(m => { const mine = m.sender_role === sess.role; return `<div class="chat-bubble ${mine ? 'mine' : 'theirs'}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at || '').slice(11, 16))} ${mine ? `<span class="${m.is_read ? 'chat-tick-read' : ''}">${m.is_read ? '✓✓' : '✓'}</span>` : ''}</div></div>`; }).join('') : '<div class="msg info">Start conversation here...</div>';
-    if (!silent || atB) box.scrollTop = box.scrollHeight;
-  };
+  window._saasOpenChatRoom = async (rt, pc, pn, tid, tn, el) => { if (el) { document.querySelectorAll('.chat-contact').forEach(c => c.classList.remove('active')); el.classList.add('active'); const p = el.querySelector('.chat-unread-pill'); if (p) p.remove(); } activeChatCtx = { room_type: rt, parent_cnic: pc, parent_name: pn, teacher_id: tid, teacher_name: tn }; const h = document.getElementById('chat-head'); if (h && sess.role === 'Admin') h.innerHTML = `<span>${rt === 'admin_parent' ? `👨‍👩‍👧 ${esc(pn)} (${esc(pc)})` : `👨‍🏫 ${esc(tn)}`}</span><small>● Live</small>`; await window._saasLoadChatThread(false); pollPortalAlerts(); };
+  window._saasLoadChatThread = async (silent = false) => { if (!activeChatCtx) return; const box = document.getElementById('chat-msgs'); if (!box) return; const p = new URLSearchParams({ room_type: activeChatCtx.room_type }); if (activeChatCtx.parent_cnic) p.set('parent_cnic', activeChatCtx.parent_cnic); if (activeChatCtx.teacher_id) p.set('teacher_id', activeChatCtx.teacher_id); const msgs = await call('GET', '/saas/chat/messages?' + p, undefined, true).catch(() => []), atB = box.scrollHeight - box.scrollTop - box.clientHeight < 60; box.innerHTML = msgs.length ? msgs.map(m => { const mine = m.sender_role === sess.role; return `<div class="chat-bubble ${mine ? 'mine' : 'theirs'}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at || '').slice(11, 16))} ${mine ? `<span class="${m.is_read ? 'chat-tick-read' : ''}">${m.is_read ? '✓✓' : '✓'}</span>` : ''}</div></div>`; }).join('') : '<div class="msg info">Start conversation here...</div>'; if (!silent || atB) box.scrollTop = box.scrollHeight; };
   window._saasSendChat = async () => { const inp = document.getElementById('chat-txt'); if (!inp || !activeChatCtx) return; const msg = inp.value.trim(); if (!msg) return; inp.value = ''; await call('POST', '/saas/chat/messages', { ...activeChatCtx, message: msg }); window._saasLoadChatThread(false); };
 
   async function renderPortalComplaints(targetSelector) {
@@ -796,12 +709,19 @@
     toast('✅ All Settings Saved!'); if (apply_curriculum) adminPanel();
   };
 
+  function calcAmtClient(p, cycle) {
+    const base = Number(p?.price) || 4000;
+    if (cycle === 'yearly') return Number(p?.yearly_price) || base * 10;
+    if (cycle === '6months') return Number(p?.six_month_price) || Math.round(base * 5.2);
+    return base;
+  }
+
   function buildDynamicMethodsHtml(methods, priceObj, slug, refCode, cycle = 'monthly') {
-    const isYr = cycle === 'yearly', amt = isYr ? (priceObj?.yearly_price || (priceObj?.price || 0) * 10) : (priceObj?.price || 0), mode = priceObj?.checkout_mode || 'both';
-    let h = `<div class="msg info" style="font-size:13px;margin-bottom:10px;"><b>Payable Amount:</b> ${esc(priceObj?.currency || '$')} ${Number(amt).toLocaleString()} (${isYr ? '1 Year' : '1 Month'} • Mode: ${esc(mode.toUpperCase())})</div>`;
+    const amt = calcAmtClient(priceObj, cycle), mode = priceObj?.checkout_mode || 'both', cLabel = cycle === 'yearly' ? '1 Year' : (cycle === '6months' ? '6 Months' : '1 Month');
+    let h = `<div class="msg info" style="font-size:13px;margin-bottom:10px;"><b>Payable Amount:</b> ${esc(priceObj?.currency || '$')} ${Number(amt).toLocaleString()} (${cLabel} • Mode: ${esc(mode.toUpperCase())})</div>`;
     if (mode !== 'manual') {
-      const polarUrl = (isYr ? priceObj?.polar_yearly_url : priceObj?.polar_url) || priceObj?.polar_url || '';
-      const paddleUrl = (isYr ? priceObj?.paddle_yearly_url : priceObj?.paddle_url) || priceObj?.paddle_url || '';
+      const polarUrl = (cycle === 'yearly' ? priceObj?.polar_yearly_url : cycle === '6months' ? priceObj?.polar_6m_url : priceObj?.polar_url) || priceObj?.polar_url || '';
+      const paddleUrl = (cycle === 'yearly' ? priceObj?.paddle_yearly_url : cycle === '6months' ? priceObj?.paddle_6m_url : priceObj?.paddle_url) || priceObj?.paddle_url || '';
       if (polarUrl) h += `<div class="doc-card" style="display:block;border-color:#16a34a;"><b>💳 Auto Card Checkout (Polar.sh)</b><div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Auto-activates & builds Android APK!</div><a href="${esc(polarUrl + (polarUrl.includes('?') ? '&' : '?') + `metadata[school_slug]=${encodeURIComponent(slug || '')}&metadata[ref_code]=${encodeURIComponent(refCode || '')}&metadata[billing_cycle]=${cycle}`)}" target="_blank" rel="noopener" class="share-btn wa" style="text-decoration:none;">💳 Pay Automatically via Polar</a></div>`;
       if (paddleUrl) h += `<div class="doc-card" style="display:block;border-color:#16a34a;"><b>💳 Auto Card / PayPal (Paddle)</b><div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Instant automated checkout!</div><a href="${esc(paddleUrl)}" target="_blank" rel="noopener" class="share-btn wa" style="text-decoration:none;">💳 Pay Automatically via Paddle</a></div>`;
     }
@@ -817,9 +737,9 @@
   async function renderAdminAppBilling() {
     const b = $('#a-body'); b.innerHTML = '<div class="card">Loading App & Payment History...</div>';
     try {
-      const d = await call('GET', '/saas/school-billing-apk'), sc = d.school, yPrice = d.pricing.yearly_price || (d.pricing.price * 10), paidHistory = d.paidHistory || [];
+      const d = await call('GET', '/saas/school-billing-apk'), sc = d.school, p6 = calcAmtClient(d.pricing, '6months'), yPrice = calcAmtClient(d.pricing, 'yearly'), paidHistory = d.paidHistory || [];
       window._lastAdminBillingData = d;
-      b.innerHTML = `<div class="card"><h2>📱 My School Android App (APK), QR Code & Subscription</h2><div class="stat-summary-bar"><div class="stat-chip"><small>Portal ID</small><b>${esc(sc.slug)}</b></div><div class="stat-chip"><small>Status</small><b>${esc(sc.plan_status)} (${esc(sc.plan_cycle || 'monthly')})</b></div><div class="stat-chip"><small>Monthly / Yearly</small><b>${esc(d.pricing.currency)} ${d.pricing.price} / ${yPrice}</b></div><div class="stat-chip"><small>Valid Until</small><b>${esc((sc.next_due_date || sc.trial_ends_at || '-').slice(0, 10))}</b></div></div><div class="doc-card" style="border-color:var(--gold-primary);"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;"><img src="${d.apk.qrPreviewUrl}" style="width:92px;height:92px;border-radius:10px;border:1.5px solid #C8A24A;background:#fff;padding:4px;"><div><b>📲 Android App: ${d.apk.status === 'ready' ? '<span class="badge ok">✅ Ready!</span>' : d.apk.status === 'building' ? '<span class="badge leave">⏳ Building...</span>' : '<span class="badge lock">🔒 Paid Only</span>'}</b><div style="font-size:12px;color:#64748b;margin-top:4px;">Portal Link: <b>${location.origin}/?school=${esc(sc.slug)}</b></div></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${d.apk.status === 'ready' ? `<a href="${d.apk.downloadUrl}" target="_blank" class="share-btn wa" style="text-decoration:none;">⬇️ Download .APK</a>` : ''}<a href="${d.apk.qrDownloadUrl}" download="${esc(sc.slug)}-app-qr.png" class="share-btn copy" style="text-decoration:none;">⬇️ QR PNG</a><button class="gray btn-xs" onclick="aTab('AppBilling')">🔄 Refresh</button></div></div><h3 style="margin-top:18px;">📜 My Complete Paid History (${paidHistory.length})</h3><div class="table-wrap"><table><tr><th>Paid Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref</th><th>Valid Until</th><th>Receipt</th></tr>${paidHistory.map((p, i) => `<tr><td>${esc(p.paid_date)}</td><td><b>${esc(p.month)} ${esc(p.year)}</b></td><td><b>${esc(sc.currency)} ${p.amount}</b></td><td>${esc(p.method)}</td><td><small>${esc(p.note || '-')}</small></td><td>${esc(p.next_due_after || '-')}</td><td><button class="btn-xs" onclick="window._saasPrintSubInvoice(${i})">🧾 Receipt</button></td></tr>`).join('') || '<tr><td colspan="7">No approved payments yet.</td></tr>'}</table></div><h3 style="margin-top:18px;">💳 Renew / Upgrade Plan</h3><div class="row theme-filter-bar"><div><label>Select Plan</label><select id="app-bill-cycle" class="custom-select" onchange="window._saasRefreshAdminBillingBox()"><option value="monthly">1 Month — ${esc(d.pricing.currency)} ${d.pricing.price}</option><option value="yearly">1 Year — ${esc(d.pricing.currency)} ${yPrice}</option></select></div></div><div id="admin-pay-details-box">${buildDynamicMethodsHtml(d.methods, d.pricing, sc.slug, '', 'monthly')}</div><div class="doc-card" style="display:block;"><b>Submit Renewal Payment + Screenshot</b><div class="row theme-filter-bar" style="margin-top:10px;"><select id="pay-method" class="custom-select">${(d.methods || []).map(m => `<option>${esc(m.title)}</option>`).join('') || '<option>Transfer</option>'}</select><input id="pay-trx" class="custom-input" placeholder="Transaction ID / Reference #"><input id="pay-proof" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input" title="Payment Screenshot"><input id="pay-note" class="custom-input" placeholder="Sender Name / Note"></div><button class="green" onclick="window._saasSubmitPay()">📤 Submit Renewal</button></div><h3 style="margin-top:16px;">⏳ Renewal Requests (${d.requests.length})</h3><div class="table-wrap"><table><tr><th>Date</th><th>Plan</th><th>Method</th><th>Amount</th><th>Trx ID</th><th>Status</th></tr>${d.requests.map(r => `<tr><td>${esc((r.created_at || '').slice(0, 10))}</td><td>${esc(r.billing_cycle || 'monthly')}</td><td>${esc(r.method)}</td><td>${esc(r.currency)} ${r.amount}</td><td>${esc(r.trx_id)}</td><td><span class="badge ${r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'lock' : 'leave'}">${esc(r.status)}</span></td></tr>`).join('') || '<tr><td colspan="6">None</td></tr>'}</table></div></div>`;
+      b.innerHTML = `<div class="card"><h2>📱 My School Android App (APK), QR Code & Subscription</h2><div class="stat-summary-bar"><div class="stat-chip"><small>Portal ID</small><b>${esc(sc.slug)}</b></div><div class="stat-chip"><small>Reference Code</small><b>${esc(sc.ref_code || sc.slug)}</b></div><div class="stat-chip"><small>Status</small><b>${esc(sc.plan_status)} (${esc(sc.plan_cycle || 'monthly')})</b></div><div class="stat-chip"><small>Valid Until</small><b>${esc((sc.next_due_date || sc.trial_ends_at || '-').slice(0, 10))}</b></div></div><div class="doc-card" style="border-color:var(--gold-primary);"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;"><img src="${d.apk.qrPreviewUrl}" style="width:92px;height:92px;border-radius:10px;border:1.5px solid #C8A24A;background:#fff;padding:4px;"><div><b>📲 Android App: ${d.apk.status === 'ready' ? '<span class="badge ok">✅ Ready!</span>' : d.apk.status === 'building' ? '<span class="badge leave">⏳ Building...</span>' : '<span class="badge lock">🔒 Paid Only</span>'}</b><div style="font-size:12px;color:#64748b;margin-top:4px;">Portal Link: <b>${location.origin}/?school=${esc(sc.slug)}</b></div></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${d.apk.status === 'ready' ? `<a href="${d.apk.downloadUrl}" target="_blank" class="share-btn wa" style="text-decoration:none;">⬇️ Download .APK</a>` : ''}<a href="${d.apk.qrDownloadUrl}" download="${esc(sc.slug)}-app-qr.png" class="share-btn copy" style="text-decoration:none;">⬇️ QR PNG</a><button class="gray btn-xs" onclick="aTab('AppBilling')">🔄 Refresh</button></div></div><h3 style="margin-top:18px;">📜 My Complete Paid History (${paidHistory.length})</h3><div class="table-wrap"><table><tr><th>Paid Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref</th><th>Valid Until</th><th>Receipt</th></tr>${paidHistory.map((p, i) => `<tr><td>${esc(p.paid_date)}</td><td><b>${esc(p.month)} ${esc(p.year)}</b></td><td><b>${esc(sc.currency)} ${p.amount}</b></td><td>${esc(p.method)}</td><td><small>${esc(p.note || '-')}</small></td><td>${esc(p.next_due_after || '-')}</td><td><button class="btn-xs" onclick="window._saasPrintSubInvoice(${i})">🧾 Receipt</button></td></tr>`).join('') || '<tr><td colspan="7">No approved payments yet.</td></tr>'}</table></div><h3 style="margin-top:18px;">💳 Renew / Upgrade Plan</h3><div class="row theme-filter-bar"><div><label>Select Plan</label><select id="app-bill-cycle" class="custom-select" onchange="window._saasRefreshAdminBillingBox()"><option value="monthly">1 Month — ${esc(d.pricing.currency)} ${d.pricing.price}</option><option value="6months">6 Months — ${esc(d.pricing.currency)} ${p6}</option><option value="yearly">1 Year — ${esc(d.pricing.currency)} ${yPrice}</option></select></div></div><div id="admin-pay-details-box">${buildDynamicMethodsHtml(d.methods, d.pricing, sc.slug, sc.ref_code || '', 'monthly')}</div><div class="doc-card" style="display:block;"><b>Submit Renewal Payment + Screenshot</b><div class="row theme-filter-bar" style="margin-top:10px;"><select id="pay-method" class="custom-select">${(d.methods || []).map(m => `<option>${esc(m.title)}</option>`).join('') || '<option>Transfer</option>'}</select><input id="pay-trx" class="custom-input" placeholder="Transaction ID / Reference #"><input id="pay-proof" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input" title="Payment Screenshot"><input id="pay-note" class="custom-input" placeholder="Sender Name / Note"></div><button class="green" onclick="window._saasSubmitPay()">📤 Submit Renewal</button></div><h3 style="margin-top:16px;">⏳ Renewal Requests (${d.requests.length})</h3><div class="table-wrap"><table><tr><th>Date</th><th>Plan</th><th>Method</th><th>Amount</th><th>Trx ID</th><th>Status</th></tr>${d.requests.map(r => `<tr><td>${esc((r.created_at || '').slice(0, 10))}</td><td>${esc(r.billing_cycle || 'monthly')}</td><td>${esc(r.method)}</td><td>${esc(r.currency)} ${r.amount}</td><td>${esc(r.trx_id)}</td><td><span class="badge ${r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'lock' : 'leave'}">${esc(r.status)}</span></td></tr>`).join('') || '<tr><td colspan="6">None</td></tr>'}</table></div></div>`;
     } catch (e) { b.innerHTML = '<div class="card msg error">Failed to load billing.</div>'; }
   }
 
@@ -828,7 +748,7 @@
     if (!p || !sc) return;
     openModalBox(`<div id="print-sub-inv" style="width:100%;display:flex;justify-content:center;"><div class="receipt-box" style="margin:0 auto!important;width:100%;max-width:460px;"><div class="receipt-watermark" style="background-image:url('${logo}')"></div><div class="receipt-header"><img src="${logo}" alt="SchoolField"><h2>SchoolField Cloud</h2><p>SUBSCRIPTION PAYMENT RECEIPT</p></div><div class="receipt-body"><div class="receipt-row"><span>School</span><span>${esc(sc.name)} (${esc(sc.slug)})</span></div><div class="receipt-row"><span>Plan</span><span>${esc(p.month)} ${esc(p.year)}</span></div><div class="receipt-row"><span>Amount</span><span>${esc(sc.currency)} ${p.amount}</span></div><div class="receipt-row"><span>Method</span><span>${esc(p.method)}</span></div><div class="receipt-row"><span>Paid Date</span><span>${esc(p.paid_date)}</span></div><div class="receipt-row"><span>Valid Until</span><span>${esc(p.next_due_after || '-')}</span></div><div class="receipt-row"><span>Reference</span><span>${esc(p.note || '-')}</span></div></div><div class="receipt-footer">Official SchoolField Cloud Subscription Receipt</div></div></div><div style="text-align:center;margin-top:14px;display:flex;gap:8px;justify-content:center;"><button class="green btn-xs" onclick="printElement('print-sub-inv')">🖨️ Print Receipt</button><button class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`, '560px');
   };
-  window._saasRefreshAdminBillingBox = () => { const d = window._lastAdminBillingData; if (d && $('#admin-pay-details-box')) $('#admin-pay-details-box').innerHTML = buildDynamicMethodsHtml(d.methods, d.pricing, d.school.slug, '', $('#app-bill-cycle')?.value || 'monthly'); };
+  window._saasRefreshAdminBillingBox = () => { const d = window._lastAdminBillingData; if (d && $('#admin-pay-details-box')) $('#admin-pay-details-box').innerHTML = buildDynamicMethodsHtml(d.methods, d.pricing, d.school.slug, d.school.ref_code || '', $('#app-bill-cycle')?.value || 'monthly'); };
   window._saasSubmitPay = async () => {
     const method = $('#pay-method').value, trx_id = $('#pay-trx').value.trim(), file = $('#pay-proof')?.files?.[0], pmLow = method.toLowerCase(), isAuto = pmLow.includes('polar') || pmLow.includes('paddle') || pmLow.includes('card');
     if (!isAuto && !trx_id) return toast('Enter Transaction ID', 'error');
@@ -845,11 +765,12 @@
     };
   }
 
-  // SuperAdmin Controls (Support Chats with Unread Sort, Media Manager, Manual/Auto Country Modes, Records)
+  // SuperAdmin Controls (Universal Search + Password Vault + Gateways + Media + Support Chats)
   function enhanceSuperAdmin() {
     if (!sess || sess.role !== 'SuperAdmin') return;
     const menu = document.querySelector('.sidebar-menu'); if (!menu) return;
     const addM = (attr, lbl, tab) => { if (!menu.querySelector(`[${attr}="1"]`)) { const b = document.createElement('div'); b.className = 'sidebar-item'; b.setAttribute(attr, '1'); b.innerHTML = lbl; b.onclick = () => saTab(tab, b); menu.insertBefore(b, menu.lastElementChild); } };
+    addM('data-sa-search', '🔍 Global User & Pass Search', 'SaasSearch');
     addM('data-sa-overview', '🚀 Approvals & Records', 'SaasOverview');
     addM('data-sa-support', '🤖 Support Chats <span class="chat-unread-pill" id="sa-support-unread-badge" style="display:none;"></span>', 'SaasSupportChats');
     addM('data-sa-paycfg', '💳 Gateways & Country Modes', 'SaasPayments');
@@ -859,7 +780,7 @@
       const delBtn = tr.querySelector('button[onclick*="toggleSchoolStatus"]');
       if (delBtn && !tr.querySelector('[data-sa-apk-btn="1"]')) {
         const m = (delBtn.getAttribute('onclick') || '').match(/toggleSchoolStatus\((\d+)/);
-        if (m) { const ab = document.createElement('button'); ab.className = 'btn-xs'; ab.dataset.saApkBtn = '1'; ab.textContent = '📱 APK'; ab.onclick = async () => { toast('Starting APK...', 'info'); try { toast((await call('POST', `/saas/superadmin/school/${m[1]}/build-apk`)).message); } catch (e) {} }; delBtn.parentElement.appendChild(ab); }
+        if (m) { const ab = document.createElement('button'); ab.className = 'btn-xs'; ab.dataset.saApkBtn = '1'; ab.textContent = '📱 Build APK'; ab.onclick = async () => { toast('Starting APK...', 'info'); try { toast((await call('POST', `/saas/superadmin/school/${m[1]}/build-apk`)).message); } catch (e) {} }; delBtn.parentElement.appendChild(ab); }
       }
     });
   }
@@ -867,8 +788,9 @@
   const _origSaTab = window.saTab;
   window.saTab = async function (name, el) {
     pushNav(() => window.saTab(name));
-    if (['SaasOverview', 'SaasSupportChats', 'SaasPayments', 'SaasMedia', 'SaasBoards'].includes(name)) {
+    if (['SaasSearch', 'SaasOverview', 'SaasSupportChats', 'SaasPayments', 'SaasMedia', 'SaasBoards'].includes(name)) {
       $$('.sidebar-item').forEach(t => t.classList.remove('active')); if (el) el.classList.add('active');
+      if (name === 'SaasSearch') return renderSaasGlobalSearch();
       if (name === 'SaasOverview') return renderSaasOverview();
       if (name === 'SaasSupportChats') return renderSaasSupportChats();
       if (name === 'SaasPayments') return renderSaasPaymentsConfig();
@@ -878,61 +800,50 @@
     const r = await _origSaTab(name, el); setTimeout(enhanceSuperAdmin, 60); return r;
   };
 
+  async function renderSaasGlobalSearch() {
+    const b = $('#sa-body');
+    b.innerHTML = `
+      <div class="sa-hero-head"><div><h2>🔍 SuperAdmin Global Search & Password Recovery</h2><small>Search any School, Admin, Teacher, Parent or Student — View/Set Passwords & Login Keys</small></div></div>
+      <div class="card">
+        <div class="row theme-filter-bar"><input id="sa-glob-q" class="custom-input m0" placeholder="Type Name, Username, Phone, Email, CNIC, Ref Code or School Code..." oninput="window._saRunGlobalSearch(this.value)" ${typeof NA !== 'undefined' ? NA : ''}></div>
+        <div id="sa-glob-res"><div class="msg info">Type anything above to search across all schools!</div></div>
+      </div>`;
+  }
+  window._saRunGlobalSearch = async q => {
+    const box = $('#sa-glob-res'); if (!box) return;
+    if (!q || q.trim().length < 2) { box.innerHTML = '<div class="msg info">Type at least 2 characters...</div>'; return; }
+    const d = await call('GET', '/saas/superadmin/global-search?q=' + encodeURIComponent(q.trim()), undefined, true).catch(() => null);
+    if (!d) return;
+    box.innerHTML = `
+      <h3>🏫 Schools (${d.schools.length})</h3>
+      <div class="table-wrap"><table><tr><th>School</th><th>Ref / Code</th><th>Phone / Email</th><th>Status</th><th>Action</th></tr>${d.schools.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.slug)} • ${esc(s.ref_code || '-')}</td><td>${esc(s.phone || '-')} • ${esc(s.email || '-')}</td><td>${esc(s.plan_status)} / ${esc(s.status)}</td><td><button class="green btn-xs" onclick="window._saInspectFullSchool(${s.id})">📋 A-Z</button></td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div>
+      <h3>👑 School Admins (${d.admins.length})</h3>
+      <div class="table-wrap"><table><tr><th>School</th><th>Name</th><th>Username</th><th>Saved Password</th><th>Action</th></tr>${d.admins.map(a => `<tr><td>${esc(a.school_name)}</td><td><b>${esc(a.name)}</b></td><td><code>${esc(a.user)}</code></td><td>${a.pass_plain ? `<code>${esc(a.pass_plain)}</code>` : '<small style="color:#64748b;">Legacy Hash</small>'}</td><td><button class="btn-xs" onclick="window._saQuickSetPass(${a.school_id},'Admin',${a.id},'${esc(a.user)}')">🔑 Set/Reset Pass</button></td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div>
+      <h3>👨‍🏫 Teachers (${d.teachers.length})</h3>
+      <div class="table-wrap"><table><tr><th>School</th><th>Name</th><th>Username</th><th>Phone</th><th>Saved Password</th><th>Action</th></tr>${d.teachers.map(t => `<tr><td>${esc(t.school_name)}</td><td><b>${esc(t.name)}</b></td><td><code>${esc(t.user)}</code></td><td>${esc(t.phone || '-')}</td><td>${t.pass_plain ? `<code>${esc(t.pass_plain)}</code>` : '<small style="color:#64748b;">Legacy Hash</small>'}</td><td><button class="btn-xs" onclick="window._saQuickSetPass(${t.school_id},'Teacher',${t.id},'${esc(t.user)}')">🔑 Set/Reset Pass</button></td></tr>`).join('') || '<tr><td colspan="6">None</td></tr>'}</table></div>
+      <h3>🎓 Students & Parents (${d.students.length})</h3>
+      <div class="table-wrap"><table><tr><th>School</th><th>Student (Class)</th><th>Parent</th><th>Parent Login Key (No Password)</th><th>Phone</th></tr>${d.students.map(s => `<tr><td>${esc(s.school_name)}</td><td><b>${esc(s.name)}</b> (${esc(s.class)})</td><td>${esc(s.parent_name || '-')}</td><td><code>${esc(s.login_key || '-')}</code></td><td>${esc(s.phone || '-')}</td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div>`;
+  };
+  window._saQuickSetPass = (school_id, role, user_id, uname) => {
+    promptModal(`Set Password — ${uname}`, `Enter new password for ${role} (${uname}):`, async np => {
+      await call('POST', '/saas/superadmin/set-user-password', { school_id, role, user_id, new_pass: np });
+      toast(`✅ Updated! New password: ${np}`);
+      window._saRunGlobalSearch($('#sa-glob-q')?.value || uname);
+    }, false);
+  };
+
   async function renderSaasMediaManager() {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Media...</div>';
     const media = await call('GET', '/saas/media');
-    b.innerHTML = `
-      <div class="sa-hero-head"><div><h2>🎬 Landing Page Videos & Images Manager</h2><small>Upload images or add videos with Name & View Type (PC View or Mobile View)</small></div></div>
-      <div class="card">
-        <div class="row theme-filter-bar">
-          <div><label>Title / Name</label><input id="md-title" class="custom-input" placeholder="e.g. Admin Dashboard Tour"></div>
-          <div><label>Media Type</label><select id="md-type" class="custom-select"><option value="image">🖼️ Image</option><option value="video">🎥 Video (MP4 / YouTube)</option></select></div>
-          <div><label>Device View</label><select id="md-view" class="custom-select"><option value="pc">🖥️ PC / Desktop View</option><option value="mobile">📱 Mobile App View</option></select></div>
-        </div>
-        <div class="row theme-filter-bar">
-          <div><label>Video / Image URL (YouTube / MP4 / Image Link)</label><input id="md-url" class="custom-input" placeholder="https://youtube.com/... or https://.../video.mp4"></div>
-          <div><label>OR Upload File (Max 4MB)</label><input id="md-file" type="file" accept="image/*,video/mp4,video/webm" class="custom-input" style="padding:7px;"></div>
-        </div>
-        <input id="md-desc" class="custom-input" placeholder="Short description (optional)">
-        <button class="green" onclick="window._saUploadMedia()">⬆️ Add to Landing Page</button>
-        <h3 style="margin-top:20px;">Uploaded Landing Media (${media.length})</h3>
-        <div class="table-wrap"><table><tr><th>Title</th><th>Type</th><th>View</th><th>Preview</th><th>Del</th></tr>
-          ${media.map(m => `<tr><td><b>${esc(m.title)}</b><br><small>${esc(m.description || '')}</small></td><td>${esc(m.media_type)}</td><td><span class="badge info">${m.view_type === 'mobile' ? '📱 Mobile' : '🖥️ PC'}</span></td><td>${m.media_type === 'image' ? `<img src="${esc(m.media_data || m.media_url)}" style="height:44px;border-radius:6px;">` : `<small>${esc(m.media_url || 'Uploaded Video')}</small>`}</td><td><button class="red btn-xs" onclick="window._saDelMedia(${m.id})">🗑️</button></td></tr>`).join('') || '<tr><td colspan="5">No media added yet.</td></tr>'}
-        </table></div>
-      </div>`;
+    b.innerHTML = `<div class="sa-hero-head"><div><h2>🎬 Landing Page Videos & Images Manager</h2><small>Upload images or add videos with Name & View Type (PC View or Mobile View)</small></div></div><div class="card"><div class="row theme-filter-bar"><div><label>Title / Name</label><input id="md-title" class="custom-input" placeholder="e.g. Admin Dashboard Tour"></div><div><label>Media Type</label><select id="md-type" class="custom-select"><option value="image">🖼️ Image</option><option value="video">🎥 Video (MP4 / YouTube)</option></select></div><div><label>Device View</label><select id="md-view" class="custom-select"><option value="pc">🖥️ PC / Desktop View</option><option value="mobile">📱 Mobile App View</option></select></div></div><div class="row theme-filter-bar"><div><label>Video / Image URL (YouTube / MP4 / Image)</label><input id="md-url" class="custom-input" placeholder="https://youtube.com/... or https://.../video.mp4"></div><div><label>OR Upload File (Max 4MB)</label><input id="md-file" type="file" accept="image/*,video/mp4,video/webm" class="custom-input" style="padding:7px;"></div></div><input id="md-desc" class="custom-input" placeholder="Short description (optional)"><button class="green" onclick="window._saUploadMedia()">⬆️ Add to Landing Page</button><h3 style="margin-top:20px;">Uploaded Landing Media (${media.length})</h3><div class="table-wrap"><table><tr><th>Title</th><th>Type</th><th>View</th><th>Preview</th><th>Del</th></tr>${media.map(m => `<tr><td><b>${esc(m.title)}</b><br><small>${esc(m.description || '')}</small></td><td>${esc(m.media_type)}</td><td><span class="badge info">${m.view_type === 'mobile' ? '📱 Mobile' : '🖥️ PC'}</span></td><td>${m.media_type === 'image' ? `<img src="${esc(m.media_data || m.media_url)}" style="height:44px;border-radius:6px;">` : `<small>${esc(m.media_url || 'Uploaded Video')}</small>`}</td><td><button class="red btn-xs" onclick="window._saDelMedia(${m.id})">🗑️</button></td></tr>`).join('') || '<tr><td colspan="5">No media added yet.</td></tr>'}</table></div></div>`;
   }
-  window._saUploadMedia = async () => {
-    const title = $('#md-title').value.trim(), media_type = $('#md-type').value, view_type = $('#md-view').value, media_url = $('#md-url').value.trim(), description = $('#md-desc').value.trim(), file = $('#md-file')?.files?.[0];
-    if (!title) return toast('Enter Title', 'error');
-    let media_data = '';
-    if (file) { if (file.size > 4 * 1024 * 1024) return toast('Max 4MB upload (use URL for large videos)', 'error'); media_data = await readLogoDataUrl(file); }
-    if (!media_url && !media_data) return toast('Provide URL or upload file', 'error');
-    await call('POST', '/saas/superadmin/media', { title, media_type, view_type, media_url, media_data, description });
-    toast('✅ Added to Landing Page!'); renderSaasMediaManager();
-  };
+  window._saUploadMedia = async () => { const title = $('#md-title').value.trim(), media_type = $('#md-type').value, view_type = $('#md-view').value, media_url = $('#md-url').value.trim(), description = $('#md-desc').value.trim(), file = $('#md-file')?.files?.[0]; if (!title) return toast('Enter Title', 'error'); let media_data = ''; if (file) { if (file.size > 4 * 1024 * 1024) return toast('Max 4MB', 'error'); media_data = await readLogoDataUrl(file); } if (!media_url && !media_data) return toast('Provide URL or file', 'error'); await call('POST', '/saas/superadmin/media', { title, media_type, view_type, media_url, media_data, description }); toast('✅ Added!'); renderSaasMediaManager(); };
   window._saDelMedia = async id => { await call('DELETE', '/saas/superadmin/media/' + id); toast('Deleted'); renderSaasMediaManager(); };
 
-  // SuperAdmin WhatsApp-Style Support Chats (All Schools + Landing Visitors, Unread at TOP!)
   async function renderSaasSupportChats() {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Support Chats...</div>';
-    const d = await call('GET', '/saas/support-chat'), threads = d.threads || [];
-    window._saSupThreads = threads;
-    b.innerHTML = `
-      <div class="sa-hero-head"><div><h2>🤖 WhatsApp-Style Support Desk (Schools & Landing Visitors)</h2><small>Unread messages appear at the top — SuperAdmin can delete chats with automatic School Admin notification</small></div></div>
-      <div class="card"><div class="chat-shell" id="sa-chat-shell">
-        <div class="chat-sidebar" id="sa-sup-list">
-          ${threads.map(t => `<div class="chat-contact" onclick="window._saOpenSupThread('${t.type}',${t.school_id || 0},'${esc(t.visitor_key || '')}','${esc(t.name)}',this)">
-            <div class="chat-avatar">${t.type === 'visitor' ? '🌐' : esc(t.name[0].toUpperCase())}</div>
-            <div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#667781;">${esc(t.lastMsg ? t.lastMsg.slice(0, 26) : (t.slug || 'No messages'))}</small></div>
-            ${t.unread ? `<span class="chat-unread-pill">${t.unread}</span>` : ''}
-          </div>`).join('') || '<div class="msg info">No chats yet.</div>'}
-        </div>
-        <div class="chat-window">
-          <div class="chat-win-head" id="sa-chat-head"><span>Select a School or Visitor</span></div>
-          <div class="chat-messages" id="sa-chat-msgs"><div class="msg info">Select a thread on the left!</div></div>
-          <div class="chat-input-bar"><input id="sa-chat-inp" class="custom-input m0" placeholder="Reply..." onkeydown="if(event.key==='Enter')window._saSendSupportMsg()"><button class="green btn-xs" onclick="window._saSendSupportMsg()">Send ➤</button></div>
-        </div>
-      </div></div>`;
+    const d = await call('GET', '/saas/support-chat'), threads = d.threads || []; window._saSupThreads = threads;
+    b.innerHTML = `<div class="sa-hero-head"><div><h2>🤖 Support Desk (Schools & Landing Visitors)</h2><small>Unread messages at the top — SuperAdmin can delete chats with automatic Admin notification</small></div></div><div class="card"><div class="chat-shell" id="sa-chat-shell"><div class="chat-sidebar" id="sa-sup-list">${threads.map(t => `<div class="chat-contact" onclick="window._saOpenSupThread('${t.type}',${t.school_id || 0},'${esc(t.visitor_key || '')}','${esc(t.name)}',this)"><div class="chat-avatar">${t.type === 'visitor' ? '🌐' : esc(t.name[0].toUpperCase())}</div><div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#64748b;">${esc(t.lastMsg ? t.lastMsg.slice(0, 26) : (t.slug || 'No messages'))}</small></div>${t.unread ? `<span class="chat-unread-pill">${t.unread}</span>` : ''}</div>`).join('') || '<div class="msg info">No chats yet.</div>'}</div><div class="chat-window"><div class="chat-win-head" id="sa-chat-head"><span>Select a School or Visitor</span></div><div class="chat-messages" id="sa-chat-msgs"><div class="msg info">Select a thread on the left!</div></div><div class="chat-input-bar"><input id="sa-chat-inp" class="custom-input m0" placeholder="Reply..." onkeydown="if(event.key==='Enter')window._saSendSupportMsg()"><button class="green btn-xs" onclick="window._saSendSupportMsg()">Send ➤</button></div></div></div></div>`;
     if (threads.length) { const f = threads[0]; window._saOpenSupThread(f.type, f.school_id || 0, f.visitor_key || '', f.name); }
   }
   window._saSupTarget = null;
@@ -940,30 +851,17 @@
     window._saSupTarget = { type, sid, vk, name };
     if (el) { document.querySelectorAll('#sa-sup-list .chat-contact').forEach(c => c.classList.remove('active')); el.classList.add('active'); const p = el.querySelector('.chat-unread-pill'); if (p) p.remove(); }
     const head = $('#sa-chat-head'); if (head) head.innerHTML = `<span>${type === 'visitor' ? '🌐 ' : '🏫 '}${esc(name)}</span><button class="red btn-xs" onclick="window._saDeleteSupportChat()">🗑️ Delete Chat</button>`;
-    const q = type === 'visitor' ? `visitor_key=${encodeURIComponent(vk)}` : `school_id=${sid}`;
-    const msgs = await call('GET', `/saas/support-chat?${q}`).catch(() => []), box = $('#sa-chat-msgs');
+    const msgs = await call('GET', `/saas/support-chat?${type === 'visitor' ? `visitor_key=${encodeURIComponent(vk)}` : `school_id=${sid}`}`).catch(() => []), box = $('#sa-chat-msgs');
     if (box) { box.innerHTML = msgs.length ? msgs.map(m => { const mine = m.sender_role === 'SuperAdmin'; return `<div class="chat-bubble ${m.sender_role === 'System' ? 'sys' : (mine ? 'mine' : 'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at || '').slice(11, 16))} ${mine ? `<span class="${m.is_read ? 'chat-tick-read' : ''}">${m.is_read ? '✓✓' : '✓'}</span>` : ''}</div></div>`; }).join('') : '<div class="msg info">No messages yet.</div>'; box.scrollTop = box.scrollHeight; }
     pollPortalAlerts();
   };
-  window._saSendSupportMsg = async () => {
-    const inp = $('#sa-chat-inp'), t = window._saSupTarget; if (!inp || !t) return;
-    const message = inp.value.trim(); if (!message) return; inp.value = '';
-    await call('POST', '/saas/support-chat', t.type === 'visitor' ? { visitor_key: t.vk, message } : { school_id: t.sid, message });
-    window._saOpenSupThread(t.type, t.sid, t.vk, t.name);
-  };
-  window._saDeleteSupportChat = () => {
-    const t = window._saSupTarget; if (!t) return;
-    confirmModal('Delete Chat', `Delete chat for "${t.name}"? ${t.type === 'school' ? 'School Admin will be notified automatically.' : ''}`, async () => {
-      const q = t.type === 'visitor' ? `visitor_key=${encodeURIComponent(t.vk)}` : `school_id=${t.sid}`;
-      toast((await call('DELETE', `/saas/superadmin/support-chat?${q}`)).message);
-      window._saOpenSupThread(t.type, t.sid, t.vk, t.name);
-    });
-  };
+  window._saSendSupportMsg = async () => { const inp = $('#sa-chat-inp'), t = window._saSupTarget; if (!inp || !t) return; const message = inp.value.trim(); if (!message) return; inp.value = ''; await call('POST', '/saas/support-chat', t.type === 'visitor' ? { visitor_key: t.vk, message } : { school_id: t.sid, message }); window._saOpenSupThread(t.type, t.sid, t.vk, t.name); };
+  window._saDeleteSupportChat = () => { const t = window._saSupTarget; if (!t) return; confirmModal('Delete Chat', `Delete chat for "${t.name}"?`, async () => { toast((await call('DELETE', `/saas/superadmin/support-chat?${t.type === 'visitor' ? `visitor_key=${encodeURIComponent(t.vk)}` : `school_id=${t.sid}`}`)).message); window._saOpenSupThread(t.type, t.sid, t.vk, t.name); }); };
 
   async function renderSaasOverview() {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading SuperAdmin Control...</div>';
     const d = await call('GET', '/saas/superadmin/overview'); window._saOverviewData = d; const pendCount = d.pendingSignups.length + d.renewalRequests.length;
-    b.innerHTML = `<div class="sa-hero-head"><div><h2>🛡️ SchoolField Executive Control</h2><small>Approvals, Subscriptions Ledger, Trials & Branded APKs</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="green btn-xs" onclick="saTab('SaasPayments')">💳 Gateways</button><button class="gray btn-xs" onclick="saTab('SaasSupportChats')">🤖 Support Chats</button></div></div><div class="card"><div class="stat-summary-bar"><div class="stat-chip"><small>⏳ Pending Approvals</small><b style="color:#d97706;">${pendCount}</b></div><div class="stat-chip"><small>💎 Paid Schools</small><b>${d.paidSchools.length}</b></div><div class="stat-chip"><small>📜 Subscription Payments</small><b>${(d.allPayments || []).length}</b></div><div class="stat-chip"><small>🕐 Trials</small><b>${d.trialSchools.length}</b></div></div><div class="tabs" id="sa-ov-tabs"><div class="tab active" onclick="window._saSwitchOv('pending',this)">⏳ Pending Approvals (${pendCount})</div><div class="tab" onclick="window._saSwitchOv('paid',this)">💎 Subscribed Schools (${d.paidSchools.length})</div><div class="tab" onclick="window._saSwitchOv('records',this)">📜 All Purchase Records (${(d.allPayments || []).length})</div><div class="tab" onclick="window._saSwitchOv('trial',this)">🕐 Trials (${d.trialSchools.length})</div></div><div id="sa-ov-body"></div></div>`;
+    b.innerHTML = `<div class="sa-hero-head"><div><h2>🛡️ SchoolField Executive Control</h2><small>Approvals, Subscriptions Ledger, Trials & Branded APKs</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="green btn-xs" onclick="saTab('SaasSearch')">🔍 Global Search & Passwords</button><button class="gray btn-xs" onclick="saTab('SaasPayments')">💳 Gateways</button></div></div><div class="card"><div class="stat-summary-bar"><div class="stat-chip"><small>⏳ Pending Approvals</small><b style="color:#d97706;">${pendCount}</b></div><div class="stat-chip"><small>💎 Paid Schools</small><b>${d.paidSchools.length}</b></div><div class="stat-chip"><small>📜 Subscription Payments</small><b>${(d.allPayments || []).length}</b></div><div class="stat-chip"><small>🕐 Trials</small><b>${d.trialSchools.length}</b></div></div><div class="tabs" id="sa-ov-tabs"><div class="tab active" onclick="window._saSwitchOv('pending',this)">⏳ Pending Approvals (${pendCount})</div><div class="tab" onclick="window._saSwitchOv('paid',this)">💎 Subscribed Schools (${d.paidSchools.length})</div><div class="tab" onclick="window._saSwitchOv('records',this)">📜 All Purchase Records (${(d.allPayments || []).length})</div><div class="tab" onclick="window._saSwitchOv('trial',this)">🕐 Trials (${d.trialSchools.length})</div></div><div id="sa-ov-body"></div></div>`;
     window._saSwitchOv('pending', document.querySelector('#sa-ov-tabs .tab'));
   }
   window._saViewProofImg = (imgData, title) => openModalBox(`<h3 style="margin-top:0;">🖼️ Payment Screenshot — ${esc(title)}</h3><div style="text-align:center;"><img src="${imgData}" style="max-width:100%;max-height:70vh;border-radius:10px;border:1px solid #ddd;"></div><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:12px;">Close</button>`, '620px');
@@ -975,7 +873,7 @@
       box.innerHTML = `<h3>🆕 New Signups Awaiting Verification (${d.pendingSignups.length})</h3><div class="table-wrap"><table><tr><th>Ref / Logo</th><th>School & Contact</th><th>Plan, Trx & Screenshot</th><th>Action</th></tr>${d.pendingSignups.map((p, i) => `<tr><td><b>${esc(p.ref_code)}</b><br>${p.logo ? `<img src="${p.logo}" style="width:42px;height:42px;object-fit:contain;border-radius:8px;border:1px solid #ddd;">` : '<small>No Logo</small>'}</td><td><b>${esc(p.name)}</b> (${esc(p.slug)})<br><small>Admin: ${esc(p.admin_user)} • 📞 ${esc(p.phone || '-')} • ✉️ ${esc(p.email || '-')}</small></td><td><span class="badge info">${esc(p.billing_cycle)}</span> <b>${esc(p.currency)} ${p.amount}</b><br><small>${esc(p.pay_method)} • <code>${esc(p.trx_id || '-')}</code></small>${p.proof_image ? `<br><button class="btn-xs" style="margin-top:4px;" onclick="window._saViewProofImg(window._saOverviewData.pendingSignups[${i}].proof_image,'${esc(p.name)}')">🖼️ Screenshot</button>` : ''}</td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button class="green btn-xs" onclick="window._saApproveSignup(${p.id})">✅ Verify & Build APK</button><button class="red btn-xs" onclick="window._saRejectSignup(${p.id})">✕</button></td></tr>`).join('') || '<tr><td colspan="4">No pending signups.</td></tr>'}</table></div>
       <h3 style="margin-top:18px;">💳 Renewal Requests (${d.renewalRequests.length})</h3><div class="table-wrap"><table><tr><th>Date</th><th>School</th><th>Plan</th><th>Amount, Trx & Screenshot</th><th>Action</th></tr>${d.renewalRequests.map((r, i) => `<tr><td>${esc((r.created_at || '').slice(0, 10))}</td><td><b>${esc(r.school_name)}</b></td><td>${esc(r.billing_cycle || 'monthly')}</td><td><b>${esc(r.currency)} ${r.amount}</b><br><small>${esc(r.method)} • <code>${esc(r.trx_id)}</code></small>${r.proof_image ? `<br><button class="btn-xs" style="margin-top:4px;" onclick="window._saViewProofImg(window._saOverviewData.renewalRequests[${i}].proof_image,'${esc(r.school_name)}')">🖼️ Screenshot</button>` : ''}</td><td><button class="green btn-xs" onclick="window._saApproveRenew(${r.id})">✅ Approve</button> <button class="red btn-xs" onclick="window._saRejectRenew(${r.id})">✕</button></td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div>`;
     } else if (tab === 'paid') {
-      box.innerHTML = `<div class="table-wrap"><table><tr><th>School</th><th>Region</th><th>Plan</th><th>Expiry</th><th>Status / APK</th><th>Actions</th></tr>${d.paidSchools.map(s => `<tr><td><b>${esc(s.name)}</b><br><small>${esc(s.slug)} • 📞 ${esc(s.phone || '-')}</small></td><td>${esc(s.country || 'PK')} • ${esc(s.system_type || '')}</td><td><span class="badge info">${esc(s.plan_cycle || 'monthly')}</span> <b>${esc(s.currency || 'Rs.')} ${s.monthly_fee || 0}</b></td><td>Exp: <b>${esc(s.next_due_date || '-')}</b></td><td><span class="badge ${s.status === 'active' ? 'ok' : 'lock'}">${esc(s.status)}</span> <small>APK: ${esc(s.apk_status || 'none')}</small></td><td style="display:flex;gap:4px;flex-wrap:wrap;"><button class="green btn-xs" onclick="window._saInspectFullSchool(${s.id})">📋 A-Z</button><button class="btn-xs" onclick="window._saBuildApkQuick(${s.id})">📱 APK</button><a href="/api/saas/qr/${esc(s.slug)}?download=1" download class="badge info" style="text-decoration:none;">⬇️ QR</a><button class="${s.status === 'active' ? 'red' : 'green'} btn-xs" onclick="toggleSchoolStatus(${s.id},'${s.status}')">${s.status === 'active' ? '🔒' : '🔓'}</button></td></tr>`).join('') || '<tr><td colspan="6">None</td></tr>'}</table></div>`;
+      box.innerHTML = `<div class="table-wrap"><table><tr><th>School</th><th>Region</th><th>Plan</th><th>Expiry</th><th>Status / APK</th><th>Actions</th></tr>${d.paidSchools.map(s => `<tr><td><b>${esc(s.name)}</b><br><small>${esc(s.slug)} • Ref: ${esc(s.ref_code || '-')} • 📞 ${esc(s.phone || '-')}</small></td><td>${esc(s.country || 'PK')} • ${esc(s.system_type || '')}</td><td><span class="badge info">${esc(s.plan_cycle || 'monthly')}</span> <b>${esc(s.currency || 'Rs.')} ${s.monthly_fee || 0}</b></td><td>Exp: <b>${esc(s.next_due_date || '-')}</b></td><td><span class="badge ${s.status === 'active' ? 'ok' : 'lock'}">${esc(s.status)}</span> <small>APK: ${esc(s.apk_status || 'none')}</small></td><td style="display:flex;gap:4px;flex-wrap:wrap;"><button class="green btn-xs" onclick="window._saInspectFullSchool(${s.id})">📋 A-Z</button><button class="btn-xs" onclick="window._saBuildApkQuick(${s.id})">📱 APK</button><a href="/api/saas/qr/${esc(s.slug)}?download=1" download class="badge info" style="text-decoration:none;">⬇️ QR</a><button class="${s.status === 'active' ? 'red' : 'green'} btn-xs" onclick="toggleSchoolStatus(${s.id},'${s.status}')">${s.status === 'active' ? '🔒' : '🔓'}</button></td></tr>`).join('') || '<tr><td colspan="6">None</td></tr>'}</table></div>`;
     } else if (tab === 'records') {
       box.innerHTML = `<div class="table-wrap"><table><tr><th>Paid Date</th><th>School</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref / Trx</th><th>Valid Until</th></tr>${(d.allPayments || []).map(p => `<tr><td>${esc(p.paid_date)}</td><td><b>${esc(p.school_name)}</b></td><td>${esc(p.month)} ${esc(p.year)}</td><td><b>${p.amount}</b></td><td>${esc(p.method)}</td><td><small>${esc(p.note || '-')}</small></td><td><b>${esc(p.next_due_after || '-')}</b></td></tr>`).join('') || '<tr><td colspan="7">No records yet.</td></tr>'}</table></div>`;
     } else {
@@ -991,13 +889,16 @@
   window._saInspectFullSchool = async id => {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading A-Z Record...</div>';
     const d = await call('GET', `/saas/superadmin/school/${id}/full-record`), s = d.school;
-    b.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><div><h2 class="m0">📋 ${esc(s.name)}</h2><small>${esc(s.slug)} • ${esc(s.system_type)} • 📞 ${esc(s.phone || '-')} • ✉️ ${esc(s.email || '-')}</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-xs" onclick="downloadSchoolFullData(${s.id},'${esc(s.name)}')">📥 Full Backup</button><button class="green btn-xs" onclick="window._saBuildApkQuick(${s.id})">📱 Build APK</button><a href="/api/saas/qr/${esc(s.slug)}?download=1" download class="badge info" style="text-decoration:none;padding:8px 12px;">⬇️ QR</a><button class="gray btn-xs" onclick="renderSaasOverview()">← Back</button></div></div><div class="stat-summary-bar"><div class="stat-chip"><small>Admins</small><b>${d.admins.length}</b></div><div class="stat-chip"><small>Teachers</small><b>${d.teachers.length}</b></div><div class="stat-chip"><small>Students</small><b>${d.students.length}</b></div><div class="stat-chip"><small>Payments</small><b>${d.billingHistory.length}</b></div></div><h3>👑 Admins</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Status</th></tr>${d.admins.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.user)}</td><td>${esc(a.status)}</td></tr>`).join('') || '<tr><td colspan="3">None</td></tr>'}</table></div><h3>👨‍🏫 Teachers</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Phone</th></tr>${d.teachers.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.email)}</td><td>${esc(t.phone || '-')}</td></tr>`).join('') || '<tr><td colspan="3">None</td></tr>'}</table></div><h3>🎓 Students</h3><div class="table-wrap"><table><tr><th>Name</th><th>Parent</th><th>Class</th><th>Key/ID</th></tr>${d.students.map(st => `<tr><td>${esc(st.name)}</td><td>${esc(st.parent_name || '-')}</td><td>${esc(st.class)}</td><td>${esc(st.cnic || '-')}</td></tr>`).join('') || '<tr><td colspan="4">None</td></tr>'}</table></div></div>`;
+    b.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><div><h2 class="m0">📋 ${esc(s.name)}</h2><small>${esc(s.slug)} • Ref: ${esc(s.ref_code || '-')} • ${esc(s.system_type)} • 📞 ${esc(s.phone || '-')} • ✉️ ${esc(s.email || '-')}</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn-xs" onclick="downloadSchoolFullData(${s.id},'${esc(s.name)}')">📥 Full Backup</button><button class="green btn-xs" onclick="window._saBuildApkQuick(${s.id})">📱 Build APK</button><a href="/api/saas/qr/${esc(s.slug)}?download=1" download class="badge info" style="text-decoration:none;padding:8px 12px;">⬇️ QR</a><button class="gray btn-xs" onclick="renderSaasOverview()">← Back</button></div></div><div class="stat-summary-bar"><div class="stat-chip"><small>Admins</small><b>${d.admins.length}</b></div><div class="stat-chip"><small>Teachers</small><b>${d.teachers.length}</b></div><div class="stat-chip"><small>Students</small><b>${d.students.length}</b></div><div class="stat-chip"><small>Payments</small><b>${d.billingHistory.length}</b></div></div><h3>👑 Admins</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Saved Password</th><th>Action</th></tr>${d.admins.map(a => `<tr><td>${esc(a.name)}</td><td><code>${esc(a.user)}</code></td><td>${a.pass_plain ? `<code>${esc(a.pass_plain)}</code>` : '<small>Legacy</small>'}</td><td><button class="btn-xs" onclick="window._saQuickSetPass(${s.id},'Admin',${a.id},'${esc(a.user)}')">🔑 Set Pass</button></td></tr>`).join('') || '<tr><td colspan="4">None</td></tr>'}</table></div><h3>👨‍🏫 Teachers</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Phone</th><th>Saved Password</th><th>Action</th></tr>${d.teachers.map(t => `<tr><td>${esc(t.name)}</td><td><code>${esc(t.email)}</code></td><td>${esc(t.phone || '-')}</td><td>${t.pass_plain ? `<code>${esc(t.pass_plain)}</code>` : '<small>Legacy</small>'}</td><td><button class="btn-xs" onclick="window._saQuickSetPass(${s.id},'Teacher',${t.id},'${esc(t.email)}')">🔑 Set Pass</button></td></tr>`).join('') || '<tr><td colspan="5">None</td></tr>'}</table></div><h3>🎓 Students</h3><div class="table-wrap"><table><tr><th>Name</th><th>Parent</th><th>Class</th><th>Login Key</th></tr>${d.students.map(st => `<tr><td>${esc(st.name)}</td><td>${esc(st.parent_name || '-')}</td><td>${esc(st.class)}</td><td><code>${esc(st.cnic || '-')}</code></td></tr>`).join('') || '<tr><td colspan="4">None</td></tr>'}</table></div></div>`;
   };
 
   async function renderSaasPaymentsConfig() {
     const b = $('#sa-body'); b.innerHTML = '<div class="card">Loading Gateways...</div>';
     const cfg = await call('GET', '/saas/superadmin/config'); window._saSaasCfg = cfg; const list = cfg.custom_payments || [];
-    b.innerHTML = `<div class="sa-hero-head"><div><h2>💳 Foreign & Local Gateways + Country Modes</h2><small>Choose Manual Only, Auto (Polar/Paddle) Only, or Both per Country</small></div><button class="green btn-xs" onclick="window._saOpenPayMethodModal(-1)">➕ Add Custom Gateway</button></div><div class="card"><div class="row theme-filter-bar"><div><label>Platform URL (Domain for APKs)</label><input id="scfg-url" class="custom-input" value="${esc(cfg.platform_url || location.origin)}"></div><div><label>Trial Hours</label><input id="scfg-trial" type="number" class="custom-input" value="${cfg.trial_hours || 24}"></div><div><label>Demo Timer (Min)</label><input id="scfg-demo" type="number" class="custom-input" value="${cfg.demo_minutes || 60}"></div><div><label>Log Retention (Days)</label><input id="scfg-logdays" type="number" class="custom-input" value="${cfg.log_retention_days || 30}"></div></div><div class="doc-card" style="background:#FAF5E8;border-color:var(--gold-primary);"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;"><label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input type="checkbox" id="scfg-freetrial" ${cfg.free_trial_enabled ? 'checked' : ''} onchange="window._saQuickToggleTrial(this.checked)"><span><b>24h Free Trial:</b> <span class="badge ${cfg.free_trial_enabled ? 'ok' : 'lock'}">${cfg.free_trial_enabled ? 'ON' : 'PAID ONLY'}</span></span></label><label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input type="checkbox" id="scfg-autolock" ${cfg.auto_lock_expired ? 'checked' : ''}> <span>Auto-Lock Expired Schools</span></label></div><button class="red btn-xs" onclick="window._saRunCleanup()">🧹 Run Cleanup</button></div><h3>🌐 Payment Gateways & Country Controls</h3><div class="table-wrap"><table><tr><th>Gateway / Method</th><th>Country Scope</th><th>Fields / Link</th><th>Status</th><th>Actions</th></tr>${list.map((m, idx) => `<tr><td><b>${esc(m.title)}</b></td><td><select class="custom-select m0" style="padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saChangeScope(${idx},this.value)"><option value="PK" ${m.scope === 'PK' ? 'selected' : ''}>🇵🇰 Pakistan</option><option value="US" ${m.scope === 'US' ? 'selected' : ''}>🇺🇸 USA Only</option><option value="ME" ${m.scope === 'ME' ? 'selected' : ''}>🇦🇪 Middle East</option><option value="UK" ${m.scope === 'UK' ? 'selected' : ''}>🇬🇧 UK Only</option><option value="IN" ${m.scope === 'IN' ? 'selected' : ''}>🇮🇳 India Only</option><option value="GLOBAL" ${m.scope === 'GLOBAL' ? 'selected' : ''}>🌍 All Foreign</option><option value="ALL" ${m.scope === 'ALL' ? 'selected' : ''}>🌐 All Countries</option></select></td><td>${m.checkout_url ? `<div><small>🔗 ${esc(m.checkout_url)}</small></div>` : ''}${(m.fields || []).map(f => `<div style="font-size:12px;"><b>${esc(f.label)}:</b> <code>${esc(f.value)}</code></div>`).join('')}</td><td><button class="${m.enabled ? 'green' : 'gray'} btn-xs" onclick="window._saTogglePayMethod(${idx})">${m.enabled ? '✅ ON' : '⭕ OFF'}</button></td><td style="display:flex;gap:4px;"><button class="btn-xs" onclick="window._saOpenPayMethodModal(${idx})">✏️ Edit</button><button class="red btn-xs" onclick="window._saDelPayMethod(${idx})">🗑️</button></td></tr>`).join('')}</table></div><div class="row theme-filter-bar"><div><label>Polar Webhook Secret</label><input id="scfg-psec" type="password" class="custom-input" value="${esc(cfg.polar_webhook_secret || '')}" placeholder="whsec_..."></div><div><label>Paddle Webhook Secret</label><input id="scfg-padsec" type="password" class="custom-input" value="${esc(cfg.paddle_webhook_secret || '')}" placeholder="pdl_ntfset_..."></div></div><h3>💰 Country Pricing, Mode (Manual / Auto / Both) & Checkout Links</h3><div class="table-wrap"><table><tr><th>Region</th><th>Mode</th><th>Currency</th><th>Monthly</th><th>Yearly</th><th>Polar / Paddle Links</th></tr>${Object.entries(cfg.pricing).map(([k, p]) => `<tr><td><b>${esc(p.label)}</b></td><td><select class="scfg-pmode custom-select m0" data-key="${k}" style="padding:6px 26px 6px 8px;font-size:12px;"><option value="manual" ${p.checkout_mode === 'manual' ? 'selected' : ''}>Manual Only</option><option value="auto" ${p.checkout_mode === 'auto' ? 'selected' : ''}>Auto Only</option><option value="both" ${(!p.checkout_mode || p.checkout_mode === 'both') ? 'selected' : ''}>Both</option></select></td><td><input class="scfg-pcur custom-input m0" data-key="${k}" value="${esc(p.currency)}"></td><td><input type="number" class="scfg-pamt custom-input m0" data-key="${k}" value="${p.price}"></td><td><input type="number" class="scfg-pyamt custom-input m0" data-key="${k}" value="${p.yearly_price || p.price * 10}"></td><td><input class="scfg-purl custom-input m0" data-key="${k}" value="${esc(p.polar_url || '')}" placeholder="Polar Monthly URL" style="margin-bottom:4px!important;"><input class="scfg-pyurl custom-input m0" data-key="${k}" value="${esc(p.polar_yearly_url || '')}" placeholder="Polar Yearly URL" style="margin-bottom:4px!important;"><input class="scfg-padurl custom-input m0" data-key="${k}" value="${esc(p.paddle_url || '')}" placeholder="Paddle Monthly URL" style="margin-bottom:4px!important;"><input class="scfg-padyurl custom-input m0" data-key="${k}" value="${esc(p.paddle_yearly_url || '')}" placeholder="Paddle Yearly URL"></td></tr>`).join('')}</table></div><button class="green w-100" onclick="window._saSaveSaasConfig()">💾 Save All Settings</button></div>`;
+    b.innerHTML = `<div class="sa-hero-head"><div><h2>💳 Foreign & Local Gateways + Country Modes</h2><small>Select Manual Only, Auto (Polar/Paddle) Only, or Both + Pick Exact Methods per Country</small></div><button class="green btn-xs" onclick="window._saOpenPayMethodModal(-1)">➕ Add Custom Gateway</button></div><div class="card"><div class="row theme-filter-bar"><div><label>Platform URL (Domain for APKs)</label><input id="scfg-url" class="custom-input" value="${esc(cfg.platform_url || location.origin)}"></div><div><label>Trial Hours</label><input id="scfg-trial" type="number" class="custom-input" value="${cfg.trial_hours || 24}"></div><div><label>Demo Timer (Min)</label><input id="scfg-demo" type="number" class="custom-input" value="${cfg.demo_minutes || 60}"></div><div><label>Log Retention (Days)</label><input id="scfg-logdays" type="number" class="custom-input" value="${cfg.log_retention_days || 30}"></div></div><div class="doc-card" style="background:#FAF5E8;border-color:var(--gold-primary);"><div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;"><label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input type="checkbox" id="scfg-freetrial" ${cfg.free_trial_enabled ? 'checked' : ''} onchange="window._saQuickToggleTrial(this.checked)"><span><b>24h Free Trial:</b> <span class="badge ${cfg.free_trial_enabled ? 'ok' : 'lock'}">${cfg.free_trial_enabled ? 'ON' : 'PAID ONLY'}</span></span></label><label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input type="checkbox" id="scfg-autolock" ${cfg.auto_lock_expired ? 'checked' : ''}> <span>Auto-Lock Expired Schools</span></label></div><button class="red btn-xs" onclick="window._saRunCleanup()">🧹 Run Cleanup</button></div><h3>🌐 All Gateways (EasyPaisa, JazzCash, Bank, Polar, Paddle, Binance, PayPal, Payoneer, Custom)</h3><div class="table-wrap"><table><tr><th>Gateway</th><th>Scope</th><th>Fields / Link</th><th>Status</th><th>Actions</th></tr>${list.map((m, idx) => `<tr><td><b>${esc(m.title)}</b></td><td><select class="custom-select m0" style="padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saChangeScope(${idx},this.value)"><option value="PK" ${m.scope === 'PK' ? 'selected' : ''}>🇵🇰 Pakistan</option><option value="US" ${m.scope === 'US' ? 'selected' : ''}>🇺🇸 USA Only</option><option value="ME" ${m.scope === 'ME' ? 'selected' : ''}>🇦🇪 Middle East</option><option value="UK" ${m.scope === 'UK' ? 'selected' : ''}>🇬🇧 UK Only</option><option value="IN" ${m.scope === 'IN' ? 'selected' : ''}>🇮🇳 India Only</option><option value="GLOBAL" ${m.scope === 'GLOBAL' ? 'selected' : ''}>🌍 All Foreign</option><option value="ALL" ${m.scope === 'ALL' ? 'selected' : ''}>🌐 All Countries</option></select></td><td>${m.checkout_url ? `<div><small>🔗 ${esc(m.checkout_url)}</small></div>` : ''}${(m.fields || []).map(f => `<div style="font-size:12px;"><b>${esc(f.label)}:</b> <code>${esc(f.value)}</code></div>`).join('')}</td><td><button class="${m.enabled ? 'green' : 'gray'} btn-xs" onclick="window._saTogglePayMethod(${idx})">${m.enabled ? '✅ ON' : '⭕ OFF'}</button></td><td style="display:flex;gap:4px;"><button class="btn-xs" onclick="window._saOpenPayMethodModal(${idx})">✏️ Edit</button><button class="red btn-xs" onclick="window._saDelPayMethod(${idx})">🗑️</button></td></tr>`).join('')}</table></div><div class="row theme-filter-bar"><div><label>Polar Webhook Secret</label><input id="scfg-psec" type="password" class="custom-input" value="${esc(cfg.polar_webhook_secret || '')}" placeholder="whsec_..."></div><div><label>Paddle Webhook Secret</label><input id="scfg-padsec" type="password" class="custom-input" value="${esc(cfg.paddle_webhook_secret || '')}" placeholder="pdl_ntfset_..."></div></div><h3>💰 Country Pricing (1 Month, 6 Months, 1 Year) + Mode + Allowed Methods</h3><div class="table-wrap"><table><tr><th>Region & Allowed Gateways</th><th>Mode</th><th>Currency</th><th>1 Mo / 6 Mo / 1 Yr</th><th>Polar / Paddle Checkout Links</th></tr>${Object.entries(cfg.pricing).map(([k, p]) => {
+      const am = Array.isArray(p.allowed_methods) ? p.allowed_methods : [];
+      return `<tr><td><b>${esc(p.label)}</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">${list.filter(m => m.enabled).map(m => `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;margin:0;"><input type="checkbox" class="scfg-am" data-key="${k}" value="${esc(m.id)}" ${(!am.length || am.includes(m.id)) ? 'checked' : ''}> ${esc(m.title.split(' ')[0])}</label>`).join('')}</div></td><td><select class="scfg-pmode custom-select m0" data-key="${k}" style="padding:6px 26px 6px 8px;font-size:12px;"><option value="manual" ${p.checkout_mode === 'manual' ? 'selected' : ''}>Manual Only</option><option value="auto" ${p.checkout_mode === 'auto' ? 'selected' : ''}>Auto Only</option><option value="both" ${(!p.checkout_mode || p.checkout_mode === 'both') ? 'selected' : ''}>Both</option></select></td><td><input class="scfg-pcur custom-input m0" data-key="${k}" value="${esc(p.currency)}"></td><td><input type="number" class="scfg-pamt custom-input m0" data-key="${k}" value="${p.price}" placeholder="1M" style="margin-bottom:4px!important;"><input type="number" class="scfg-p6amt custom-input m0" data-key="${k}" value="${p.six_month_price || Math.round(p.price * 5.2)}" placeholder="6M" style="margin-bottom:4px!important;"><input type="number" class="scfg-pyamt custom-input m0" data-key="${k}" value="${p.yearly_price || p.price * 10}" placeholder="1Y"></td><td><input class="scfg-purl custom-input m0" data-key="${k}" value="${esc(p.polar_url || '')}" placeholder="Polar 1M" style="margin-bottom:3px!important;"><input class="scfg-p6url custom-input m0" data-key="${k}" value="${esc(p.polar_6m_url || '')}" placeholder="Polar 6M" style="margin-bottom:3px!important;"><input class="scfg-pyurl custom-input m0" data-key="${k}" value="${esc(p.polar_yearly_url || '')}" placeholder="Polar 1Y" style="margin-bottom:3px!important;"><input class="scfg-padurl custom-input m0" data-key="${k}" value="${esc(p.paddle_url || '')}" placeholder="Paddle 1M" style="margin-bottom:3px!important;"><input class="scfg-pad6url custom-input m0" data-key="${k}" value="${esc(p.paddle_6m_url || '')}" placeholder="Paddle 6M" style="margin-bottom:3px!important;"><input class="scfg-padyurl custom-input m0" data-key="${k}" value="${esc(p.paddle_yearly_url || '')}" placeholder="Paddle 1Y"></td></tr>`;
+    }).join('')}</table></div><button class="green w-100" onclick="window._saSaveSaasConfig()">💾 Save All Settings</button></div>`;
   }
   window._saQuickToggleTrial = async isOn => { const cfg = JSON.parse(JSON.stringify(window._saSaasCfg || {})); cfg.free_trial_enabled = !!isOn; await call('PUT', '/saas/superadmin/config', cfg); toast(isOn ? '✅ Free Trial ON!' : '🔒 Paid Only!'); renderSaasPaymentsConfig(); };
   window._saChangeScope = async (idx, val) => { const cfg = JSON.parse(JSON.stringify(window._saSaasCfg || {})); if (cfg.custom_payments[idx]) { cfg.custom_payments[idx].scope = val; await call('PUT', '/saas/superadmin/config', cfg); window._saSaasCfg = cfg; toast('Updated!'); } };
@@ -1018,7 +919,19 @@
   window._saSaveSaasConfig = async () => {
     const cfg = JSON.parse(JSON.stringify(window._saSaasCfg || {}));
     cfg.platform_url = $('#scfg-url').value.trim(); cfg.free_trial_enabled = !!$('#scfg-freetrial').checked; cfg.trial_hours = Number($('#scfg-trial').value) || 24; cfg.demo_minutes = Number($('#scfg-demo').value) || 60; cfg.log_retention_days = Number($('#scfg-logdays').value) || 30; cfg.auto_lock_expired = !!$('#scfg-autolock').checked; cfg.polar_webhook_secret = $('#scfg-psec').value.trim(); cfg.paddle_webhook_secret = $('#scfg-padsec').value.trim();
-    $$('.scfg-pcur').forEach(inp => { const k = inp.dataset.key; if (cfg.pricing[k]) { cfg.pricing[k].checkout_mode = document.querySelector(`.scfg-pmode[data-key="${k}"]`).value; cfg.pricing[k].currency = inp.value.trim(); cfg.pricing[k].price = Number(document.querySelector(`.scfg-pamt[data-key="${k}"]`).value) || 0; cfg.pricing[k].yearly_price = Number(document.querySelector(`.scfg-pyamt[data-key="${k}"]`).value) || 0; cfg.pricing[k].polar_url = document.querySelector(`.scfg-purl[data-key="${k}"]`).value.trim(); cfg.pricing[k].polar_yearly_url = document.querySelector(`.scfg-pyurl[data-key="${k}"]`).value.trim(); cfg.pricing[k].paddle_url = document.querySelector(`.scfg-padurl[data-key="${k}"]`).value.trim(); cfg.pricing[k].paddle_yearly_url = document.querySelector(`.scfg-padyurl[data-key="${k}"]`).value.trim(); } });
+    $$('.scfg-pcur').forEach(inp => { const k = inp.dataset.key; if (cfg.pricing[k]) {
+      cfg.pricing[k].checkout_mode = document.querySelector(`.scfg-pmode[data-key="${k}"]`).value; cfg.pricing[k].currency = inp.value.trim();
+      cfg.pricing[k].price = Number(document.querySelector(`.scfg-pamt[data-key="${k}"]`).value) || 0;
+      cfg.pricing[k].six_month_price = Number(document.querySelector(`.scfg-p6amt[data-key="${k}"]`).value) || 0;
+      cfg.pricing[k].yearly_price = Number(document.querySelector(`.scfg-pyamt[data-key="${k}"]`).value) || 0;
+      cfg.pricing[k].polar_url = document.querySelector(`.scfg-purl[data-key="${k}"]`).value.trim();
+      cfg.pricing[k].polar_6m_url = document.querySelector(`.scfg-p6url[data-key="${k}"]`).value.trim();
+      cfg.pricing[k].polar_yearly_url = document.querySelector(`.scfg-pyurl[data-key="${k}"]`).value.trim();
+      cfg.pricing[k].paddle_url = document.querySelector(`.scfg-padurl[data-key="${k}"]`).value.trim();
+      cfg.pricing[k].paddle_6m_url = document.querySelector(`.scfg-pad6url[data-key="${k}"]`).value.trim();
+      cfg.pricing[k].paddle_yearly_url = document.querySelector(`.scfg-padyurl[data-key="${k}"]`).value.trim();
+      cfg.pricing[k].allowed_methods = Array.from(document.querySelectorAll(`.scfg-am[data-key="${k}"]:checked`)).map(x => x.value);
+    } });
     await call('PUT', '/saas/superadmin/config', cfg); toast('✅ Saved!');
   };
   window._saRunCleanup = async () => { toast('Cleaning...', 'info'); toast('✅ Done! ' + ((await call('POST', '/saas/superadmin/run-cleanup')).summary?.join(', ') || '')); };
@@ -1030,7 +943,7 @@
   }
   window._saTestDefaultPortal = async (system_type, role) => { toast(`Opening ${role} (${system_type})...`, 'info'); const r = await call('POST', '/saas/superadmin/test-default-portal', { system_type, role }); token = r.token; sess = { role: r.role, name: r.name, id: r.id, school: r.school || 'default' }; setSchoolSlug(sess.school); sessionStorage.setItem('token', token); sessionStorage.setItem('sess', JSON.stringify(sess)); await loadBgLogo(); if (role !== 'Parent') await loadAllSubjects(); if (role === 'Admin') adminPanel(); else if (role === 'Teacher') teacherPanel(); else parentPanel(); showWelcomeAnimation(role, r.name); };
 
-  // ====== FULL-WIDTH SAAS LANDING PAGE (ALL COUNTRIES PACKAGES + PC/MOBILE MEDIA + COMPLETE A-Z FEATURES) ======
+  // ====== FULL-WIDTH SAAS LANDING PAGE (ALL COUNTRIES + 6M PLAN + 3 PORTALS A-Z + PC/MOBILE MEDIA + CONTACT US) ======
   function shouldShowSaasLanding() { return !token && !(new URLSearchParams(location.search).get('school') || '').trim(); }
   function renderMediaEmbed(m) {
     const src = m.media_data || m.media_url || '';
@@ -1047,85 +960,81 @@
     const mediaHtml = devMedia.length ? `<div class="media-grid">${devMedia.map(m => `<div class="media-item">${renderMediaEmbed(m)}<b style="display:block;margin-top:8px;font-size:13.5px;color:#153324;">${esc(m.title)}</b>${m.description ? `<small style="color:#64748b;">${esc(m.description)}</small>` : ''}</div>`).join('')}</div>`
       : `<div style="padding:28px;text-align:center;background:#F8FAFC;color:#153324;"><b>${vDev === 'pc' ? '🖥️ PC & Laptop Real-Glass Card Hub' : '📱 Dedicated School Android .APK & Mobile View'}</b><p style="font-size:13px;color:#64748b;margin:6px 0 0;">Upload showcase screenshots & tour videos from SuperAdmin → Landing Media Manager!</p></div>`;
 
-    appEl.innerHTML = `<div class="saas-page" id="saas-landing-page"><div class="saas-nav-wrap"><div class="saas-nav-inner"><div style="display:flex;align-items:center;gap:12px;"><div class="saas-logo-box"><img src="${esc(logoSrc)}" alt="SchoolField"></div><div><h2 class="m0" style="font-size:19px;color:#153324;">SchoolField Cloud</h2><small style="color:#68766B;font-weight:600;">Global School ERP + Branded Android App</small></div></div><div class="saas-nav-links"><a onclick="document.getElementById('sec-demo')?.scrollIntoView({behavior:'smooth'})">Live Demo</a><a onclick="document.getElementById('sec-packages')?.scrollIntoView({behavior:'smooth'})">All Packages</a><a onclick="document.getElementById('sec-showcase')?.scrollIntoView({behavior:'smooth'})">PC & Mobile</a><a onclick="document.getElementById('sec-features')?.scrollIntoView({behavior:'smooth'})">All Features</a></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><select id="landing-country-sel" class="custom-select m0" style="width:auto;padding:8px 34px 8px 12px;font-size:12.5px;" onchange="window._saasSwitchCountry(this.value)">${COUNTRY_PRESETS_UI.map(c => `<option value="${c.code}" ${c.code === curCountry ? 'selected' : ''}>${c.label}</option>`).join('')}</select><button class="gray btn-xs" onclick="window._saasOpenCheckStatusModal()">🔍 Order Status</button><button class="gray btn-xs" onclick="window._saasOpenClientSignIn()">🔐 Client Login</button><button class="green btn-xs" onclick="window._saasOpenRegisterModal('direct_buy')">💎 Subscribe Now</button></div></div></div>
+    appEl.innerHTML = `<div class="saas-page" id="saas-landing-page"><div class="saas-nav-wrap"><div class="saas-nav-inner"><div style="display:flex;align-items:center;gap:12px;"><div class="saas-logo-box"><img src="${esc(logoSrc)}" alt="SchoolField"></div><div><h2 class="m0" style="font-size:19px;color:#153324;">SchoolField Cloud</h2><small style="color:#68766B;font-weight:600;">Global School ERP + Branded Android App</small></div></div><div class="saas-nav-links"><a onclick="document.getElementById('sec-demo')?.scrollIntoView({behavior:'smooth'})">Live Demo</a><a onclick="document.getElementById('sec-packages')?.scrollIntoView({behavior:'smooth'})">Packages</a><a onclick="document.getElementById('sec-showcase')?.scrollIntoView({behavior:'smooth'})">PC & Mobile</a><a onclick="document.getElementById('sec-portals')?.scrollIntoView({behavior:'smooth'})">All Portals</a><a onclick="document.getElementById('sec-contact')?.scrollIntoView({behavior:'smooth'})">Contact Us</a></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><select id="landing-country-sel" class="custom-select m0" style="width:auto;padding:8px 34px 8px 12px;font-size:12.5px;" onchange="window._saasSwitchCountry(this.value)">${COUNTRY_PRESETS_UI.map(c => `<option value="${c.code}" ${c.code === curCountry ? 'selected' : ''}>${c.label}</option>`).join('')}</select><button class="gray btn-xs" onclick="window._saasOpenCheckStatusModal()">🔍 Order Status</button><button class="gray btn-xs" onclick="window._saasOpenClientSignIn()">🔐 Client Login</button><button class="green btn-xs" onclick="window._saasOpenRegisterModal('direct_buy')">💎 Subscribe Now</button></div></div></div>
       <div class="saas-wrap">
         <div class="saas-hero" id="sec-demo">
           <div class="saas-panel">
-            <div class="saas-tag">✨ ${boot?.activeSchoolsCount || 1}+ Active Schools • You can add your own Classes, Subjects, Exams & Grading anytime!</div>
+            <div class="saas-tag">✨ ${boot?.activeSchoolsCount || 1}+ Active Schools • Add Unlimited Classes, Subjects, Exams & Grading!</div>
             <div class="saas-h1">All-in-One School ERP & Branded Android App — Built for Every Country</div>
-            <p style="color:#5B6B60;font-size:14.5px;margin-bottom:14px;">Dedicated cloud database per school, custom logo Android APK & QR Code, flexible Daily/Period/Subject attendance, 5 result & voucher templates with Principal Signature & School Stamp, live WhatsApp-style chat & full accounting ledger.</p>
+            <p style="color:#5B6B60;font-size:14.5px;margin-bottom:14px;">Dedicated cloud database per school, custom logo Android APK & QR Code, flexible Daily/Period/Subject attendance, 5 result & voucher templates with Principal Signature & School Stamp, live support & complete accounting ledger.</p>
             <div style="font-size:12px;font-weight:800;color:#19472F;">🧪 TRY 1-HOUR INTERACTIVE DEMO (CREATE STUDENTS, CHAT & TEST ALL 3 PORTALS):</div>
             <div class="saas-demo-row"><button class="saas-demo-btn" onclick="window._saasDemoLogin('Admin')"><span style="font-size:22px;">👑</span><span>Admin Demo</span></button><button class="saas-demo-btn" onclick="window._saasDemoLogin('Teacher')"><span style="font-size:22px;">👨‍🏫</span><span>Teacher Demo</span></button><button class="saas-demo-btn" onclick="window._saasDemoLogin('Parent')"><span style="font-size:22px;">👨‍👩‍👧</span><span>Parent Demo</span></button></div>
             <div><b style="font-size:13px;color:#153324;">🌐 Preview Any Country / Board Curriculum:</b><div class="saas-chip-list" id="saas-board-chips"></div><div class="saas-spec-box" id="saas-preset-preview"></div></div>
           </div>
-          <div class="saas-plan-box">
-            <div><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><span style="font-size:12px;font-weight:700;color:#E5C878;text-transform:uppercase;">Selected Region Plan</span><div class="saas-cycle-toggle"><button type="button" class="saas-cycle-btn ${cycle === 'monthly' ? 'active' : ''}" onclick="window._saasSetCycle('monthly',this)">Monthly</button><button type="button" class="saas-cycle-btn ${cycle === 'yearly' ? 'active' : ''}" onclick="window._saasSetCycle('yearly',this)">Yearly (2 Mo Free)</button></div></div><div id="saas-price-display" style="font-size:34px;font-weight:800;color:#fff;margin:6px 0;"></div><div id="saas-plan-region-label" style="font-size:13px;color:#D2DDD6;margin-bottom:10px;"></div>
+          <div class="saas-plan-box" id="sec-pricing">
+            <div><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><span style="font-size:12px;font-weight:700;color:#E5C878;text-transform:uppercase;">Selected Plan</span><div class="saas-cycle-toggle"><button type="button" class="saas-cycle-btn ${cycle === 'monthly' ? 'active' : ''}" onclick="window._saasSetCycle('monthly',this)">1 Mo</button><button type="button" class="saas-cycle-btn ${cycle === '6months' ? 'active' : ''}" onclick="window._saasSetCycle('6months',this)">6 Mo</button><button type="button" class="saas-cycle-btn ${cycle === 'yearly' ? 'active' : ''}" onclick="window._saasSetCycle('yearly',this)">1 Yr</button></div></div><div id="saas-price-display" style="font-size:34px;font-weight:800;color:#fff;margin:6px 0;"></div><div id="saas-plan-region-label" style="font-size:13px;color:#D2DDD6;margin-bottom:10px;"></div>
             <div class="saas-wa-notice">💬 <b>Package Payment Support:</b> Whenever you complete a package payment, please make sure to chat with our company WhatsApp at <a href="https://wa.me/923360905180" target="_blank" rel="noopener">+923360905180</a> for instant verification & app setup!</div></div>
-            <div><button type="button" class="w-100" onclick="window._saasOpenRegisterModal('direct_buy')" style="background:linear-gradient(135deg,#E5C878,#C8A24A)!important;color:#133423!important;font-weight:800!important;margin-bottom:10px;">💎 Subscribe & Get Your App Now</button>${trialOn ? `<button type="button" class="gray w-100" onclick="window._saasOpenRegisterModal('trial')" style="margin-bottom:10px;">⏳ Start ${boot?.trial_hours || 24}-Hour Free Trial</button>` : ''}<div style="text-align:center;font-size:11.5px;color:#CBD5E1;">🔒 Verified Activation • Multi-Country Global Checkout</div></div>
+            <div><button type="button" class="w-100" onclick="window._saasOpenRegisterModal('direct_buy')" style="background:linear-gradient(135deg,#E5C878,#C8A24A)!important;color:#133423!important;font-weight:800!important;margin-bottom:10px;">💎 Subscribe & Get Your App Now</button>${trialOn ? `<button type="button" class="gray w-100" onclick="window._saasOpenRegisterModal('trial')" style="margin-bottom:10px;">⏳ Start ${boot?.trial_hours || 24}-Hour Free Trial</button>` : ''}<div style="text-align:center;font-size:11.5px;color:#CBD5E1;">⚡ Instant Credentials & Reference Slip Included</div></div>
           </div>
         </div>
 
-        <h2 style="text-align:center;margin:28px 0 14px;" id="sec-packages">🌍 All Countries & Boards Packages (${cycle === 'yearly' ? 'Yearly' : 'Monthly'})</h2>
-        <div class="pkg-grid">${Object.entries(pricing).map(([k, p]) => { const amt = cycle === 'yearly' ? (p.yearly_price || p.price * 10) : p.price; return `<div class="pkg-card"><div><span class="badge info">${esc(p.country)} • ${esc((p.checkout_mode || 'both').toUpperCase())}</span><h3 style="margin:8px 0 4px;">${esc(p.label)}</h3><div style="font-size:26px;font-weight:800;color:#19472F;margin:8px 0;">${esc(p.currency)} ${Number(amt).toLocaleString()} <small style="font-size:12px;color:#64748b;">/${cycle === 'yearly' ? 'yr' : 'mo'}</small></div><div style="font-size:12px;color:#64748b;margin-bottom:12px;">Includes Cloud DB, Android APK, QR Code & All 3 Portals</div></div><button class="green w-100" onclick="window._saasState.selectedPreset='${k}';window._saasOpenRegisterModal('direct_buy')">Subscribe ${esc(p.country)} →</button></div>`; }).join('')}</div>
+        <h2 style="text-align:center;margin:28px 0 14px;" id="sec-packages">🌍 All Countries & Boards Packages (${cycle === 'yearly' ? '1 Year' : cycle === '6months' ? '6 Months' : '1 Month'})</h2>
+        <div class="pkg-grid">${Object.entries(pricing).map(([k, p]) => { const amt = calcAmtClient(p, cycle); return `<div class="pkg-card"><div><span class="badge info">${esc(p.country)} • ${esc((p.checkout_mode || 'both').toUpperCase())}</span><h3 style="margin:8px 0 4px;">${esc(p.label)}</h3><div style="font-size:26px;font-weight:800;color:#19472F;margin:8px 0;">${esc(p.currency)} ${Number(amt).toLocaleString()} <small style="font-size:12px;color:#64748b;">/${cycle === 'yearly' ? 'yr' : cycle === '6months' ? '6mo' : 'mo'}</small></div><div style="font-size:12px;color:#64748b;margin-bottom:12px;">Cloud DB • Android .APK • QR Code • All 3 Portals</div></div><button class="green w-100" onclick="window._saasState.selectedPreset='${k}';window._saasOpenRegisterModal('direct_buy')">Subscribe ${esc(p.country)} →</button></div>`; }).join('')}</div>
 
         <div class="showcase-box" id="sec-showcase">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
-            <div><h2 class="m0">🖥️ PC & 📱 Mobile Interactive Showcase</h2><small style="color:#64748b;">Switch between Desktop Web Portal & Mobile Android App previews</small></div>
-            <div style="display:flex;gap:8px;"><button class="${vDev === 'pc' ? 'green' : 'gray'} btn-xs" onclick="window._saasState.viewDevice='pc';window._saasRepaintLanding()">🖥️ PC View</button><button class="${vDev === 'mobile' ? 'green' : 'gray'} btn-xs" onclick="window._saasState.viewDevice='mobile';window._saasRepaintLanding()">📱 Mobile View</button></div>
-          </div>
-          ${vDev === 'pc' ? `<div class="frame-pc"><div class="frame-pc-bar"><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><small style="color:#94A3B8;margin-left:8px;">SchoolField Cloud — Desktop View</small></div>${mediaHtml}</div>`
-            : `<div class="frame-mobile"><div class="frame-mobile-notch"></div>${mediaHtml}</div>`}
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;"><div><h2 class="m0">🖥️ PC & 📱 Mobile Interactive Showcase</h2><small style="color:#64748b;">Switch between Desktop Web Portal & Mobile Android App views</small></div><div style="display:flex;gap:8px;"><button class="${vDev === 'pc' ? 'green' : 'gray'} btn-xs" onclick="window._saasState.viewDevice='pc';window._saasRepaintLanding()">🖥️ PC View</button><button class="${vDev === 'mobile' ? 'green' : 'gray'} btn-xs" onclick="window._saasState.viewDevice='mobile';window._saasRepaintLanding()">📱 Mobile View</button></div></div>
+          ${vDev === 'pc' ? `<div class="frame-pc"><div class="frame-pc-bar"><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><small style="color:#94A3B8;margin-left:8px;">SchoolField Cloud — Desktop View</small></div>${mediaHtml}</div>` : `<div class="frame-mobile"><div class="frame-mobile-notch"></div>${mediaHtml}</div>`}
         </div>
 
-        <h2 style="text-align:center;margin:28px 0 14px;" id="sec-features">✨ Complete A-to-Z Project Features</h2>
-        <div class="saas-bento">
-          <div class="saas-bento-card"><div class="saas-bento-icon">👑</div><b>Admin, Teacher & Parent Portals</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">Real-glass PC Card Hub for Admins, mobile-ready sidebars, and multi-sibling Family Login for Parents.</p></div>
-          <div class="saas-bento-card"><div class="saas-bento-icon">📱</div><b>Custom Logo .APK + QR Code</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">Automated Android App built with your school's own name & uploaded logo plus downloadable QR PNG.</p></div>
-          <div class="saas-bento-card"><div class="saas-bento-icon">🗓️</div><b>3 Attendance Modes + Teacher Att</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">1-Time Daily, Period-Wise (1..N), or Subject-Wise student attendance + Staff attendance & past-date Admin lock.</p></div>
-          <div class="saas-bento-card"><div class="saas-bento-icon">🎓</div><b>Exams, Daily Tests, Diary & Tasks</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">Custom Exams, Grading Criteria snapshots, Assignments (marked & unmarked), and Student Promotion History.</p></div>
-          <div class="saas-bento-card"><div class="saas-bento-icon">🎨</div><b>5 Result & 5 Voucher Templates</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">Live previewable designs, Principal Signature & School Stamp images, A4/A5/Thermal 80mm/58mm print + WhatsApp Share.</p></div>
-          <div class="saas-bento-card"><div class="saas-bento-icon">💰</div><b>Complete Accounts, Fees & Payroll</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">12-month fee grid, auto portal lock/unlock, teacher salaries, expenses, extra collections & Net Profit/Loss.</p></div>
-          <div class="saas-bento-card"><div class="saas-bento-icon">💬</div><b>WhatsApp-Style Chat & Complaints</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">Unread badges, ✓✓ read ticks, persistent alerts, Parent-Admin & Teacher-Admin chat + student complaints.</p></div>
-          <div class="saas-bento-card"><div class="saas-bento-icon">📢</div><b>Notices, Documents & Exports</b><p style="font-size:12.5px;color:#5B6B60;margin:6px 0 0;">Broadcast messages, PDF/Word/Image document sharing, 1-click Excel/Word/TXT exports & 11 glossy themes.</p></div>
+        <h2 style="text-align:center;margin:28px 0 14px;" id="sec-portals">🧩 Complete A-to-Z Functions of All 3 Portals</h2>
+        <div class="portal-funcs-grid">
+          <div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👑 Admin Portal Functions</h3><ul><li><b>PC Glass Card Hub & Analytics:</b> Live attendance donut, class bars, fee progress & yearly income/expense charts.</li><li><b>Students & Admissions:</b> All Students view, Add & Bulk CSV Add, Promotion History, Portal Lock/Unlock.</li><li><b>3 Attendance Modes:</b> 1-Time Daily, Period-Wise (1..N), or Subject-Wise + Teacher Attendance.</li><li><b>Complete Finance & Payroll:</b> Fee Paid/Unpaid, 12-Month Grid, Teacher Salaries, Expenses, Extra Collections & Net Profit/Loss.</li><li><b>5 Result & 5 Voucher Designs:</b> Live preview, Principal Signature & School Stamp lines, A4/A5/Thermal Print + WhatsApp Share.</li><li><b>Full Control:</b> Custom Classes, Subjects, Exams, Grading Criteria, Live Parent/Teacher Chat, Complaints, Broadcast Messages & PDF/Word Docs, Audit Notifications, Excel/Word/TXT Exports & Branded Android .APK + QR.</li></ul></div>
+          <div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👨‍🏫 Teacher Portal Functions</h3><ul><li><b>Smart Attendance:</b> Mark Daily, Period-Wise, or Subject-Wise attendance matching school policy (past-date Admin password lock).</li><li><b>Daily Diary & Assignments:</b> Write class diaries, give marked or unmarked assignments, and print Daily Diary Vouchers.</li><li><b>Daily Tests & Term Exams:</b> Enter subject marks with live auto Total & Percentage calculation + Admin lock protection on saved marks.</li><li><b>My Activity & Exports:</b> Full filterable history by date, class, student, or type + 1-click Excel/Word/TXT export & Test Vouchers.</li><li><b>Communication:</b> View Admin announcements/documents & live chat directly with School Admin.</li></ul></div>
+          <div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👨‍👩‍👧 Parent Portal Functions</h3><ul><li><b>Multi-Child Family Login:</b> Single login key (CNIC, Emirates ID, Email, Phone, or Family ID) to manage all children in one account.</li><li><b>Fees & Receipts:</b> Full fee history, 12-month Paid/Pending grid, and printable official fee receipts.</li><li><b>Attendance & Diary:</b> Daily/Period attendance breakdown, daily homework diaries & assignments.</li><li><b>Exam Results & Vouchers:</b> Daily Test vouchers & official Term Result cards with grading criteria + WhatsApp/Facebook Share.</li><li><b>Communication & Complaints:</b> Live chat with School Admin, file & track Student Complaints with full details, & view notices/documents.</li></ul></div>
         </div>
-        <div class="saas-footer"><div>© ${new Date().getFullYear()} <b>SchoolField Cloud</b></div><div>WhatsApp Payment Support: <a href="https://wa.me/923360905180" target="_blank">+923360905180</a></div></div>
+
+        <div class="contact-band" id="sec-contact">
+          <div><h2>📞 Contact Us & Priority Support</h2><p style="margin:0;font-size:13.5px;color:#E2ECE6;">Need custom onboarding, payment verification, or technical assistance? Reach us directly:</p><div style="margin-top:10px;font-size:13.5px;"><b>📱 WhatsApp:</b> <a href="https://wa.me/923360905180" target="_blank" style="color:#86EFAC;font-weight:800;">+923360905180</a> &nbsp;•&nbsp; <b>✉️ Email:</b> syedali55582@gmail.com</div></div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;"><a href="https://wa.me/923360905180" target="_blank" class="share-btn wa" style="text-decoration:none;">💬 WhatsApp (+923360905180)</a><button class="green btn-xs" onclick="window._saasToggleRobotChat()">🤖 Live Support Chat</button></div>
+        </div>
       </div></div><span onclick="showSuperAdminLogin()" style="position:fixed;bottom:8px;right:10px;opacity:.08;cursor:pointer;z-index:9999;">•</span>`;
-    window._saasRenderCountryBoards(curCountry, activeKey);
-    syncRobotWidget();
+    window._saasRenderCountryBoards(curCountry, activeKey); syncRobotWidget();
   }
   window._saasRepaintLanding = () => paintSaasLanding(window._saasState.bootstrap);
 
   async function renderSaasLandingIfNeeded(forceReload = false) {
     if (!shouldShowSaasLanding()) return;
     let cached = null; try { cached = JSON.parse(localStorage.getItem('schoolhub_boot_cache') || 'null'); } catch (e) {}
-    if (!document.getElementById('saas-landing-page')) {
-      paintSaasLanding(cached || FALLBACK_BOOT);
-      document.documentElement.classList.remove('saas-preboot-landing');
-    }
+    if (!document.getElementById('saas-landing-page')) { paintSaasLanding(cached || FALLBACK_BOOT); document.documentElement.classList.remove('saas-preboot-landing'); }
     const boot = await fetchSaasBootstrap(forceReload || !window._saasState._loadedLive);
     if (boot && shouldShowSaasLanding()) paintSaasLanding(boot);
   }
 
   window._saasSwitchCountry = code => { window._saasState.selectedCountry = code; localStorage.setItem('schoolhub_visitor_country', code); const def = COUNTRY_PRESETS_UI.find(c => c.code === code)?.defSys || 'PK_BOARDS'; window._saasState.selectedPreset = def; window._saasRenderCountryBoards(code, def); };
   window._saasRenderCountryBoards = (cc, ak) => { const boot = window._saasState.bootstrap, pricing = boot?.pricing || FALLBACK_BOOT.pricing, templates = boot?.templates || FALLBACK_BOOT.templates, cb = document.getElementById('saas-board-chips'); if (cb) { let list = Object.entries(pricing); if (cc && cc !== 'ALL') { const f = list.filter(([k, p]) => cc === 'PK' ? k.startsWith('PK') : (cc === 'INTL' ? (k === 'CUSTOM' || k === 'PK_OLEVELS') : (p.country === cc || k === 'PK_OLEVELS'))); if (f.length) list = f; } cb.innerHTML = list.map(([k, p]) => `<span class="saas-chip ${k === ak ? 'active' : ''}" onclick="window._saasSelectPreset('${k}',this)">${esc(p.label)}</span>`).join(''); } window._saasRenderPresetPreview(ak, templates, pricing); };
-  window._saasSetCycle = (c, btn) => { window._saasState.cycle = c; paintSaasLanding(window._saasState.bootstrap); };
+  window._saasSetCycle = c => { window._saasState.cycle = c; paintSaasLanding(window._saasState.bootstrap); };
   window._saasSelectPreset = (k, el) => { window._saasState.selectedPreset = k; document.querySelectorAll('.saas-chip').forEach(c => c.classList.remove('active')); if (el) el.classList.add('active'); const b = window._saasState.bootstrap; window._saasRenderPresetPreview(k, b?.templates || FALLBACK_BOOT.templates, b?.pricing || FALLBACK_BOOT.pricing); };
-  window._saasRenderPresetPreview = (k, tpls, pricing) => { const box = document.getElementById('saas-preset-preview'), pe = document.getElementById('saas-price-display'), re = document.getElementById('saas-plan-region-label'), t = tpls[k] || {}, p = pricing[k] || {}, cy = window._saasState.cycle || 'monthly', amt = cy === 'yearly' ? (p.yearly_price || (p.price || 0) * 10) : (p.price || 0); if (pe) pe.innerHTML = `${esc(p.currency || t.currency || '$')} ${Number(amt).toLocaleString()} <span style="font-size:14px;font-weight:500;color:#CBD5E1;">/ ${cy === 'yearly' ? 'year' : 'month'}</span>`; if (re) re.textContent = p.label || k; if (box) box.innerHTML = `<div><b>Classes:</b> ${esc((t.classes || []).slice(0, 7).join(', '))}${(t.classes || []).length > 7 ? '...' : ''}</div><div style="margin-top:4px;"><b>Exams:</b> ${esc((t.exams || []).slice(0, 5).join(', '))}...</div><div style="margin-top:4px;"><b>Parent Key:</b> ${esc(t.id_label || 'Family ID')} • <b>Attendance:</b> ${esc((t.attendance_mode || 'daily').toUpperCase())} • <b>Currency:</b> ${esc(t.currency || '$')}</div><div style="margin-top:6px;color:#19472F;font-weight:700;">✏️ You can add your own custom Classes, Subjects & Exams anytime!</div>`; };
+  window._saasRenderPresetPreview = (k, tpls, pricing) => { const box = document.getElementById('saas-preset-preview'), pe = document.getElementById('saas-price-display'), re = document.getElementById('saas-plan-region-label'), t = tpls[k] || {}, p = pricing[k] || {}, cy = window._saasState.cycle || 'monthly', amt = calcAmtClient(p, cy); if (pe) pe.innerHTML = `${esc(p.currency || t.currency || '$')} ${Number(amt).toLocaleString()} <span style="font-size:14px;font-weight:500;color:#CBD5E1;">/ ${cy === 'yearly' ? 'year' : cy === '6months' ? '6 months' : 'month'}</span>`; if (re) re.textContent = p.label || k; if (box) box.innerHTML = `<div><b>Classes:</b> ${esc((t.classes || []).slice(0, 7).join(', '))}${(t.classes || []).length > 7 ? '...' : ''}</div><div style="margin-top:4px;"><b>Exams:</b> ${esc((t.exams || []).slice(0, 5).join(', '))}...</div><div style="margin-top:4px;"><b>Parent Key:</b> ${esc(t.id_label || 'Family ID')} • <b>Attendance:</b> ${esc((t.attendance_mode || 'daily').toUpperCase())} • <b>Currency:</b> ${esc(t.currency || '$')}</div><div style="margin-top:6px;color:#19472F;font-weight:700;">✏️ Add unlimited custom Classes, Subjects & Exams anytime!</div>`; };
 
-  window._saasOpenClientSignIn = () => { const ls = localStorage.getItem('schoolhub_last_slug') || ''; openModalBox(`<h3 style="margin-top:0;">🔐 Client School Portal</h3><p style="font-size:12.5px;color:#64748b;">Enter your School Portal ID (or open your Android App):</p><input id="saas-client-slug" class="custom-input" value="${esc(ls && ls !== 'demo' ? ls : '')}" placeholder="School Portal ID (e.g. alfajar)"><button class="green w-100" onclick="const s=($('#saas-client-slug').value||'').trim().toLowerCase()||'default';setSchoolSlug(s);location.href='/?school='+encodeURIComponent(s);">Open Portal →</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Cancel</button>`, '400px'); };
-  window._saasOpenCheckStatusModal = (prefillRef = '') => openModalBox(`<h3 style="margin-top:0;">🔍 Check Subscription & Get App</h3><p style="font-size:12.5px;color:#64748b;">Enter Reference Code (e.g. SF-XXXX) or Portal ID & Admin Password:</p><input id="chk-ref" class="custom-input" value="${esc(prefillRef)}" placeholder="Reference Code or Portal ID"><input id="chk-pass" type="password" class="custom-input" placeholder="Admin Password"><button class="green w-100" onclick="window._saasRunStatusCheck()">Check Status →</button><div id="chk-result" style="margin-top:12px;"></div><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Close</button>`, '440px');
-  window._saasRunStatusCheck = async () => { const ref_or_slug = $('#chk-ref').value.trim(), admin_pass = $('#chk-pass').value, box = $('#chk-result'); if (!ref_or_slug || !admin_pass) return toast('Fill both fields', 'error'); try { const r = await call('POST', '/saas/check-signup-status', { ref_or_slug, admin_pass }); if (r.status === 'pending') box.innerHTML = `<div class="msg info">⏳ Reference <b>${esc(r.ref_code)}</b> (${esc(r.name)}) is under verification.</div>`; else if (r.status === 'rejected') box.innerHTML = `<div class="msg lock">❌ Request ${esc(r.ref_code)} was declined.</div>`; else box.innerHTML = `<div class="doc-card" style="display:block;border-color:#16a34a;"><b style="color:#16a34a;">✅ Verified & Active — ${esc(r.name)}</b><div style="font-size:12.5px;margin:8px 0;"><div><b>Portal URL:</b> <a href="${esc(r.portal_url)}" target="_blank">${esc(r.portal_url)}</a></div><div><b>Admin Username:</b> <code>${esc(r.admin_user)}</code></div></div><div style="text-align:center;margin:10px 0;"><img src="${esc(r.qr_url)}" style="width:110px;height:110px;border:1px solid #C8A24A;border-radius:10px;padding:4px;background:#fff;"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;"><a href="${esc(r.portal_url)}" class="share-btn wa" style="text-decoration:none;">🔑 Login</a>${r.apk_ready ? `<a href="${esc(r.apk_url)}" target="_blank" class="share-btn copy" style="text-decoration:none;">⬇️ .APK</a>` : `<span class="badge leave">⏳ APK Building</span>`}<a href="${esc(r.qr_url)}?download=1" download="${esc(r.slug)}-app-qr.png" class="share-btn copy" style="text-decoration:none;">⬇️ QR PNG</a></div></div>`; } catch (e) {} };
+  window._saasOpenClientSignIn = () => { const ls = localStorage.getItem('schoolhub_last_slug') || ''; openModalBox(`<h3 style="margin-top:0;">🔐 Client School Portal</h3><p style="font-size:12.5px;color:#64748b;">Enter your School Portal ID (or open your Android App):</p><input id="saas-client-slug" class="custom-input" autocomplete="off" value="${esc(ls && ls !== 'demo' ? ls : '')}" placeholder="School Portal ID (e.g. alfajar)"><button class="green w-100" onclick="const s=($('#saas-client-slug').value||'').trim().toLowerCase()||'default';setSchoolSlug(s);location.href='/?school='+encodeURIComponent(s);">Open Portal →</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Cancel</button>`, '400px'); };
+  window._saasOpenCheckStatusModal = (prefillRef = '') => openModalBox(`<h3 style="margin-top:0;">🔍 Check Subscription & Get App</h3><p style="font-size:12.5px;color:#64748b;">Enter Reference Code (e.g. SF-XXXX) or Portal ID & Admin Password:</p><input id="chk-ref" name="chk_ref_x" class="custom-input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" value="${esc(prefillRef)}" placeholder="Reference Code or Portal ID"><input id="chk-pass" name="chk_pw_x" type="password" class="custom-input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Admin Password"><button class="green w-100" onclick="window._saasRunStatusCheck()">Check Status →</button><div id="chk-result" style="margin-top:12px;"></div><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Close</button>`, '440px');
+  window._saasRunStatusCheck = async () => { const ref_or_slug = $('#chk-ref').value.trim(), admin_pass = $('#chk-pass').value, box = $('#chk-result'); if (!ref_or_slug || !admin_pass) return toast('Fill both fields', 'error'); try { const r = await call('POST', '/saas/check-signup-status', { ref_or_slug, admin_pass }); if (r.status === 'pending') box.innerHTML = `<div class="msg info">⏳ Reference <b>${esc(r.ref_code)}</b> (${esc(r.name)}) is under verification.</div>`; else if (r.status === 'rejected') box.innerHTML = `<div class="msg lock">❌ Request ${esc(r.ref_code)} was declined.</div>`; else box.innerHTML = `<div class="doc-card" style="display:block;border-color:#16a34a;"><b style="color:#16a34a;">✅ Verified & Active — ${esc(r.name)}</b><div style="font-size:12.5px;margin:8px 0;"><div><b>Portal URL:</b> <a href="${esc(r.portal_url)}" target="_blank">${esc(r.portal_url)}</a></div><div><b>Admin Username:</b> <code>${esc(r.admin_user)}</code></div><div><b>Ref Code:</b> <code>${esc(r.ref_code)}</code></div></div><div style="text-align:center;margin:10px 0;"><img src="${esc(r.qr_url)}" style="width:110px;height:110px;border:1px solid #C8A24A;border-radius:10px;padding:4px;background:#fff;"></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;"><a href="${esc(r.portal_url)}" class="share-btn wa" style="text-decoration:none;">🔑 Login</a>${r.apk_ready ? `<a href="${esc(r.apk_url)}" target="_blank" class="share-btn copy" style="text-decoration:none;">⬇️ .APK</a>` : `<span class="badge leave">⏳ APK Building</span>`}<a href="${esc(r.qr_url)}?download=1" download="${esc(r.slug)}-app-qr.png" class="share-btn copy" style="text-decoration:none;">⬇️ QR PNG</a></div></div>`; } catch (e) {} };
   window._saasDemoLogin = async role => { try { toast(`Launching 1-Hour ${role} Demo...`, 'info'); const r = await call('POST', '/saas/demo-login', { role }); token = r.token; sess = { role: r.role, name: r.name, id: r.id, school: 'demo' }; setSchoolSlug('demo'); sessionStorage.setItem('token', token); sessionStorage.setItem('sess', JSON.stringify(sess)); sessionStorage.setItem('demo_expires_at', String(r.demoExpiresAt || (Date.now() + 3600000))); await loadBgLogo(); if (role !== 'Parent') await loadAllSubjects(); if (role === 'Admin') adminPanel(); else if (role === 'Teacher') teacherPanel(); else parentPanel(); showWelcomeAnimation(role, r.name); } catch (e) {} };
 
   window._saasOpenRegisterModal = async (mode = 'direct_buy') => {
     const boot = await fetchSaasBootstrap(true); if (mode === 'trial' && !boot?.free_trial_enabled) mode = 'direct_buy';
     const pricing = boot?.pricing || FALLBACK_BOOT.pricing, sel = window._saasState.selectedPreset || 'PK_BOARDS', cycle = window._saasState.cycle || 'monthly', isBuy = mode === 'direct_buy';
-    openModalBox(`<h3 style="margin-top:0;">${isBuy ? '💎 Subscribe & Create Your Branded App' : `⏳ Start ${boot?.trial_hours || 24}-Hour Free Trial`}</h3><div class="msg info" style="font-size:12px;">✨ Upload your school logo so your custom Android .APK builds with your branding!</div><div class="row" style="margin-bottom:0;"><div><label>Country & Board</label><select id="sreg-sys" class="custom-select" onchange="window._saasRefreshModalCheckout()">${Object.entries(pricing).map(([k, p]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>${isBuy ? `<div><label>Billing Plan</label><select id="sreg-cycle" class="custom-select" onchange="window._saasRefreshModalCheckout()"><option value="monthly" ${cycle === 'monthly' ? 'selected' : ''}>1 Month Plan</option><option value="yearly" ${cycle === 'yearly' ? 'selected' : ''}>1 Year Plan</option></select></div>` : ''}</div><input id="sreg-name" class="custom-input" placeholder="School / Academy Name" oninput="if(!$('#sreg-slug').dataset.ed)$('#sreg-slug').value=this.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')"><div class="row" style="margin-bottom:0;"><input id="sreg-slug" class="custom-input" placeholder="Portal ID (e.g. oakridge)" oninput="this.dataset.ed='1'"><div><label style="font-size:11px;margin-bottom:2px;">School Logo (App Icon)</label><input id="sreg-logo" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input m0" style="padding:7px;"></div></div><div class="row" style="margin-bottom:0;"><input id="sreg-phone" class="custom-input" placeholder="WhatsApp / Phone"><input id="sreg-email" class="custom-input" placeholder="Admin Email"></div><input id="sreg-aname" class="custom-input" placeholder="Principal / Admin Full Name"><div class="row" style="margin-bottom:0;"><input id="sreg-auser" class="custom-input" placeholder="Admin Username"><input id="sreg-apass" type="password" class="custom-input" placeholder="Admin Password (6+ chars)"></div>${isBuy ? `<div id="sreg-checkout-box" style="margin:10px 0;">Loading payment options...</div><div class="row" style="margin-bottom:0;"><select id="sreg-pay-method" class="custom-select" onchange="window._saasToggleProofReq()"><option>Transfer</option></select><input id="sreg-trx" class="custom-input" placeholder="Transaction ID / Reference #"></div><div id="sreg-proof-wrap"><label style="font-size:11.5px;">📸 Payment Screenshot (Required for Binance / EasyPaisa / JazzCash / Bank):</label><input id="sreg-proof" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input" style="padding:7px;"></div>` : ''}<div id="sreg-err" style="display:none;background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;padding:8px 12px;border-radius:10px;font-size:12.5px;margin-bottom:10px;"></div><button type="button" class="green w-100" onclick="window._saasSubmitRegister(this,'${mode}')">${isBuy ? '🔒 Submit for Verification & App Build' : '⏳ Launch Trial'}</button><button type="button" class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Cancel</button>`, '560px');
+    openModalBox(`<h3 style="margin-top:0;">${isBuy ? '💎 Subscribe & Create Your Branded App' : `⏳ Start ${boot?.trial_hours || 24}-Hour Free Trial`}</h3><div class="msg info" style="font-size:12px;">✨ Upload your school logo so your Android .APK builds with your branding!</div><div class="row" style="margin-bottom:0;"><div><label>Country & Board</label><select id="sreg-sys" class="custom-select" onchange="window._saasRefreshModalCheckout()">${Object.entries(pricing).map(([k, p]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></div>${isBuy ? `<div><label>Billing Plan</label><select id="sreg-cycle" class="custom-select" onchange="window._saasRefreshModalCheckout()"><option value="monthly" ${cycle === 'monthly' ? 'selected' : ''}>1 Month Plan</option><option value="6months" ${cycle === '6months' ? 'selected' : ''}>6 Months Plan</option><option value="yearly" ${cycle === 'yearly' ? 'selected' : ''}>1 Year Plan</option></select></div>` : ''}</div><input id="sreg-name" class="custom-input" autocomplete="off" placeholder="School / Academy Name" oninput="if(!$('#sreg-slug').dataset.ed)$('#sreg-slug').value=this.value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')"><div class="row" style="margin-bottom:0;"><input id="sreg-slug" class="custom-input" autocomplete="off" placeholder="Portal ID (e.g. oakridge)" oninput="this.dataset.ed='1'"><div><label style="font-size:11px;margin-bottom:2px;">School Logo (App Icon)</label><input id="sreg-logo" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input m0" style="padding:7px;"></div></div><div class="row" style="margin-bottom:0;"><input id="sreg-phone" class="custom-input" placeholder="WhatsApp / Phone"><input id="sreg-email" class="custom-input" placeholder="Admin Email"></div><input id="sreg-aname" class="custom-input" placeholder="Principal / Admin Full Name"><div class="row" style="margin-bottom:0;"><input id="sreg-auser" name="sr_u" class="custom-input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="Admin Username"><input id="sreg-apass" name="sr_p" type="password" class="custom-input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Admin Password (6+ chars)"></div>${isBuy ? `<div id="sreg-checkout-box" style="margin:10px 0;">Loading payment options...</div><div class="row" style="margin-bottom:0;"><select id="sreg-pay-method" class="custom-select" onchange="window._saasToggleProofReq()"><option>Transfer</option></select><input id="sreg-trx" class="custom-input" placeholder="Transaction ID / Reference #"></div><div id="sreg-proof-wrap"><label style="font-size:11.5px;">📸 Payment Screenshot (Required for Manual Payments):</label><input id="sreg-proof" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input" style="padding:7px;"></div>` : ''}<div id="sreg-err" style="display:none;background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;padding:8px 12px;border-radius:10px;font-size:12.5px;margin-bottom:10px;"></div><button type="button" class="green w-100" onclick="window._saasSubmitRegister(this,'${mode}')">${isBuy ? '🔒 Submit for Verification & App Build' : '⏳ Launch Trial'}</button><button type="button" class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Cancel</button>`, '560px');
     if (isBuy) window._saasRefreshModalCheckout();
   };
   window._saasToggleProofReq = () => { const pm = ($('#sreg-pay-method')?.value || '').toLowerCase(), w = $('#sreg-proof-wrap'); if (w) w.style.display = (pm.includes('polar') || pm.includes('paddle') || pm.includes('card')) ? 'none' : 'block'; };
-  window._saasRefreshModalCheckout = async () => { const sys = $('#sreg-sys')?.value || 'PK_BOARDS', cycle = $('#sreg-cycle')?.value || 'monthly', box = $('#sreg-checkout-box'), selPay = $('#sreg-pay-method'); if (!box) return; const d = await call('GET', `/saas/checkout-methods?system_type=${encodeURIComponent(sys)}`, undefined, true).catch(() => null); if (d) { box.innerHTML = buildDynamicMethodsHtml(d.methods, d.pricing, $('#sreg-slug')?.value || '', '', cycle); if (selPay) { const opts = [...(d.methods || []).map(m => m.title)]; if (d.checkout_mode !== 'manual' && (d.pricing?.polar_url || d.pricing?.polar_yearly_url)) opts.unshift('Card (Polar.sh Auto)'); if (d.checkout_mode !== 'manual' && (d.pricing?.paddle_url || d.pricing?.paddle_yearly_url)) opts.unshift('Card / PayPal (Paddle Auto)'); selPay.innerHTML = opts.map(o => `<option>${esc(o)}</option>`).join('') || '<option>Transfer</option>'; window._saasToggleProofReq(); } } };
+  window._saasRefreshModalCheckout = async () => { const sys = $('#sreg-sys')?.value || 'PK_BOARDS', cycle = $('#sreg-cycle')?.value || 'monthly', box = $('#sreg-checkout-box'), selPay = $('#sreg-pay-method'); if (!box) return; const d = await call('GET', `/saas/checkout-methods?system_type=${encodeURIComponent(sys)}`, undefined, true).catch(() => null); if (d) { box.innerHTML = buildDynamicMethodsHtml(d.methods, d.pricing, $('#sreg-slug')?.value || '', '', cycle); if (selPay) { const opts = [...(d.methods || []).map(m => m.title)]; if (d.checkout_mode !== 'manual' && (d.pricing?.polar_url || d.pricing?.polar_6m_url || d.pricing?.polar_yearly_url)) opts.unshift('Card (Polar.sh Auto)'); if (d.checkout_mode !== 'manual' && (d.pricing?.paddle_url || d.pricing?.paddle_6m_url || d.pricing?.paddle_yearly_url)) opts.unshift('Card / PayPal (Paddle Auto)'); selPay.innerHTML = opts.map(o => `<option>${esc(o)}</option>`).join('') || '<option>Transfer</option>'; window._saasToggleProofReq(); } } };
   function readLogoDataUrl(file) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = e => res(e.target.result); fr.onerror = () => rej(new Error('Failed to read image')); fr.readAsDataURL(file); }); }
+
+  window._saasDownloadSlip = (ref, slug, user, pass, url) => {
+    const txt = `SCHOOLFIELD CLOUD - SUBSCRIPTION & LOGIN DETAILS\n================================================\nReference Code: ${ref}\nPortal ID:      ${slug}\nPortal URL:     ${url}\nAdmin Username: ${user}\nAdmin Password: ${pass}\n================================================\nKeep this file safe to check your activation status anytime!`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); a.download = `SchoolField_${slug}_${ref}.txt`; document.body.appendChild(a); a.click(); a.remove();
+  };
 
   window._saasSubmitRegister = async (btn, mode = 'direct_buy') => {
     const errBox = $('#sreg-err'), showErr = msg => { if (errBox) { errBox.style.display = 'block'; errBox.textContent = '⚠️ ' + msg; } toast(msg, 'error'); };
@@ -1134,7 +1043,7 @@
       const file = $('#sreg-logo')?.files?.[0], pFile = $('#sreg-proof')?.files?.[0]; let logo = '', proof_image = '';
       if (file) { if (file.size > 3 * 1024 * 1024) return showErr('Logo under 3MB'); logo = await readLogoDataUrl(file); }
       const pay_method = $('#sreg-pay-method')?.value || '', pmLow = pay_method.toLowerCase(), isAuto = pmLow.includes('polar') || pmLow.includes('paddle') || pmLow.includes('card');
-      if (mode === 'direct_buy' && !isAuto && !pFile) return showErr('Payment Screenshot is required for Binance / EasyPaisa / JazzCash / Bank!');
+      if (mode === 'direct_buy' && !isAuto && !pFile) return showErr('Payment Screenshot is required!');
       if (pFile) { if (pFile.size > 3 * 1024 * 1024) return showErr('Screenshot under 3MB'); proof_image = await readLogoDataUrl(pFile); }
       const payload = { mode, billing_cycle: $('#sreg-cycle')?.value || 'monthly', system_type: $('#sreg-sys').value, name: $('#sreg-name').value.trim(), slug: $('#sreg-slug').value.trim(), phone: $('#sreg-phone').value.trim(), email: $('#sreg-email').value.trim(), logo, proof_image, admin_name: $('#sreg-aname').value.trim(), admin_user: $('#sreg-auser').value.trim(), admin_pass: $('#sreg-apass').value, pay_method, trx_id: $('#sreg-trx')?.value.trim() || '' };
       if (!payload.name || !payload.slug || !payload.admin_user || payload.admin_pass.length < 6) return showErr('Fill School Name, Portal ID, Username & 6+ char Password');
@@ -1142,8 +1051,9 @@
       btn.disabled = true; btn.textContent = '⏳ Securing Request...';
       const r = await call('POST', '/saas/register-school', payload);
       if (r.pendingVerification) {
+        try { localStorage.setItem('sh_last_ref', r.ref_code); } catch (e) {}
         const payHref = r.checkout_url ? (r.checkout_url + (r.checkout_url.includes('?') ? '&' : '?') + `metadata[school_slug]=${encodeURIComponent(r.slug)}&metadata[ref_code]=${encodeURIComponent(r.ref_code)}&metadata[billing_cycle]=${r.billing_cycle}`) : '';
-        openModalBox(`<div style="text-align:center;"><h2 style="color:#19472F;margin:0 0 8px;">⏳ Submitted for Payment Verification</h2><p style="font-size:13px;color:#64748b;">Your Cloud Portal & Branded Android APK unlock once verified. Please message our WhatsApp <b>+923360905180</b> for priority activation.</p><div style="background:#FAF5E8;border:1.5px solid #C8A24A;border-radius:12px;padding:12px;margin:12px 0;font-size:13px;"><div><b>Reference Code:</b> <code>${esc(r.ref_code)}</code></div><div><b>Portal ID:</b> <code>${esc(r.slug)}</code></div><div><b>Amount:</b> ${esc(r.currency)} ${r.amount} (${esc(r.billing_cycle)})</div></div>${payHref ? `<a href="${esc(payHref)}" target="_blank" class="share-btn wa" style="text-decoration:none;margin-bottom:10px;">💳 Complete Instant Checkout →</a>` : ''}<a href="https://wa.me/923360905180?text=${encodeURIComponent(`Hello SchoolField! I just paid for ${r.slug} (Ref: ${r.ref_code}). Please verify.`)}" target="_blank" class="share-btn wa" style="text-decoration:none;margin-bottom:10px;">💬 Chat on WhatsApp (+923360905180)</a><button class="green w-100" onclick="window._saasOpenCheckStatusModal('${esc(r.ref_code)}')">🔍 Check Activation Status & Download App</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Close</button></div>`, '460px');
+        openModalBox(`<div style="text-align:center;"><h2 style="color:#19472F;margin:0 0 8px;">⏳ Submitted for Payment Verification</h2><p style="font-size:13px;color:#64748b;">Save your Reference Code & Login details below! Please message WhatsApp <b>+923360905180</b> for priority activation.</p><div style="background:#FAF5E8;border:1.5px solid #C8A24A;border-radius:12px;padding:12px;margin:12px 0;font-size:13px;text-align:left;"><div><b>Reference Code:</b> <code>${esc(r.ref_code)}</code></div><div><b>Portal ID:</b> <code>${esc(r.slug)}</code></div><div><b>Admin Username:</b> <code>${esc(r.admin_user)}</code></div><div><b>Admin Password:</b> <code>${esc(r.admin_pass)}</code></div><div><b>Amount:</b> ${esc(r.currency)} ${r.amount} (${esc(r.billing_cycle)})</div></div><button class="btn-xs" style="margin-bottom:10px;" onclick="window._saasDownloadSlip('${esc(r.ref_code)}','${esc(r.slug)}','${esc(r.admin_user)}','${esc(r.admin_pass)}','${esc(r.portal_url)}')">⬇️ Download Login & Reference Slip (.txt)</button>${payHref ? `<br><a href="${esc(payHref)}" target="_blank" class="share-btn wa" style="text-decoration:none;margin-bottom:10px;">💳 Complete Instant Checkout →</a>` : ''}<br><a href="https://wa.me/923360905180?text=${encodeURIComponent(`Hello SchoolField! I just paid for ${r.slug} (Ref: ${r.ref_code}). Please verify.`)}" target="_blank" class="share-btn wa" style="text-decoration:none;margin-bottom:10px;">💬 Chat on WhatsApp (+923360905180)</a><button class="green w-100" onclick="window._saasOpenCheckStatusModal('${esc(r.ref_code)}')">🔍 Check Activation Status & Download App</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:8px;">Close</button></div>`, '480px');
         return;
       }
       $('.modal-overlay')?.remove(); token = r.token; sess = { role: 'Admin', name: r.name, id: r.id, school: r.school };
