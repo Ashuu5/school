@@ -60,18 +60,12 @@ module.exports = function registerSaasAddon(app, deps) {
     return dt.toISOString().slice(0, 10);
   }
   function calcNextDueDate(currentDueDate, planStatus, cycle) {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const cur = String(currentDueDate || '').slice(0, 10);
+    const todayStr = new Date().toISOString().slice(0, 10), cur = String(currentDueDate || '').slice(0, 10);
     const keepRem = (planStatus === 'paid' || planStatus === 'active') && cur && cur > todayStr;
     return addMonthsSafe(keepRem ? cur : todayStr, cycleMonths(cycle));
   }
   function cycleLabel(cycle) { return cycle === 'yearly' ? '1-Year Plan' : (cycle === '6months' ? '6-Month Plan' : `${MONTHS[new Date().getMonth()]}`); }
-  function calcPriceForCycle(priceInfo, cycle) {
-    const p = Number(priceInfo?.price) || 4000;
-    if (cycle === 'yearly') return Number(priceInfo?.yearly_price) || p * 10;
-    if (cycle === '6months') return Number(priceInfo?.six_month_price) || Math.round(p * 5.2);
-    return p;
-  }
+  function calcPriceForCycle(priceInfo, cycle) { const p = Number(priceInfo?.price) || 4000; if (cycle === 'yearly') return Number(priceInfo?.yearly_price) || p * 10; if (cycle === '6months') return Number(priceInfo?.six_month_price) || Math.round(p * 5.2); return p; }
 
   let saasInitDone = false;
   async function ensureSaasMaster() {
@@ -142,7 +136,6 @@ module.exports = function registerSaasAddon(app, deps) {
   async function setKv(k, v) { await ensureSaasMaster(); await masterDb.execute({ sql: 'INSERT OR REPLACE INTO saas_config(key,value) VALUES(?,?)', args: [k, String(v)] }); }
   function isSafeImageDataUrl(img) { if (!img) return true; const s = String(img).trim(); return s.length <= 4 * 1024 * 1024 && /^data:image\/(png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/i.test(s); }
 
-  // Pure Node crypto VAPID Web Push (Zero npm dependencies)
   function pad32(buf) { return buf.length >= 32 ? buf.slice(-32) : Buffer.concat([Buffer.alloc(32 - buf.length), buf]); }
   async function getVapidKeys() {
     const raw = await getKv('vapid_keys', '');
@@ -163,11 +156,8 @@ module.exports = function registerSaasAddon(app, deps) {
       for (const r of rows) {
         try {
           await masterDb.execute({ sql: 'UPDATE saas_push_subs SET last_title=?, last_body=?, last_url=? WHERE id=?', args: [String(title).slice(0, 120), String(body).slice(0, 220), String(url || '/'), r.id] });
-          const sub = JSON.parse(r.subscription || '{}');
-          if (!sub.endpoint) continue;
-          const aud = new URL(sub.endpoint).origin;
-          const hdr = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).toString('base64url');
-          const pld = Buffer.from(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'mailto:support@schoolfield.app' })).toString('base64url');
+          const sub = JSON.parse(r.subscription || '{}'); if (!sub.endpoint) continue;
+          const aud = new URL(sub.endpoint).origin, hdr = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).toString('base64url'), pld = Buffer.from(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'mailto:support@schoolfield.app' })).toString('base64url');
           const jwt = `${hdr}.${pld}.${crypto.sign('sha256', Buffer.from(`${hdr}.${pld}`), { key: keys.privatePem, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
           const resp = await fetch(sub.endpoint, { method: 'POST', headers: { TTL: '86400', 'Content-Length': '0', Authorization: `vapid t=${jwt}, k=${keys.publicKey}` } });
           if (resp.status === 404 || resp.status === 410) await masterDb.execute({ sql: 'DELETE FROM saas_push_subs WHERE id=?', args: [r.id] }).catch(() => {});
@@ -194,10 +184,12 @@ module.exports = function registerSaasAddon(app, deps) {
     await ensureSchoolSaasMeta(db);
     const tpl = SYSTEM_TEMPLATES[systemKey] || SYSTEM_TEMPLATES.PK_BOARDS;
     await db.execute({
-      sql: `UPDATE school SET name=COALESCE(NULLIF(?,''),name), grading=?, country=?, system_type=?, currency=?, id_label=?, login_key_type=?, attendance_mode=?, exams=?, weekend_days=? WHERE id=1`,
+      sql: `UPDATE school SET name=COALESCE(NULLIF(?,''),name), grading=?, country=?, system_type=?, currency=?, id_label=?, login_key_type=?, attendance_mode=?, exams=?, weekend_days=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`,
       args: [schoolName || '', JSON.stringify(tpl.grading), overrides.country || tpl.country, systemKey, overrides.currency || tpl.currency, overrides.id_label || tpl.id_label, overrides.login_key_type || tpl.login_key_type || 'family_id', overrides.attendance_mode || tpl.attendance_mode || 'daily', JSON.stringify(tpl.exams), tpl.weekend_days]
     });
     await db.execute("DELETE FROM custom_subjects WHERE class IN ('__CLASS__','__DEL_CLASS__')").catch(() => {});
+    await db.execute("DELETE FROM deleted_default_subjects").catch(() => {});
+    await db.execute("DELETE FROM renamed_default_subjects").catch(() => {});
     const PK_DEFAULTS = ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
     if (systemKey === 'PK_BOARDS') {
       await db.execute(`DELETE FROM custom_subjects WHERE class NOT IN (${PK_DEFAULTS.map(() => '?').join(',')})`, PK_DEFAULTS).catch(() => {});
@@ -252,11 +244,10 @@ module.exports = function registerSaasAddon(app, deps) {
     await initSchool(schoolDb, ps.name);
     await ensureSchoolSaasMeta(schoolDb);
     await schoolDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE user=?', args: [ps.admin_user, ps.admin_name || 'Head Admin', ps.admin_pass_hash, ps.admin_pass_enc || '', 'admin'] });
-    await schoolDb.execute({ sql: 'UPDATE school SET name=?, logo=?, phone=?, email=? WHERE id=1', args: [ps.name, ps.logo || '', ps.phone || '', ps.email || ''] });
+    await schoolDb.execute({ sql: 'UPDATE school SET name=?, logo=?, phone=?, email=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)', args: [ps.name, ps.logo || '', ps.phone || '', ps.email || ''] });
     await applyTemplateToSchoolDb(schoolDb, ps.system_type, ps.name, { currency: ps.currency || tpl.currency });
 
-    const todayStr = new Date().toISOString().slice(0, 10), cycle = ps.billing_cycle || 'monthly';
-    const nextDue = calcNextDueDate('', 'paid', cycle);
+    const todayStr = new Date().toISOString().slice(0, 10), cycle = ps.billing_cycle || 'monthly', nextDue = calcNextDueDate('', 'paid', cycle);
     await masterDb.execute({
       sql: `INSERT INTO super_schools(name,slug,ref_code,admin_user,admin_pass,db_name,db_url,db_token,status,phone,email,country,system_type,currency,monthly_fee,plan_status,plan_cycle,trial_ends_at,last_paid_date,next_due_date,apk_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       args: [ps.name, ps.slug, ps.ref_code || '', `reg_${ps.slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', ps.phone || '', ps.email || '', tpl.country, ps.system_type, ps.currency || tpl.currency, ps.amount, 'paid', cycle, '', todayStr, nextDue, 'none', new Date().toISOString()]
@@ -327,42 +318,38 @@ module.exports = function registerSaasAddon(app, deps) {
           } else if (cfg.auto_lock_expired && s.status !== 'locked') { await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] }); await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] }); summary.push(`Locked expired trial: ${s.slug}`); }
         }
       }
-      if (s.plan_status === 'paid' && cfg.auto_lock_expired && s.next_due_date && s.next_due_date < todayStr && s.status !== 'locked') { await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] }); await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] }); summary.push(`Locked overdue: ${s.slug}`); }
+      if (s.plan_status === 'unsubscribed' && s.next_due_date && s.next_due_date <= todayStr && s.status !== 'locked') {
+        await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] });
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] });
+        summary.push(`Unsubscribed & locked: ${s.slug}`);
+      } else if (s.plan_status === 'paid' && cfg.auto_lock_expired && s.next_due_date && s.next_due_date < todayStr && s.status !== 'locked') {
+        await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] });
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] });
+        summary.push(`Locked overdue: ${s.slug}`);
+      }
       try { await (await getSchoolClient(s)).execute({ sql: 'DELETE FROM notifications WHERE date < ?', args: [new Date(Date.now() - Math.max(7, Number(cfg.log_retention_days) || 30) * 86400000).toISOString()] }); } catch (e) {}
     }
     return { ok: 1, summary };
   }
 
-  // Push Notification Endpoints (Works even when app is closed)
   app.get('/api/saas/push/vapid-key', async (req, res) => { try { await ensureSaasMaster(); const k = await getVapidKeys(); res.json({ publicKey: k.publicKey }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.post('/api/saas/push/subscribe', auth(['Admin', 'Teacher', 'Parent', 'SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
       const sub = req.body?.subscription; if (!sub || !sub.endpoint) return res.status(400).json({ error: 'Invalid subscription' });
-      const subKey = crypto.createHash('sha256').update(String(sub.endpoint)).digest('hex').slice(0, 32);
-      const uKey = String(req.sess.cnic || req.sess.user || req.sess.id || '');
-      await masterDb.execute({
-        sql: `INSERT INTO saas_push_subs(sub_key,role,school_id,user_key,subscription,last_title,last_body,last_url,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(sub_key) DO UPDATE SET role=excluded.role, school_id=excluded.school_id, user_key=excluded.user_key, subscription=excluded.subscription`,
-        args: [subKey, req.sess.role, Number(req.sess.school_id || 0), uKey, JSON.stringify(sub), 'SchoolField Alerts', 'Notifications active!', '/', new Date().toISOString()]
-      });
+      const subKey = crypto.createHash('sha256').update(String(sub.endpoint)).digest('hex').slice(0, 32), uKey = String(req.sess.cnic || req.sess.user || req.sess.id || '');
+      await masterDb.execute({ sql: `INSERT INTO saas_push_subs(sub_key,role,school_id,user_key,subscription,last_title,last_body,last_url,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(sub_key) DO UPDATE SET role=excluded.role, school_id=excluded.school_id, user_key=excluded.user_key, subscription=excluded.subscription`, args: [subKey, req.sess.role, Number(req.sess.school_id || 0), uKey, JSON.stringify(sub), 'SchoolField Alerts', 'Notifications active!', '/', new Date().toISOString()] });
       res.json({ ok: 1, sub_key: subKey });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.get('/api/saas/push-latest', async (req, res) => {
-    try {
-      await ensureSaasMaster();
-      const k = String(req.query.k || '').trim(); if (!k) return res.json({ title: 'SchoolField Notification', body: 'You have a new message.', url: '/' });
-      const r = (await masterDb.execute({ sql: 'SELECT last_title, last_body, last_url FROM saas_push_subs WHERE sub_key=? LIMIT 1', args: [k] })).rows[0];
-      res.json({ title: r?.last_title || 'SchoolField Notification', body: r?.last_body || 'Open portal to view update.', url: r?.last_url || '/' });
-    } catch (e) { res.json({ title: 'SchoolField Notification', body: 'New update received.', url: '/' }); }
+    try { await ensureSaasMaster(); const k = String(req.query.k || '').trim(); if (!k) return res.json({ title: 'SchoolField Notification', body: 'New message received.', url: '/' }); const r = (await masterDb.execute({ sql: 'SELECT last_title, last_body, last_url FROM saas_push_subs WHERE sub_key=? LIMIT 1', args: [k] })).rows[0]; res.json({ title: r?.last_title || 'SchoolField Notification', body: r?.last_body || 'Open portal to view update.', url: r?.last_url || '/' }); } catch (e) { res.json({ title: 'SchoolField Notification', body: 'New update received.', url: '/' }); }
   });
   app.get('/api/saas/push-sw.js', (req, res) => {
-    res.setHeader('Content-Type', 'application/javascript');
-    res.setHeader('Service-Worker-Allowed', '/api/saas/push/');
-    res.send(`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('push',e=>{e.waitUntil((async()=>{let d={title:'SchoolField Support',body:'New chat notification received!',url:'/'};try{if(e.data)d=e.data.json();else{const sub=await self.registration.pushManager.getSubscription();if(sub){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));const k=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);const r=await fetch('/api/saas/push-latest?k='+k);if(r.ok)d=await r.json();}}}catch(err){}await self.registration.showNotification(d.title||'SchoolField',{body:d.body||'',icon:'/icon-192.png',badge:'/icon-192.png',vibrate:[200,100,200],tag:'sf-push-'+(d.title||'msg'),renotify:true,data:{url:d.url||'/'}});})());});self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus'in c)return c.focus();}if(clients.openWindow)return clients.openWindow(u);}));});`);
+    res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Service-Worker-Allowed', '/api/saas/push/');
+    res.send(`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('push',e=>{e.waitUntil((async()=>{let d={title:'SchoolField Alert',body:'New notification received!',url:'/'};try{if(e.data)d=e.data.json();else{const sub=await self.registration.pushManager.getSubscription();if(sub){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));const k=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);const r=await fetch('/api/saas/push-latest?k='+k);if(r.ok)d=await r.json();}}}catch(err){}await self.registration.showNotification(d.title||'SchoolField',{body:d.body||'',icon:'/icon-192.png',badge:'/icon-192.png',vibrate:[200,100,200],tag:'sf-push-'+(d.title||'msg'),renotify:true,data:{url:d.url||'/'}});})());});self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus'in c)return c.focus();}if(clients.openWindow)return clients.openWindow(u);}));});`);
   });
 
-  // Password Vault Sync (Captures verified passwords used at login or created/changed)
   app.post('/api/saas/vault-sync', auth(['Admin', 'Teacher']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
@@ -371,31 +358,26 @@ module.exports = function registerSaasAddon(app, deps) {
       const role = target_role === 'Teacher' ? 'Teacher' : (req.sess.role === 'Teacher' ? 'Teacher' : 'Admin');
       if (req.sess.role === 'Teacher' && role !== 'Teacher') return res.status(403).json({ error: 'Forbidden' });
       if (role === 'Admin') {
-        const u = String(target_user || req.sess.user || '').trim();
-        const r = (await req.db.execute({ sql: 'SELECT id, pass FROM admins WHERE LOWER(user)=LOWER(?) LIMIT 1', args: [u] })).rows[0];
+        const u = String(target_user || req.sess.user || '').trim(), r = (await req.db.execute({ sql: 'SELECT id, pass FROM admins WHERE LOWER(user)=LOWER(?) LIMIT 1', args: [u] })).rows[0];
         if (r && bcrypt.compareSync(String(plain_pass), r.pass)) await req.db.execute({ sql: 'UPDATE admins SET pass_enc=? WHERE id=?', args: [encPwd(String(plain_pass)), r.id] });
       } else {
         const u = String(target_user || req.sess.user || '').trim();
-        const r = req.sess.role === 'Teacher'
-          ? (await req.db.execute({ sql: 'SELECT id, pass FROM teachers WHERE id=? LIMIT 1', args: [req.sess.id] })).rows[0]
-          : (await req.db.execute({ sql: 'SELECT id, pass FROM teachers WHERE LOWER(email)=LOWER(?) OR LOWER(name)=LOWER(?) ORDER BY id DESC LIMIT 1', args: [u, u] })).rows[0];
+        const r = req.sess.role === 'Teacher' ? (await req.db.execute({ sql: 'SELECT id, pass FROM teachers WHERE id=? LIMIT 1', args: [req.sess.id] })).rows[0] : (await req.db.execute({ sql: 'SELECT id, pass FROM teachers WHERE LOWER(email)=LOWER(?) OR LOWER(name)=LOWER(?) ORDER BY id DESC LIMIT 1', args: [u, u] })).rows[0];
         if (r && bcrypt.compareSync(String(plain_pass), r.pass)) await req.db.execute({ sql: 'UPDATE teachers SET pass_enc=? WHERE id=?', args: [encPwd(String(plain_pass)), r.id] });
       }
       res.json({ ok: 1 });
     } catch (e) { res.json({ ok: 0 }); }
   });
 
-  // Full Teacher Management for Admin Search Modal
   app.get('/api/saas/admin-teacher-full/:id', auth(['Admin']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
-      const tid = Number(req.params.id);
-      const t = (await req.db.execute({ sql: 'SELECT * FROM teachers WHERE id=?', args: [tid] })).rows[0];
+      const tid = Number(req.params.id), t = (await req.db.execute({ sql: 'SELECT * FROM teachers WHERE id=?', args: [tid] })).rows[0];
       if (!t) return res.status(404).json({ error: 'Teacher not found' });
       const [salaries, attendance, activity] = await Promise.all([
-        req.db.execute({ sql: 'SELECT * FROM salaries WHERE teacher_id=? ORDER BY id DESC LIMIT 30', args: [tid] }).catch(() => ({ rows: [] })),
-        req.db.execute({ sql: 'SELECT * FROM teacher_attendance WHERE teacher_id=? ORDER BY date DESC LIMIT 40', args: [tid] }).catch(() => ({ rows: [] })),
-        req.db.execute({ sql: 'SELECT id, type, date, class, subject, student_name, updated_at FROM records WHERE teacher_id=? ORDER BY id DESC LIMIT 40', args: [tid] }).catch(() => ({ rows: [] }))
+        req.db.execute({ sql: 'SELECT * FROM salaries WHERE teacher_id=? ORDER BY id DESC LIMIT 50', args: [tid] }).catch(() => ({ rows: [] })),
+        req.db.execute({ sql: 'SELECT * FROM teacher_attendance WHERE teacher_id=? ORDER BY date DESC LIMIT 60', args: [tid] }).catch(() => ({ rows: [] })),
+        req.db.execute({ sql: 'SELECT id, type, date, class, subject, student_name, updated_at FROM records WHERE teacher_id=? ORDER BY id DESC LIMIT 120', args: [tid] }).catch(() => ({ rows: [] }))
       ]);
       const { pass, pass_enc, ...safeT } = t;
       res.json({ teacher: { ...safeT, pass_plain: decPwd(pass_enc) }, salaries: salaries.rows, attendance: attendance.rows, activity: activity.rows });
@@ -407,13 +389,34 @@ module.exports = function registerSaasAddon(app, deps) {
       const tid = Number(req.params.id), { name, email, phone, joining_date, active, new_pass } = req.body;
       const t = (await req.db.execute({ sql: 'SELECT * FROM teachers WHERE id=?', args: [tid] })).rows[0];
       if (!t) return res.status(404).json({ error: 'Teacher not found' });
-      await req.db.execute({
-        sql: 'UPDATE teachers SET name=COALESCE(?,name), email=COALESCE(?,email), phone=COALESCE(?,phone), joining_date=COALESCE(?,joining_date), active=COALESCE(?,active) WHERE id=?',
-        args: [name !== undefined ? String(name).trim() : null, email !== undefined ? String(email).trim() : null, phone !== undefined ? String(phone).trim() : null, joining_date !== undefined ? String(joining_date).trim() : null, active !== undefined ? (active ? 1 : 0) : null, tid]
+      await req.db.execute({ sql: 'UPDATE teachers SET name=COALESCE(?,name), email=COALESCE(?,email), phone=COALESCE(?,phone), joining_date=COALESCE(?,joining_date), active=COALESCE(?,active) WHERE id=?', args: [name !== undefined ? String(name).trim() : null, email !== undefined ? String(email).trim() : null, phone !== undefined ? String(phone).trim() : null, joining_date !== undefined ? String(joining_date).trim() : null, active !== undefined ? (active ? 1 : 0) : null, tid] });
+      if (new_pass && String(new_pass).length >= 4) await req.db.execute({ sql: 'UPDATE teachers SET pass=?, pass_enc=? WHERE id=?', args: [bcrypt.hashSync(String(new_pass), 10), encPwd(String(new_pass)), tid] });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/saas/admin-teacher/:id/pay-salary', auth(['Admin']), async (req, res) => {
+    try {
+      const tid = Number(req.params.id), { month, year, amount } = req.body;
+      if (!month || !year || !amount) return res.status(400).json({ error: 'Month, Year & Amount required' });
+      const t = (await req.db.execute({ sql: 'SELECT id, name FROM teachers WHERE id=?', args: [tid] })).rows[0];
+      if (!t) return res.status(404).json({ error: 'Teacher not found' });
+      const now = new Date().toISOString(), dt = now.slice(0, 10), actor = req.sess.name || req.sess.user || 'Admin';
+      await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,teacher_name,month,year,amount,date,paid_by) VALUES(?,?,?,?,?,?,?)', args: [t.id, t.name, String(month), String(year), String(amount), dt, actor] }).catch(async () => {
+        await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,month,year,amount,date,paid_by) VALUES(?,?,?,?,?,?)', args: [t.id, String(month), String(year), String(amount), dt, actor] });
       });
-      if (new_pass && String(new_pass).length >= 4) {
-        await req.db.execute({ sql: 'UPDATE teachers SET pass=?, pass_enc=? WHERE id=?', args: [bcrypt.hashSync(String(new_pass), 10), encPwd(String(new_pass)), tid] });
-      }
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/saas/admin-teacher/:id/attendance', auth(['Admin']), async (req, res) => {
+    try {
+      const tid = Number(req.params.id), { date, status = 'Present', note = '' } = req.body;
+      if (!date) return res.status(400).json({ error: 'Date required' });
+      const t = (await req.db.execute({ sql: 'SELECT id, name FROM teachers WHERE id=?', args: [tid] })).rows[0];
+      if (!t) return res.status(404).json({ error: 'Teacher not found' });
+      await req.db.execute({ sql: 'DELETE FROM teacher_attendance WHERE teacher_id=? AND date=?', args: [tid, date] }).catch(() => {});
+      await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,teacher_name,date,status,note) VALUES(?,?,?,?,?)', args: [t.id, t.name, date, status, String(note || '').trim()] }).catch(async () => {
+        await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,date,status,note) VALUES(?,?,?,?)', args: [t.id, date, status, String(note || '').trim()] });
+      });
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -464,11 +467,11 @@ module.exports = function registerSaasAddon(app, deps) {
       const schoolRow = requestedSlug ? await resolveSchool({ query: { school: requestedSlug }, headers: req.headers }) : await resolveSchool(req);
       const defaultRow = (await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1')).rows[0];
       let brandLogo = '';
-      if (defaultRow) { try { brandLogo = (await (await getSchoolClient(defaultRow)).execute('SELECT logo FROM school WHERE id=1')).rows[0]?.logo || ''; } catch (e) {} }
+      if (defaultRow) { try { brandLogo = (await (await getSchoolClient(defaultRow)).execute('SELECT logo FROM school ORDER BY id ASC LIMIT 1')).rows[0]?.logo || ''; } catch (e) {} }
       let schoolMeta = null;
       if (schoolRow) {
         const sdb = await getSchoolClient(schoolRow); await ensureSchoolSaasMeta(sdb);
-        const row = (await sdb.execute('SELECT country, system_type, currency, id_label, login_key_type, attendance_mode, period_count, result_template, voucher_template, stamp_image, signature_image, pc_hub_look, exams, weekend_days FROM school WHERE id=1')).rows[0] || {};
+        const row = (await sdb.execute('SELECT country, system_type, currency, id_label, login_key_type, attendance_mode, period_count, result_template, voucher_template, stamp_image, signature_image, pc_hub_look, exams, weekend_days FROM school ORDER BY id ASC LIMIT 1')).rows[0] || {};
         let exams = []; try { exams = JSON.parse(row.exams || '[]'); } catch (e) {}
         schoolMeta = {
           slug: schoolRow.slug, ref_code: schoolRow.ref_code || '', name: schoolRow.name, status: schoolRow.status, plan_status: schoolRow.plan_status || 'active', plan_cycle: schoolRow.plan_cycle || 'monthly',
@@ -495,10 +498,7 @@ module.exports = function registerSaasAddon(app, deps) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.get('/api/saas/checkout-methods', async (req, res) => {
-    try { const cfg = await getConfig(); res.json(filterMethodsForPrice(cfg, String(req.query.system_type || 'PK_BOARDS'))); }
-    catch (e) { res.status(500).json({ error: e.message }); }
-  });
+  app.get('/api/saas/checkout-methods', async (req, res) => { try { const cfg = await getConfig(); res.json(filterMethodsForPrice(cfg, String(req.query.system_type || 'PK_BOARDS'))); } catch (e) { res.status(500).json({ error: e.message }); } });
 
   app.get('/api/saas/admin-quick-search', auth(['Admin']), async (req, res) => {
     try {
@@ -546,12 +546,16 @@ module.exports = function registerSaasAddon(app, deps) {
       if (role === 'SuperAdmin') {
         const [uRows, pend1, pend2] = await Promise.all([
           masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })),
-          masterDb.execute("SELECT COUNT(*) c FROM pending_signups WHERE status='pending'").catch(() => ({ rows: [{ c: 0 }] })),
-          masterDb.execute("SELECT COUNT(*) c FROM payment_requests WHERE status='pending'").catch(() => ({ rows: [{ c: 0 }] }))
+          masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM pending_signups WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })),
+          masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM payment_requests WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] }))
         ]);
-        const latest = Number(uRows.rows[0]?.m || 0);
-        let latestMsg = null; if (latest) latestMsg = (await masterDb.execute({ sql: 'SELECT sender_name, school_name, message FROM saas_support_chats WHERE id=?', args: [latest] })).rows[0] || null;
-        return res.json({ unreadSupport: Number(uRows.rows[0]?.c || 0), latestSupportId: latest, latestMsg, pendingApprovals: Number(pend1.rows[0]?.c || 0) + Number(pend2.rows[0]?.c || 0) });
+        const latest = Number(uRows.rows[0]?.m || 0), latestSignupId = Number(pend1.rows[0]?.m || 0), latestRenewalId = Number(pend2.rows[0]?.m || 0);
+        let latestMsg = null, latestSignupText = '', latestRenewalText = '';
+        if (latest) latestMsg = (await masterDb.execute({ sql: 'SELECT sender_name, school_name, message FROM saas_support_chats WHERE id=?', args: [latest] })).rows[0] || null;
+        if (latestSignupId) { const ps = (await masterDb.execute({ sql: 'SELECT name, billing_cycle, currency, amount FROM pending_signups WHERE id=?', args: [latestSignupId] })).rows[0]; if (ps) latestSignupText = `${ps.name} (${ps.billing_cycle} • ${ps.currency} ${ps.amount})`; }
+        if (latestRenewalId) { const pr = (await masterDb.execute({ sql: 'SELECT school_name, billing_cycle, currency, amount FROM payment_requests WHERE id=?', args: [latestRenewalId] })).rows[0]; if (pr) latestRenewalText = `${pr.school_name} (${pr.billing_cycle} • ${pr.currency} ${pr.amount})`; }
+        const p1 = Number(pend1.rows[0]?.c || 0), p2 = Number(pend2.rows[0]?.c || 0);
+        return res.json({ unreadSupport: Number(uRows.rows[0]?.c || 0), latestSupportId: latest, latestMsg, pendingSignupsCount: p1, pendingRenewalsCount: p2, pendingApprovals: p1 + p2, latestSignupId, latestSignupText, latestRenewalId, latestRenewalText });
       }
       await ensureSchoolSaasMeta(req.db);
       let unreadChats = 0, latestChatId = 0, latestCompId = 0, openCompCount = 0, unreadSupport = 0, latestSupportId = 0, latestBroadcastId = 0, latestAlertText = '', latestCompText = '';
@@ -628,16 +632,12 @@ module.exports = function registerSaasAddon(app, deps) {
       if (req.sess.role === 'Admin') {
         if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 Message from School Admin`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
         if (room_type === 'admin_teacher' && tid) sendWebPushToTargets("role='Teacher' AND school_id=?", [req.sess.school_id], `💬 Message from School Admin`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
-      } else {
-        sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 Chat from ${sName}`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
-      }
+      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 Chat from ${sName}`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.get('/api/saas/visitor-chat', async (req, res) => {
-    try { await ensureSaasMaster(); const vk = String(req.query.visitor_key || '').trim(); if (!vk) return res.json([]); await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='SuperAdmin'", args: [vk] }).catch(() => {}); res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 80', args: [vk] })).rows); } catch (e) { res.json([]); }
-  });
+  app.get('/api/saas/visitor-chat', async (req, res) => { try { await ensureSaasMaster(); const vk = String(req.query.visitor_key || '').trim(); if (!vk) return res.json([]); await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='SuperAdmin'", args: [vk] }).catch(() => {}); res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 80', args: [vk] })).rows); } catch (e) { res.json([]); } });
   app.post('/api/saas/visitor-chat', async (req, res) => {
     if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests.' });
     try {
@@ -682,9 +682,7 @@ module.exports = function registerSaasAddon(app, deps) {
       if (req.sess.role === 'Admin') {
         if (sendOwnerEmail) sendOwnerEmail(`💬 Support Chat from ${sname} (${sslug})`, `<p><b>${req.sess.name || 'Admin'}</b>:<br>${msg}</p>`).catch(() => {});
         sendWebPushToTargets("role='SuperAdmin'", [], `🤖 Support Chat: ${sname}`, msg, '/').catch(() => {});
-      } else if (sid > 0) {
-        sendWebPushToTargets("role='Admin' AND school_id=?", [sid], `🤖 Support Reply`, msg, `/?school=${sslug}`).catch(() => {});
-      }
+      } else if (sid > 0) sendWebPushToTargets("role='Admin' AND school_id=?", [sid], `🤖 Support Reply`, msg, `/?school=${sslug}`).catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -721,17 +719,12 @@ module.exports = function registerSaasAddon(app, deps) {
   app.put('/api/saas/complaints/:id', auth(['Admin']), async (req, res) => { try { await ensureSchoolSaasMeta(req.db); await req.db.execute({ sql: 'UPDATE school_complaints SET status=?, response=?, responded_by=?, updated_at=? WHERE id=?', args: [req.body.status || 'Resolved', String(req.body.response || '').trim(), req.sess.name || req.sess.user || 'Admin', new Date().toISOString(), req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.delete('/api/saas/complaints/:id', auth(['Admin']), async (req, res) => { try { await ensureSchoolSaasMeta(req.db); await req.db.execute({ sql: 'DELETE FROM school_complaints WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
-  // SuperAdmin Universal Search Across ALL Schools, Admins, Teachers, Parents/Students, Pending Signups + Password Vault
   app.get('/api/saas/superadmin/global-search', auth(['SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
-      const rawQ = String(req.query.q || '').trim().toLowerCase();
-      if (!rawQ) return res.json({ schools: [], admins: [], teachers: [], students: [], pending: [] });
+      const rawQ = String(req.query.q || '').trim().toLowerCase(); if (!rawQ) return res.json({ schools: [], admins: [], teachers: [], students: [], pending: [] });
       const showAll = rawQ === 'all' || rawQ === '*';
-      const [allSchoolsRes, pendRes] = await Promise.all([
-        masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC'),
-        masterDb.execute('SELECT id, ref_code, name, slug, phone, email, admin_name, admin_user, admin_pass_enc, status FROM pending_signups ORDER BY id DESC LIMIT 60')
-      ]);
+      const [allSchoolsRes, pendRes] = await Promise.all([masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC'), masterDb.execute('SELECT id, ref_code, name, slug, phone, email, admin_name, admin_user, admin_pass_enc, status FROM pending_signups ORDER BY id DESC LIMIT 60')]);
       const allSchools = allSchoolsRes.rows;
       const schools = allSchools.filter(s => showAll || `${s.name} ${s.slug} ${s.phone} ${s.email} ${s.ref_code}`.toLowerCase().includes(rawQ)).map(s => ({ id: s.id, name: s.name, slug: s.slug, status: s.status, plan_status: s.plan_status, phone: s.phone, email: s.email, ref_code: s.ref_code }));
       const pending = pendRes.rows.map(p => ({ ...p, pass_plain: decPwd(p.admin_pass_enc) })).filter(p => showAll || `${p.name} ${p.slug} ${p.ref_code} ${p.admin_user} ${p.admin_name} ${p.phone} ${p.email} ${p.pass_plain}`.toLowerCase().includes(rawQ)).map(({ admin_pass_enc, ...rest }) => rest);
@@ -759,6 +752,38 @@ module.exports = function registerSaasAddon(app, deps) {
       if (role === 'Admin') await sdb.execute({ sql: 'UPDATE admins SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] });
       else if (role === 'Teacher') await sdb.execute({ sql: 'UPDATE teachers SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] });
       res.json({ ok: 1, pass_plain: new_pass });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  // SuperAdmin Manage School Subscription / Unsubscribe with Custom Date
+  app.post('/api/saas/superadmin/school/:id/subscription', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const { action, custom_date, lock_now, name, phone, email, monthly_fee, plan_cycle } = req.body, todayStr = new Date().toISOString().slice(0, 10);
+      if (action === 'unsubscribe') {
+        const expDate = (custom_date && /^\d{4}-\d{2}-\d{2}$/.test(custom_date)) ? custom_date : todayStr;
+        const shouldLock = !!lock_now || expDate <= todayStr;
+        await masterDb.execute({ sql: `UPDATE super_schools SET plan_status='unsubscribed', status=?, next_due_date=? WHERE id=?`, args: [shouldLock ? 'locked' : 'active', expDate, sid] });
+        if (shouldLock) await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [sid] }).catch(() => {});
+        return res.json({ ok: 1, message: shouldLock ? `🚫 Unsubscribed & Locked (${expDate})` : `📅 Unsubscribe scheduled for ${expDate}` });
+      }
+      if (action === 'set_date') {
+        if (!custom_date || !/^\d{4}-\d{2}-\d{2}$/.test(custom_date)) return res.status(400).json({ error: 'Valid YYYY-MM-DD date required' });
+        await masterDb.execute({ sql: `UPDATE super_schools SET next_due_date=? WHERE id=?`, args: [custom_date, sid] });
+        return res.json({ ok: 1, message: `📅 Expiry date set to ${custom_date}` });
+      }
+      if (action === 'activate') {
+        const expDate = (custom_date && /^\d{4}-\d{2}-\d{2}$/.test(custom_date)) ? custom_date : calcNextDueDate(sc.next_due_date, 'paid', plan_cycle || sc.plan_cycle || 'monthly');
+        await masterDb.execute({ sql: `UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, next_due_date=? WHERE id=?`, args: [plan_cycle || sc.plan_cycle || 'monthly', expDate, sid] });
+        return res.json({ ok: 1, message: `✅ Activated until ${expDate}` });
+      }
+      if (action === 'update_details') {
+        await masterDb.execute({ sql: `UPDATE super_schools SET name=COALESCE(NULLIF(?,''),name), phone=COALESCE(?,phone), email=COALESCE(?,email), monthly_fee=COALESCE(?,monthly_fee), plan_cycle=COALESCE(?,plan_cycle) WHERE id=?`, args: [name || '', phone !== undefined ? phone : null, email !== undefined ? email : null, monthly_fee !== undefined ? Number(monthly_fee) : null, plan_cycle || null, sid] });
+        return res.json({ ok: 1, message: '✅ School details updated!' });
+      }
+      res.status(400).json({ error: 'Invalid action' });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -812,7 +837,7 @@ module.exports = function registerSaasAddon(app, deps) {
         const refCode = 'SF-' + crypto.randomBytes(3).toString('hex').toUpperCase(), passHash = bcrypt.hashSync(String(admin_pass), 10), passEnc = encPwd(String(admin_pass));
         await masterDb.execute({ sql: `INSERT INTO pending_signups(ref_code,name,slug,system_type,country,currency,billing_cycle,amount,phone,email,logo,admin_name,admin_user,admin_pass_hash,admin_pass_enc,pay_method,trx_id,proof_image,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [refCode, name.trim(), slug, system_type, tpl.country, currency, cycle, serverAmount, (phone || '').trim(), (email || '').trim(), logo || '', (admin_name || 'Head Admin').trim(), admin_user.trim(), passHash, passEnc, pay_method || 'Manual Transfer', cleanTrx, proof_image || '', 'pending', new Date().toISOString()] });
         if (sendOwnerEmail) sendOwnerEmail(`💳 Pending Subscription (${refCode}): ${name.trim()}`, `<p>Ref: <b>${refCode}</b><br>School: <b>${name.trim()}</b> (${slug})<br>Plan: ${cycle} (${currency} ${serverAmount})<br>Method: ${pay_method}<br>Trx: <b>${cleanTrx || 'Auto'}</b></p>`).catch(() => {});
-        sendWebPushToTargets("role='SuperAdmin'", [], `💳 New Signup: ${name.trim()}`, `${cycle} • ${currency} ${serverAmount}`, '/').catch(() => {});
+        sendWebPushToTargets("role='SuperAdmin'", [], `🆕 Approval Needed: ${name.trim()}`, `${cycle} • ${currency} ${serverAmount} (${pay_method})`, '/').catch(() => {});
         const matchedPay = (cfg.custom_payments || []).find(m => m.enabled && m.title === pay_method && m.checkout_url);
         let autoUrl = matchedPay?.checkout_url || '';
         if (!autoUrl && pmLow.includes('polar')) autoUrl = (cycle === 'yearly' ? priceInfo.polar_yearly_url : cycle === '6months' ? priceInfo.polar_6m_url : priceInfo.polar_url) || '';
@@ -823,7 +848,7 @@ module.exports = function registerSaasAddon(app, deps) {
       const dbInfo = await provisionTursoDatabase(slug), schoolDb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
       await initSchool(schoolDb, name.trim()); await ensureSchoolSaasMeta(schoolDb);
       await schoolDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE user=?', args: [admin_user.trim(), (admin_name || 'Head Admin').trim(), bcrypt.hashSync(admin_pass, 10), encPwd(admin_pass), 'admin'] });
-      await schoolDb.execute({ sql: 'UPDATE school SET logo=?, phone=?, email=? WHERE id=1', args: [logo || '', (phone || '').trim(), (email || '').trim()] });
+      await schoolDb.execute({ sql: 'UPDATE school SET logo=?, phone=?, email=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)', args: [logo || '', (phone || '').trim(), (email || '').trim()] });
       await applyTemplateToSchoolDb(schoolDb, system_type, name.trim(), { currency });
       const trialEndsAt = new Date(Date.now() + Math.max(1, Number(cfg.trial_hours) || 24) * 3600 * 1000).toISOString(), refCode = 'TR-' + crypto.randomBytes(3).toString('hex').toUpperCase();
       await masterDb.execute({ sql: `INSERT INTO super_schools(name,slug,ref_code,admin_user,admin_pass,db_name,db_url,db_token,status,phone,email,country,system_type,currency,monthly_fee,plan_status,plan_cycle,trial_ends_at,next_due_date,apk_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [name.trim(), slug, refCode, `reg_${slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', (phone || '').trim(), (email || '').trim(), tpl.country, system_type, currency, serverAmount, 'trial', 'monthly', trialEndsAt, trialEndsAt.slice(0, 10), 'none', new Date().toISOString()] });
@@ -845,9 +870,12 @@ module.exports = function registerSaasAddon(app, deps) {
       if (ps.status === 'rejected') return res.json({ status: 'rejected', ref_code: ps.ref_code });
       if (ps.status !== 'approved') return res.json({ status: 'pending', ref_code: ps.ref_code, slug: ps.slug, name: ps.name });
       const cfg = await getConfig(), portalBase = resolvePlatformUrl(req, cfg), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [ps.approved_school_id] })).rows[0];
-      let apkReady = false;
-      if (sc) { const rel = await checkApkReleaseReady(sc.slug); if (rel) { apkReady = true; if (sc.apk_status !== 'ready') await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='ready' WHERE id=?", args: [sc.id] }); } }
-      res.json({ status: 'approved', ref_code: ps.ref_code, slug: ps.slug, name: ps.name, admin_user: ps.admin_user, plan_cycle: ps.billing_cycle, portal_url: `${portalBase}/?school=${encodeURIComponent(ps.slug)}`, apk_url: `${portalBase}/api/apk/${encodeURIComponent(ps.slug)}`, apk_ready: apkReady, qr_url: `${portalBase}/api/saas/qr/${encodeURIComponent(ps.slug)}` });
+      let apkReady = false, loginToken = '', admId = 1, admName = ps.admin_name || 'Head Admin';
+      if (sc) {
+        const rel = await checkApkReleaseReady(sc.slug); if (rel) { apkReady = true; if (sc.apk_status !== 'ready') await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='ready' WHERE id=?", args: [sc.id] }); }
+        try { const sdb = await getSchoolClient(sc), adm = (await sdb.execute('SELECT id, user, name FROM admins ORDER BY id ASC LIMIT 1')).rows[0]; if (adm) { admId = adm.id; admName = adm.name || admName; loginToken = await createSession({ role: 'Admin', school_id: sc.id, school_slug: sc.slug, user_id: adm.id, user_key: adm.user, name: admName }); } } catch (e) {}
+      }
+      res.json({ status: 'approved', ref_code: ps.ref_code, slug: ps.slug, name: ps.name, admin_user: ps.admin_user, plan_cycle: ps.billing_cycle, token: loginToken, role: 'Admin', admin_name: admName, id: admId, school: ps.slug, portal_url: `${portalBase}/?school=${encodeURIComponent(ps.slug)}`, apk_url: `${portalBase}/api/apk/${encodeURIComponent(ps.slug)}`, apk_ready: apkReady, qr_url: `${portalBase}/api/saas/qr/${encodeURIComponent(ps.slug)}` });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -861,7 +889,7 @@ module.exports = function registerSaasAddon(app, deps) {
         await applyTemplateToSchoolDb(req.db, system_type, '', { currency, id_label, login_key_type, attendance_mode });
         if (req.sess.school_id) await masterDb.execute({ sql: 'UPDATE super_schools SET country=?, system_type=?, currency=? WHERE id=?', args: [tpl.country, system_type, currency || tpl.currency, req.sess.school_id] }).catch(() => {});
       } else await req.db.execute({
-        sql: `UPDATE school SET currency=COALESCE(?,currency), id_label=COALESCE(?,id_label), login_key_type=COALESCE(?,login_key_type), attendance_mode=COALESCE(?,attendance_mode), period_count=COALESCE(?,period_count), result_template=COALESCE(?,result_template), voucher_template=COALESCE(?,voucher_template), stamp_image=COALESCE(?,stamp_image), signature_image=COALESCE(?,signature_image), pc_hub_look=COALESCE(?,pc_hub_look), exams=COALESCE(?,exams) WHERE id=1`,
+        sql: `UPDATE school SET currency=COALESCE(?,currency), id_label=COALESCE(?,id_label), login_key_type=COALESCE(?,login_key_type), attendance_mode=COALESCE(?,attendance_mode), period_count=COALESCE(?,period_count), result_template=COALESCE(?,result_template), voucher_template=COALESCE(?,voucher_template), stamp_image=COALESCE(?,stamp_image), signature_image=COALESCE(?,signature_image), pc_hub_look=COALESCE(?,pc_hub_look), exams=COALESCE(?,exams) WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`,
         args: [currency || null, id_label || null, login_key_type || null, attendance_mode || null, period_count ? Number(period_count) : null, result_template || null, voucher_template || null, stamp_image !== undefined ? stamp_image : null, signature_image !== undefined ? signature_image : null, pc_hub_look || null, Array.isArray(exams) ? JSON.stringify(exams) : null]
       });
       res.json({ ok: 1 });
@@ -879,7 +907,7 @@ module.exports = function registerSaasAddon(app, deps) {
         masterDb.execute({ sql: 'SELECT id, month, year, amount, paid_date, method, note, next_due_after FROM school_payments WHERE school_id=? ORDER BY id DESC LIMIT 50', args: [sc.id] }),
         masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1')
       ]);
-      let brandLogo = ''; if (defRow.rows[0]) { try { brandLogo = (await (await getSchoolClient(defRow.rows[0])).execute('SELECT logo FROM school WHERE id=1')).rows[0]?.logo || ''; } catch (e) {} }
+      let brandLogo = ''; if (defRow.rows[0]) { try { brandLogo = (await (await getSchoolClient(defRow.rows[0])).execute('SELECT logo FROM school ORDER BY id ASC LIMIT 1')).rows[0]?.logo || ''; } catch (e) {} }
       const sysKey = sc.system_type || 'PK_BOARDS', filtered = filterMethodsForPrice(cfg, sysKey);
       res.json({ brandLogo, school: { id: sc.id, name: sc.name, slug: sc.slug, ref_code: sc.ref_code || '', plan_status: sc.plan_status || 'active', plan_cycle: sc.plan_cycle || 'monthly', trial_ends_at: sc.trial_ends_at || '', next_due_date: sc.next_due_date || '', monthly_fee: sc.monthly_fee || filtered.priceInfo.price, currency: sc.currency || filtered.priceInfo.currency, country: sc.country || 'PK', system_type: sysKey }, apk: { status: apkStatus, downloadUrl: apkUrl, qrDownloadUrl: `${qrUrl}?download=1`, qrPreviewUrl: qrUrl }, pricing: filtered.priceInfo, mode: filtered.mode, methods: filtered.methods, requests: reqs.rows, paidHistory: officialPayments.rows });
     } catch (e) { res.status(500).json({ error: e.message }); }
@@ -896,7 +924,7 @@ module.exports = function registerSaasAddon(app, deps) {
       const sc = req.school, priceInfo = cfg.pricing[sc.system_type || 'PK_BOARDS'] || cfg.pricing.CUSTOM, cycle = ['monthly', '6months', 'yearly'].includes(billing_cycle) ? billing_cycle : 'monthly', serverAmt = calcPriceForCycle(priceInfo, cycle);
       await masterDb.execute({ sql: 'INSERT INTO payment_requests(school_id,school_name,school_slug,country,system_type,billing_cycle,amount,currency,method,trx_id,proof_image,note,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [sc.id, sc.name, sc.slug, sc.country || 'PK', sc.system_type || 'PK_BOARDS', cycle, serverAmt, priceInfo.currency || sc.currency || 'Rs.', method || 'Payment', cleanTrx, proof_image || '', String(note || '').trim(), 'pending', new Date().toISOString()] });
       if (sendOwnerEmail) sendOwnerEmail(`💳 Renewal Payment (${cycle}): ${sc.name}`, `<p>School: <b>${sc.name}</b><br>Plan: ${cycle}<br>Method: ${method}<br>Trx: <b>${cleanTrx}</b></p>`).catch(() => {});
-      sendWebPushToTargets("role='SuperAdmin'", [], `💳 Renewal: ${sc.name}`, `${cycle} • ${priceInfo.currency || sc.currency} ${serverAmt}`, '/').catch(() => {});
+      sendWebPushToTargets("role='SuperAdmin'", [], `💳 Renewal Approval: ${sc.name}`, `${cycle} • ${priceInfo.currency || sc.currency} ${serverAmt}`, '/').catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -971,7 +999,7 @@ module.exports = function registerSaasAddon(app, deps) {
       const scRes = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [req.params.id] }); if (!scRes.rows.length) return res.status(404).json({ error: 'Not found' });
       const school = scRes.rows[0], sdb = await getSchoolClient(school); await ensureSchoolSaasMeta(sdb);
       const [admins, teachers, students, fees, payHistory] = await Promise.all([sdb.execute('SELECT id, user, name, status, pass_enc FROM admins'), sdb.execute('SELECT id, name, email, phone, joining_date, pass_enc FROM teachers ORDER BY name'), sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, joining_date, portalLocked FROM students ORDER BY class, name'), sdb.execute('SELECT * FROM fees ORDER BY id DESC LIMIT 100'), masterDb.execute({ sql: 'SELECT * FROM school_payments WHERE school_id=? ORDER BY id DESC', args: [school.id] })]);
-      res.json({ school: { id: school.id, name: school.name, slug: school.slug, ref_code: school.ref_code || '', status: school.status, phone: school.phone, email: school.email, country: school.country, system_type: school.system_type, currency: school.currency, plan_status: school.plan_status, plan_cycle: school.plan_cycle, trial_ends_at: school.trial_ends_at, next_due_date: school.next_due_date, last_paid_date: school.last_paid_date, apk_status: school.apk_status }, admins: admins.rows.map(a => ({ ...a, pass_plain: decPwd(a.pass_enc) })), teachers: teachers.rows.map(t => ({ ...t, pass_plain: decPwd(t.pass_enc) })), students: students.rows, fees: fees.rows, billingHistory: payHistory.rows });
+      res.json({ school: { id: school.id, name: school.name, slug: school.slug, ref_code: school.ref_code || '', status: school.status, phone: school.phone, email: school.email, country: school.country, system_type: school.system_type, currency: school.currency, monthly_fee: school.monthly_fee, plan_status: school.plan_status, plan_cycle: school.plan_cycle, trial_ends_at: school.trial_ends_at, next_due_date: school.next_due_date, last_paid_date: school.last_paid_date, apk_status: school.apk_status }, admins: admins.rows.map(a => ({ ...a, pass_plain: decPwd(a.pass_enc) })), teachers: teachers.rows.map(t => ({ ...t, pass_plain: decPwd(t.pass_enc) })), students: students.rows, fees: fees.rows, billingHistory: payHistory.rows });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -995,4 +1023,4 @@ module.exports = function registerSaasAddon(app, deps) {
   app.post('/api/saas/superadmin/payments/:id/reject', auth(['SuperAdmin']), async (req, res) => { try { await masterDb.execute({ sql: "UPDATE payment_requests SET status='rejected', reviewed_at=? WHERE id=?", args: [new Date().toISOString(), req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.post('/api/saas/superadmin/school/:id/build-apk', auth(['SuperAdmin']), async (req, res) => { try { const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [req.params.id] }); if (!r.rows.length) return res.status(404).json({ error: 'Not found' }); const info = await triggerGithubApkBuild(r.rows[0], req); res.json({ ok: 1, message: `APK Build started for "${r.rows[0].slug}" (${info.portalUrl})!` }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.post('/api/saas/superadmin/run-cleanup', auth(['SuperAdmin']), async (req, res) => { try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
-};
+};      
