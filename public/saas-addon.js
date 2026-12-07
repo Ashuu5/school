@@ -76,7 +76,7 @@
 
   function urlBase64ToUint8Array(b64) { const p = '='.repeat((4 - b64.length % 4) % 4), r = atob((b64 + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); }
   function getNotifLabel() { if (!('Notification' in window)) return '🔕 Not Supported'; if (Notification.permission === 'granted') return '🔔 Alerts ON'; if (Notification.permission === 'denied') return '🚫 Alerts Blocked'; return '🔔 Enable Alerts'; }
-  function refreshNotifButtons() { const lbl = getNotifLabel(); document.querySelectorAll('[data-saas-notif-btn="1"]').forEach(b => { b.textContent = lbl; }); }
+  function refreshNotifButtons() { const lbl = getNotifLabel(); document.querySelectorAll('[data-saas-notif-btn="1"]').forEach(b => { if (b.textContent !== lbl) b.textContent = lbl; }); }
   async function subscribePushInBackground(silent = true) {
     try {
       if (!token || !sess || !('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
@@ -570,7 +570,7 @@
     addM('data-sa-media', '🎬 Landing Media (Video/Img)', 'SaasMedia');
     addM('data-sa-boards', '📚 Boards & Default Test', 'SaasBoards');
     addSidebarNotifBtn(menu);
-    subscribePushInBackground(true);
+    if (!window._shSaPushDone) { window._shSaPushDone = true; subscribePushInBackground(true); }
     document.querySelectorAll('#sa-body table tr').forEach(tr => {
       const delBtn = tr.querySelector('button[onclick*="toggleSchoolStatus"]');
       if (delBtn && !tr.querySelector('[data-sa-apk-btn="1"]')) {
