@@ -186,6 +186,19 @@ module.exports = function registerSaasAddon(app, deps) {
     try { await triggerGithubApkBuild(sc, req); return ' & APK Build started!'; } catch (err) { return ` (${err.message})`; }
   }
 
+  async function syncSchoolStateFromPlans(sid, fallbackDue = '') {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const rem = (await masterDb.execute({ sql: "SELECT id, next_due_after FROM school_payments WHERE school_id=? AND COALESCE(status,'active')='active' ORDER BY next_due_after DESC, id DESC", args: [sid] })).rows;
+    const maxRemDue = rem.find(r => r.next_due_after)?.next_due_after ? String(rem.find(r => r.next_due_after).next_due_after).slice(0, 10) : '';
+    if (maxRemDue && maxRemDue >= todayStr) {
+      await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', next_due_date=? WHERE id=?", args: [maxRemDue, sid] });
+      return { active: true, next_due_date: maxRemDue };
+    }
+    const endDue = maxRemDue || fallbackDue || '';
+    if (endDue) await masterDb.execute({ sql: "UPDATE super_schools SET next_due_date=? WHERE id=?", args: [endDue, sid] });
+    return { active: false, next_due_date: endDue };
+  }
+
   async function provisionApprovedPendingSignup(ps, req) {
     const cfg = await getConfig(), tpl = SYSTEM_TEMPLATES[ps.system_type] || SYSTEM_TEMPLATES.PK_BOARDS, todayStr = new Date().toISOString().slice(0, 10), cycle = ps.billing_cycle || 'monthly';
     const existing = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?) LIMIT 1', args: [ps.slug] })).rows[0];
@@ -277,6 +290,36 @@ module.exports = function registerSaasAddon(app, deps) {
     }
     return { ok: 1, summary };
   }
+
+  app.get('/api/saas/apk-pending-alerts', async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      res.setHeader('Cache-Control', 'no-store');
+      const slug = String(req.query.school || 'default').trim().toLowerCase(), role = String(req.query.role || '').trim(), userKey = String(req.query.user_key || '').trim();
+      const sc = await resolveSchool({ query: { school: slug }, headers: req.headers });
+      if (!sc || !role) return res.json({ alerts: [] });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      const alerts = [];
+      if (role === 'Parent' && userKey) {
+        const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message, created_at FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [userKey] }).catch(() => ({ rows: [] }))).rows;
+        ch.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+      } else if (role === 'Teacher' && userKey) {
+        const tc = (await sdb.execute({ sql: 'SELECT id FROM teachers WHERE id=? OR LOWER(email)=LOWER(?) LIMIT 1', args: [Number(userKey) || 0, userKey] }).catch(() => ({ rows: [] }))).rows[0];
+        if (tc) {
+          const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [tc.id] }).catch(() => ({ rows: [] }))).rows;
+          ch.forEach(c => alerts.push({ id: `tc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+        }
+      } else if (role === 'Admin') {
+        const [ch, sup] = await Promise.all([
+          sdb.execute("SELECT id, sender_name, message FROM school_chats WHERE sender_role!='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] })),
+          masterDb.execute({ sql: "SELECT id, sender_name, message FROM saas_support_chats WHERE school_id=? AND sender_role='SuperAdmin' AND is_read=0 ORDER BY id DESC LIMIT 2", args: [sc.id] }).catch(() => ({ rows: [] }))
+        ]);
+        ch.rows.forEach(c => alerts.push({ id: `ac_${c.id}`, title: `💬 ${c.sender_name}`, body: c.message, url: `/?school=${sc.slug}` }));
+        sup.rows.forEach(s => alerts.push({ id: `as_${s.id}`, title: '🤖 SchoolField Support', body: s.message, url: `/?school=${sc.slug}` }));
+      }
+      res.json({ alerts });
+    } catch (e) { res.json({ alerts: [] }); }
+  });
 
   app.get('/api/saas/push/vapid-key', async (req, res) => { try { await ensureSaasMaster(); const k = await getVapidKeys(); res.json({ publicKey: k.publicKey }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.post('/api/saas/push/subscribe', auth(['Admin', 'Teacher', 'Parent', 'SuperAdmin']), async (req, res) => {
@@ -699,23 +742,53 @@ module.exports = function registerSaasAddon(app, deps) {
       if (!plan) return res.status(404).json({ error: 'Bought plan not found' });
       if (plan.pstatus === 'unsubscribed') return res.json({ ok: 1, message: 'Plan already unsubscribed.' });
       await masterDb.execute({ sql: "UPDATE school_payments SET status='unsubscribed' WHERE id=?", args: [pid] });
-      const rem = (await masterDb.execute({ sql: "SELECT id, next_due_after FROM school_payments WHERE school_id=? AND COALESCE(status,'active')='active' ORDER BY next_due_after DESC, id DESC", args: [sid] })).rows;
-      const maxRemDue = rem.find(r => r.next_due_after)?.next_due_after ? String(rem.find(r => r.next_due_after).next_due_after).slice(0, 10) : '';
+      const synced = await syncSchoolStateFromPlans(sid, todayStr);
       const planDue = String(plan.next_due_after || '').slice(0, 10);
       const wasPlanRunning = !!(planDue && planDue >= todayStr) || (!planDue && sc.plan_status === 'paid');
-      if (maxRemDue && maxRemDue >= todayStr) {
-        await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', next_due_date=? WHERE id=?", args: [maxRemDue, sid] });
-        sendWebPushToTargets("role='Admin' AND school_id=?", [sid], '📋 Plan Updated by SchoolField', `One plan was unsubscribed. Another bought plan remains active until ${maxRemDue}.`, `/?school=${sc.slug}`).catch(() => {});
-        return res.json({ ok: 1, locked: false, next_due_date: maxRemDue, message: `🚫 Plan #${pid} unsubscribed! Another bought plan is active until ${maxRemDue}.` });
+      if (synced.active) {
+        sendWebPushToTargets("role='Admin' AND school_id=?", [sid], '📋 Plan Updated by SchoolField', `One plan was unsubscribed. Another bought plan remains active until ${synced.next_due_date}.`, `/?school=${sc.slug}`).catch(() => {});
+        return res.json({ ok: 1, locked: false, next_due_date: synced.next_due_date, message: `🚫 Plan #${pid} unsubscribed! Another bought plan is active until ${synced.next_due_date}.` });
       }
       if (wasPlanRunning) {
-        const endedDue = maxRemDue || todayStr;
+        const endedDue = synced.next_due_date || todayStr;
         await masterDb.execute({ sql: "UPDATE super_schools SET status='locked', plan_status='unsubscribed', next_due_date=? WHERE id=?", args: [endedDue, sid] });
         await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [sid] }).catch(() => {});
         return res.json({ ok: 1, locked: true, next_due_date: endedDue, message: `🚫 Active plan #${pid} unsubscribed & school locked! (Date ended on ${endedDue})` });
       }
-      await masterDb.execute({ sql: "UPDATE super_schools SET plan_status='unsubscribed', next_due_date=COALESCE(NULLIF(?,''),next_due_date) WHERE id=?", args: [maxRemDue, sid] });
-      return res.json({ ok: 1, locked: false, message: `🚫 Past plan #${pid} unsubscribed (not currently running, lock status kept as-is).` });
+      await masterDb.execute({ sql: "UPDATE super_schools SET plan_status='unsubscribed' WHERE id=?", args: [sid] });
+      return res.json({ ok: 1, locked: false, message: `🚫 Past plan #${pid} unsubscribed (school lock status kept as-is).` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/school/:id/plan/:planId/reactivate', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), pid = Number(req.params.planId);
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const plan = (await masterDb.execute({ sql: 'SELECT * FROM school_payments WHERE id=? AND school_id=?', args: [pid, sid] })).rows[0];
+      if (!plan) return res.status(404).json({ error: 'Bought plan not found' });
+      await masterDb.execute({ sql: "UPDATE school_payments SET status='active' WHERE id=?", args: [pid] });
+      const synced = await syncSchoolStateFromPlans(sid, String(plan.next_due_after || '').slice(0, 10));
+      if (synced.active) {
+        sendWebPushToTargets("role='Admin' AND school_id=?", [sid], '✅ Plan Reactivated by SchoolField', `Your plan is active again until ${synced.next_due_date}.`, `/?school=${sc.slug}`).catch(() => {});
+        return res.json({ ok: 1, active: true, message: `✅ Plan #${pid} reactivated! School active until ${synced.next_due_date}.` });
+      }
+      return res.json({ ok: 1, active: false, message: `✅ Plan #${pid} marked active (End date ${synced.next_due_date || '-'} is in the past; edit dates if needed).` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.put('/api/saas/superadmin/school/:id/plan/:planId/dates', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), pid = Number(req.params.planId);
+      const paid_date = String(req.body?.paid_date || '').trim(), next_due_after = String(req.body?.next_due_after || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(paid_date) || !/^\d{4}-\d{2}-\d{2}$/.test(next_due_after)) return res.status(400).json({ error: 'Valid YYYY-MM-DD Start & End dates required' });
+      const plan = (await masterDb.execute({ sql: 'SELECT * FROM school_payments WHERE id=? AND school_id=?', args: [pid, sid] })).rows[0];
+      if (!plan) return res.status(404).json({ error: 'Bought plan not found' });
+      await masterDb.execute({ sql: 'UPDATE school_payments SET paid_date=?, next_due_after=? WHERE id=?', args: [paid_date, next_due_after, pid] });
+      const synced = await syncSchoolStateFromPlans(sid, next_due_after);
+      res.json({ ok: 1, message: `📅 Plan #${pid} dates updated (${paid_date} → ${next_due_after})${synced.active ? ` • School active until ${synced.next_due_date}` : ''}` });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
