@@ -976,8 +976,11 @@ window._saasSubmitRegister=async(btn,mode='direct_buy')=>{
   }catch(e){showErr((e&&e.error)||(e&&e.message)||'Submission failed');btn.disabled=false;btn.textContent=mode==='direct_buy'?'🔒 Submit for Verification & App Build':'⏳ Launch Trial';}
 };
 
+const _origLogout=window.logout;
+if(typeof _origLogout==='function'){window.logout=async function(){const wasDemo=sess?.school==='demo'||getSchoolSlug()==='demo';try{await _origLogout();}finally{if(wasDemo){try{if(localStorage.getItem('schoolhub_last_slug')==='demo')localStorage.removeItem('schoolhub_last_slug');history.replaceState({},'','/');}catch(e){}renderSaasLandingIfNeeded(false);}}};}
 const _origShowLogin=window.showLogin;
-window.showLogin=async function(){if(shouldShowSaasLanding()){loadUserTheme();return renderSaasLandingIfNeeded(false);}document.documentElement.classList.remove('saas-preboot-landing');if(typeof _origShowLogin==='function')await _origShowLogin();await fetchSaasBootstrap(true);localizeVisibleUi();};
+window.showLogin=async function(){if(!token&&new URLSearchParams(location.search).get('school')==='demo'){try{if(localStorage.getItem('schoolhub_last_slug')==='demo')localStorage.removeItem('schoolhub_last_slug');history.replaceState({},'','/');}catch(e){}}if(shouldShowSaasLanding()){loadUserTheme();return renderSaasLandingIfNeeded(false);}document.documentElement.classList.remove('saas-preboot-landing');if(typeof _origShowLogin==='function')await _origShowLogin();await fetchSaasBootstrap(true);localizeVisibleUi();};
+if(!token&&new URLSearchParams(location.search).get('school')==='demo'){try{history.replaceState({},'','/');}catch(e){}}
 
 let _mutBusy=false;
 new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();refreshNotifButtons();injectTeacherManageButtons();if(window._saasCurrentATab==='Add')injectBulkStudentCountryHelper();if(shouldShowSaasLanding()&&document.querySelector('.login-card')&&!document.getElementById('saas-landing-page'))renderSaasLandingIfNeeded();}finally{_mutBusy=false;}}).observe(document.body,{childList:true,subtree:true});
