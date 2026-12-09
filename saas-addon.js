@@ -225,41 +225,64 @@ module.exports = function registerSaasAddon(app, deps) {
     return { scRow, apkMsg, portalUrl: `${resolvePlatformUrl(req, cfg)}/?school=${encodeURIComponent(scRow.slug)}` };
   }
 
-  async function resetDemoData(demoDb) {
+  const DEMO_COUNTRY_PACKS = {
+    PK_BOARDS: { schoolName: 'Lahore Grammar Demo Academy', admin: 'Principal Tariq Mahmood', fee: '4500', exam: '1st Term', pSub: null, teachers: [['Ayesha Khan', 'teacher', '03001234567'], ['Usman Siddiqui', 'usman', '03214567890']], students: [['Zain Ali', '5', '101', '3520112345671', 'Tariq Ali', '03009876543', 1], ['Sara Ali (Sister)', '3', '105', '3520112345671', 'Tariq Ali', '03009876543', 1], ['Hira Fatima', '5', '102', '3520112345672', 'Salman Raza', '03011122334', 0], ['Bilal Ahmed', '9', '201', '3520112345673', 'Nadeem Ahmed', '03331112233', 1]], marks: { English: { gained: 92, total: 100 }, Urdu: { gained: 85, total: 100 }, Maths: { gained: 96, total: 100 }, Science: { gained: 88, total: 100 } }, diarySub: 'English', diaryTxt: 'Read Chapter 3 & complete exercise A in neat notebook.' },
+    PK_OLEVELS: { schoolName: 'Beaconhouse Cambridge Demo', admin: 'Dean Kamran Qureshi', fee: '12500', exam: 'Mid-Term Exam', pSub: 'Subject: Mathematics D (4024)', teachers: [['Sarah Mansoor', 'teacher', '03005551122'], ['Omer Farooq', 'omer', '03215553344']], students: [['Rayyan Sheikh', 'O-Level I', '201', 'FAM-PK-101', 'Imran Sheikh', '03005559988', 1], ['Zoya Sheikh (Sister)', 'O-Level II', '304', 'FAM-PK-101', 'Imran Sheikh', '03005559988', 1], ['Amina Raza', 'O-Level I', '202', 'FAM-PK-102', 'Hassan Raza', '03334445566', 0]], marks: { 'English (1123)': { gained: 89, total: 100 }, 'Mathematics D (4024)': { gained: 94, total: 100 }, 'Physics (5054)': { gained: 91, total: 100 }, 'Chemistry (5070)': { gained: 86, total: 100 } }, diarySub: 'Physics (5054)', diaryTxt: 'Solve Past Paper 2 (Kinematics Q1–Q4).' },
+    UK_GCSE: { schoolName: 'Oxfordshire Crown Grammar Demo', admin: 'Headteacher Arthur Pendelton', fee: '350', exam: 'Autumn Term', pSub: 'Period 1', teachers: [['Eleanor Wright', 'teacher', '+447700900111'], ['Oliver Harrison', 'oliver', '+447700900222']], students: [['Oliver Bennett', 'Year 7', '101', '07700900101', 'Margaret Bennett', '+447700900101', 1], ['Charlotte Bennett (Sister)', 'Year 10', '204', '07700900101', 'Margaret Bennett', '+447700900101', 1], ['Harry Thompson', 'Year 7', '102', '07700900102', 'George Thompson', '+447700900102', 0], ['Amelia Clarke', 'Year 11', '301', '07700900103', 'Edward Clarke', '+447700900103', 1]], marks: { 'English Literature': { gained: 88, total: 100 }, Mathematics: { gained: 93, total: 100 }, Physics: { gained: 85, total: 100 }, History: { gained: 90, total: 100 } }, diarySub: 'English Literature', diaryTxt: 'Write a 400-word analysis of Macbeth Act 2, Scene 1.' },
+    US_K12: { schoolName: 'Oakridge Charter K-12 Demo', admin: 'Principal Robert Miller', fee: '420', exam: 'Quarter 1', pSub: 'Period 1', teachers: [['Madison Reed', 'teacher', '+15552345678'], ['Ethan Brooks', 'ethan', '+15552349999']], students: [['Liam Carter', 'Grade 5', '101', 'carter.family@demo.edu', 'Daniel Carter', '+15551112233', 1], ['Sophia Carter (Sister)', 'Grade 8', '203', 'carter.family@demo.edu', 'Daniel Carter', '+15551112233', 1], ['Noah Reynolds', 'Grade 5', '102', 'reynolds@demo.edu', 'Jennifer Reynolds', '+15554445566', 0], ['Emma Mitchell', 'Grade 10', '401', 'mitchell@demo.edu', 'David Mitchell', '+15557778899', 1]], marks: { 'English Language Arts': { gained: 94, total: 100 }, Mathematics: { gained: 91, total: 100 }, Science: { gained: 89, total: 100 }, 'US History': { gained: 95, total: 100 } }, diarySub: 'Mathematics', diaryTxt: 'Complete Algebra worksheet #14 (linear equations).' },
+    ME_INTL: { schoolName: 'Al Noor Emirates International Demo', admin: 'Director Khalid Al Mansoor', fee: '1450', exam: 'Term 1 Exam', pSub: null, teachers: [['Fatima Al Zaabi', 'teacher', '+971501234567'], ['Tariq Al Hashimi', 'tariq', '+971507654321']], students: [['Omar Al Mansoor', 'Grade 5', '101', '784-1990-1234567-1', 'Rashid Al Mansoor', '+971509876543', 1], ['Mariam Al Mansoor (Sister)', 'Grade 8', '205', '784-1990-1234567-1', 'Rashid Al Mansoor', '+971509876543', 1], ['Zayd Al Qasimi', 'Grade 5', '102', '784-1992-7654321-2', 'Nasser Al Qasimi', '+971551112233', 0]], marks: { English: { gained: 91, total: 100 }, Arabic: { gained: 95, total: 100 }, Mathematics: { gained: 89, total: 100 }, Science: { gained: 92, total: 100 } }, diarySub: 'Arabic', diaryTxt: 'Practice reading Lesson 4 and complete grammar exercises.' },
+    IN_CBSE: { schoolName: 'Delhi Public Heritage Demo', admin: 'Principal Rajeshwar Nair', fee: '3500', exam: 'Half-Yearly Exam', pSub: null, teachers: [['Priya Iyer', 'teacher', '9876543210'], ['Vikram Kulkarni', 'vikram', '9811223344']], students: [['Aarav Sharma', 'Class 6', '101', '9876543210', 'Rajesh Sharma', '9876543210', 1], ['Ananya Sharma (Sister)', 'Class 10', '204', '9876543210', 'Rajesh Sharma', '9876543210', 1], ['Vihaan Patel', 'Class 6', '102', '9822334455', 'Suresh Patel', '9822334455', 0]], marks: { English: { gained: 90, total: 100 }, Hindi: { gained: 88, total: 100 }, Mathematics: { gained: 96, total: 100 }, Science: { gained: 93, total: 100 } }, diarySub: 'Mathematics', diaryTxt: 'Solve NCERT Chapter 5 Exercise 5.2 (Q1 to Q6).' },
+    CUSTOM: { schoolName: 'Global Horizon Academy Demo', admin: 'Principal Clara Jensen', fee: '300', exam: 'Term 1', pSub: null, teachers: [['Elena Novak', 'teacher', '+49151234567'], ['Marcus Silva', 'marcus', '+49159876543']], students: [['Lucas Silva', 'Grade 5', '101', 'FAM-1001', 'Rafael Silva', '+49151112233', 1], ['Mia Silva (Sister)', 'Grade 8', '202', 'FAM-1001', 'Rafael Silva', '+49151112233', 1], ['Ethan Park', 'Grade 5', '102', 'FAM-1002', 'Minji Park', '+49154445566', 0]], marks: { English: { gained: 91, total: 100 }, Mathematics: { gained: 94, total: 100 }, Science: { gained: 87, total: 100 }, Computer: { gained: 96, total: 100 } }, diarySub: 'Science', diaryTxt: 'Prepare solar system model notes for tomorrow.' }
+  };
+
+  async function resetDemoData(demoDb, systemType = 'PK_BOARDS') {
     await ensureSchoolSaasMeta(demoDb);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const sys = DEMO_COUNTRY_PACKS[systemType] ? systemType : 'PK_BOARDS', pk = DEMO_COUNTRY_PACKS[sys], tpl = SYSTEM_TEMPLATES[sys] || SYSTEM_TEMPLATES.PK_BOARDS;
+    const todayStr = new Date().toISOString().slice(0, 10), nowIso = new Date().toISOString();
     await demoDb.batch(['DELETE FROM students', 'DELETE FROM teachers', 'DELETE FROM records', 'DELETE FROM fees', 'DELETE FROM salaries', 'DELETE FROM teacher_attendance', 'DELETE FROM notifications', 'DELETE FROM school_messages', 'DELETE FROM school_documents', 'DELETE FROM school_chats', 'DELETE FROM school_complaints', 'DELETE FROM custom_subjects', 'DELETE FROM deleted_default_subjects', 'DELETE FROM renamed_default_subjects'], 'write');
-    await demoDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE id=(SELECT id FROM admins ORDER BY id ASC LIMIT 1)', args: ['admin', 'Demo Principal', bcrypt.hashSync('demo123', 10), encPwd('demo123')] });
-    await applyTemplateToSchoolDb(demoDb, 'PK_BOARDS', 'SchoolField Live Demo Academy');
-    await demoDb.execute({ sql: 'INSERT INTO teachers(id,name,email,phone,joining_date,pass,pass_enc,active) VALUES(1,?,?,?,?,?,?,1)', args: ['Ayesha Khan (Demo)', 'teacher', '03001234567', todayStr, bcrypt.hashSync('demo123', 10), encPwd('demo123')] });
-    await demoDb.execute({ sql: 'INSERT INTO students(id,name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(1,?,?,?,?,?,?,?,1,0)', args: ['Zain Ali (Demo)', '5', '101', '3520112345671', 'Tariq Ali', '03009876543', todayStr] });
-    await demoDb.execute({ sql: 'INSERT INTO students(id,name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(2,?,?,?,?,?,?,?,0,0)', args: ['Hira Fatima (Demo)', '5', '102', '3520112345672', 'Salman Raza', '03011122334', todayStr] });
-    await demoDb.execute({ sql: 'INSERT INTO fees(student_id,month,year,amount,date,received_by,class) VALUES(1,?,?,?,?,?,?)', args: [MONTHS[new Date().getMonth()], String(new Date().getFullYear()), '4500', todayStr, 'Demo Principal', '5'] });
-    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,1,?,1,?,?)', args: ['attendance', todayStr, '5', null, 'Zain Ali (Demo)', JSON.stringify({ status: 'Present' }), new Date().toISOString()] });
-    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,null,?,1,?,?)', args: ['diary', todayStr, '5', 'English', 'All', JSON.stringify({ text: 'Read Chapter 3 & complete exercise A.' }), new Date().toISOString()] });
-    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,1,?,1,?,?)', args: ['test', todayStr, '5', '1st Term', 'Zain Ali (Demo)', JSON.stringify({ testType: '1st Term', year: String(new Date().getFullYear()), remarks: 'Excellent!', marks: { English: { gained: 92, total: 100 }, Urdu: { gained: 85, total: 100 }, Maths: { gained: 96, total: 100 }, Science: { gained: 88, total: 100 } } }), new Date().toISOString()] });
-    await demoDb.execute({ sql: "INSERT INTO school_messages(title,message,target,posted_by,created_at) VALUES('Welcome to Live Demo!','Try creating students, chatting, filing complaints & testing all 3 portals!','All','Demo Principal',?)", args: [new Date().toISOString()] });
-    await demoDb.execute({ sql: `INSERT INTO school_chats(room_type,parent_cnic,parent_name,sender_role,sender_name,message,is_read,created_at) VALUES('admin_parent','3520112345671','Tariq Ali','Admin','Demo Principal','Welcome Tariq Ali! Feel free to message us anytime.',0,?)`, args: [new Date().toISOString()] });
+    await demoDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE id=(SELECT id FROM admins ORDER BY id ASC LIMIT 1)', args: ['admin', pk.admin, bcrypt.hashSync('demo123', 10), encPwd('demo123')] });
+    await applyTemplateToSchoolDb(demoDb, sys, pk.schoolName);
+    await masterDb.execute({ sql: "UPDATE super_schools SET name=?, country=?, system_type=?, currency=? WHERE slug='demo'", args: [pk.schoolName, tpl.country, sys, tpl.currency] }).catch(() => {});
+    for (let i = 0; i < pk.teachers.length; i++) {
+      const [tn, tu, tp] = pk.teachers[i];
+      await demoDb.execute({ sql: 'INSERT INTO teachers(id,name,email,phone,joining_date,pass,pass_enc,active) VALUES(?,?,?,?,?,?,?,1)', args: [i + 1, tn, tu, tp, todayStr, bcrypt.hashSync('demo123', 10), encPwd('demo123')] });
+    }
+    for (let i = 0; i < pk.students.length; i++) {
+      const [sn, sc, sr, sk, sp, sph, fp] = pk.students[i];
+      await demoDb.execute({ sql: 'INSERT INTO students(id,name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(?,?,?,?,?,?,?,?,?,0)', args: [i + 1, sn, sc, sr, sk, sp, sph, todayStr, fp] });
+      if (fp) await demoDb.execute({ sql: 'INSERT INTO fees(student_id,month,year,amount,date,received_by,class) VALUES(?,?,?,?,?,?,?)', args: [i + 1, MONTHS[new Date().getMonth()], String(new Date().getFullYear()), pk.fee, todayStr, pk.admin, sc] });
+      await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,?,?,1,?,?)', args: ['attendance', todayStr, sc, pk.pSub, i + 1, sn, JSON.stringify({ status: i === 2 ? 'Absent' : 'Present' }), nowIso] });
+    }
+    const [s1Name, s1Class, , s1Key, s1Parent] = pk.students[0];
+    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,null,?,1,?,?)', args: ['diary', todayStr, s1Class, pk.diarySub, 'All', JSON.stringify({ text: pk.diaryTxt }), nowIso] });
+    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,1,?,1,?,?)', args: ['test', todayStr, s1Class, pk.exam, s1Name, JSON.stringify({ testType: pk.exam, year: String(new Date().getFullYear()), remarks: 'Excellent academic progress!', marks: pk.marks }), nowIso] });
+    await demoDb.execute({ sql: 'INSERT INTO school_messages(title,message,target,posted_by,created_at) VALUES(?,?,?,?,?)', args: [`Welcome to ${pk.schoolName}!`, `Explore ${sys} curriculum (${tpl.currency}), add students, test chat & switch between Admin, Teacher & Parent portals!`, 'All', pk.admin, nowIso] });
+    await demoDb.execute({ sql: 'INSERT INTO school_chats(room_type,parent_cnic,parent_name,sender_role,sender_name,message,is_read,created_at) VALUES(?,?,?,?,?,?,0,?)', args: ['admin_parent', s1Key, s1Parent, 'Admin', pk.admin, `Welcome ${s1Parent}! Both of your children are linked under your single Parent login.`, nowIso] });
+    await demoDb.execute({ sql: 'INSERT INTO school_chats(room_type,teacher_id,teacher_name,sender_role,sender_name,message,is_read,created_at) VALUES(?,?,?,?,?,?,0,?)', args: ['admin_teacher', 1, pk.teachers[0][0], 'Admin', pk.admin, `Good morning ${pk.teachers[0][0]}! Please submit today's attendance & homework diary.`, nowIso] });
+    await demoDb.execute({ sql: 'INSERT INTO school_complaints(student_id,student_name,student_class,student_roll,parent_cnic,parent_name,filed_by_role,filed_by_name,category,priority,subject,description,status,created_at,updated_at) VALUES(1,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [s1Name, s1Class, pk.students[0][2], s1Key, s1Parent, 'Parent', s1Parent, 'Academics', 'Normal', 'Request for Extra Practice Worksheet', 'Please share extra revision worksheets for upcoming term exams.', 'Open', nowIso, nowIso] });
     await setKv('last_demo_reset_ts', String(Date.now()));
+    await setKv('last_demo_system', sys);
   }
 
-  async function getOrCreateDemoSchool(forceResetCheck = true) {
+  async function getOrCreateDemoSchool(forceResetCheck = true, systemType = '') {
     await ensureSaasMaster();
     let r = await masterDb.execute({ sql: "SELECT * FROM super_schools WHERE slug='demo' LIMIT 1" }), created = false;
+    const targetSys = SYSTEM_TEMPLATES[systemType] ? systemType : (await getKv('last_demo_system', 'PK_BOARDS') || 'PK_BOARDS');
     if (!r.rows.length) {
       const dbInfo = await provisionTursoDatabase('demo'), ddb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
       await initSchool(ddb, 'SchoolField Live Demo Academy');
-      await masterDb.execute({ sql: "INSERT INTO super_schools(name,slug,admin_user,admin_pass,db_name,db_url,db_token,status,country,system_type,currency,plan_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", args: ['SchoolField Live Demo Academy', 'demo', `demo_sys_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', 'PK', 'PK_BOARDS', 'Rs.', 'demo', new Date().toISOString()] });
+      await masterDb.execute({ sql: "INSERT INTO super_schools(name,slug,admin_user,admin_pass,db_name,db_url,db_token,status,country,system_type,currency,plan_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", args: ['SchoolField Live Demo Academy', 'demo', `demo_sys_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', 'PK', targetSys, 'Rs.', 'demo', new Date().toISOString()] });
       r = await masterDb.execute({ sql: "SELECT * FROM super_schools WHERE slug='demo' LIMIT 1" }); created = true;
     }
     const demoRow = r.rows[0], demoDb = await getSchoolClient(demoRow);
-    if (created) await resetDemoData(demoDb);
+    const curDemoSys = await getKv('last_demo_system', 'PK_BOARDS');
+    if (created || (systemType && systemType !== curDemoSys)) await resetDemoData(demoDb, targetSys);
     else if (forceResetCheck) {
       const lastReset = Number(await getKv('last_demo_reset_ts', '0'));
       const [stC, tcC, rcC] = await Promise.all([demoDb.execute('SELECT COUNT(*) c FROM students').catch(() => ({ rows: [{ c: 0 }] })), demoDb.execute('SELECT COUNT(*) c FROM teachers').catch(() => ({ rows: [{ c: 0 }] })), demoDb.execute('SELECT COUNT(*) c FROM records').catch(() => ({ rows: [{ c: 0 }] }))]);
-      if (Date.now() - lastReset > 60 * 60 * 1000 || Number(stC.rows[0]?.c || 0) > 60 || Number(tcC.rows[0]?.c || 0) > 25 || Number(rcC.rows[0]?.c || 0) > 300) await resetDemoData(demoDb);
+      if (Date.now() - lastReset > 60 * 60 * 1000 || Number(stC.rows[0]?.c || 0) > 60 || Number(tcC.rows[0]?.c || 0) > 25 || Number(rcC.rows[0]?.c || 0) > 300) await resetDemoData(demoDb, curDemoSys);
     }
-    return { demoRow, demoDb };
+    return { demoRow: (await masterDb.execute({ sql: "SELECT * FROM super_schools WHERE slug='demo' LIMIT 1" })).rows[0], demoDb, system_type: await getKv('last_demo_system', 'PK_BOARDS') };
   }
 
   async function runSaasMaintenance(force = false) {
@@ -300,22 +323,33 @@ module.exports = function registerSaasAddon(app, deps) {
       if (!sc || !role) return res.json({ alerts: [] });
       const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
       const alerts = [];
+      const cutoff = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
       if (role === 'Parent' && userKey) {
-        const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message, created_at FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [userKey] }).catch(() => ({ rows: [] }))).rows;
-        ch.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+        const [ch, msgs, cmps] = await Promise.all([
+          sdb.execute({ sql: "SELECT id, sender_name, message FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [userKey] }).catch(() => ({ rows: [] })),
+          sdb.execute({ sql: "SELECT id, title, message FROM school_messages WHERE target IN ('All','Parent') AND created_at>=? ORDER BY id DESC LIMIT 2", args: [cutoff] }).catch(() => ({ rows: [] })),
+          sdb.execute({ sql: "SELECT id, student_name, subject, status, response FROM school_complaints WHERE parent_cnic=? AND updated_at>=? ORDER BY id DESC LIMIT 2", args: [userKey, cutoff] }).catch(() => ({ rows: [] }))
+        ]);
+        ch.rows.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+        msgs.rows.forEach(m => alerts.push({ id: `pm_${m.id}`, title: `📣 ${m.title || 'School Notice'}`, body: m.message, url: `/?school=${sc.slug}` }));
+        cmps.rows.forEach(k => alerts.push({ id: `pk_${k.id}_${k.status}`, title: `📢 Complaint ${k.status}: ${k.student_name}`, body: k.response || k.subject, url: `/?school=${sc.slug}` }));
       } else if (role === 'Teacher' && userKey) {
         const tc = (await sdb.execute({ sql: 'SELECT id FROM teachers WHERE id=? OR LOWER(email)=LOWER(?) LIMIT 1', args: [Number(userKey) || 0, userKey] }).catch(() => ({ rows: [] }))).rows[0];
+        const msgs = (await sdb.execute({ sql: "SELECT id, title, message FROM school_messages WHERE target IN ('All','Teacher') AND created_at>=? ORDER BY id DESC LIMIT 2", args: [cutoff] }).catch(() => ({ rows: [] }))).rows;
+        msgs.forEach(m => alerts.push({ id: `tm_${m.id}`, title: `📣 ${m.title || 'School Notice'}`, body: m.message, url: `/?school=${sc.slug}` }));
         if (tc) {
           const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [tc.id] }).catch(() => ({ rows: [] }))).rows;
           ch.forEach(c => alerts.push({ id: `tc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
         }
       } else if (role === 'Admin') {
-        const [ch, sup] = await Promise.all([
+        const [ch, sup, cmps] = await Promise.all([
           sdb.execute("SELECT id, sender_name, message FROM school_chats WHERE sender_role!='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] })),
-          masterDb.execute({ sql: "SELECT id, sender_name, message FROM saas_support_chats WHERE school_id=? AND sender_role='SuperAdmin' AND is_read=0 ORDER BY id DESC LIMIT 2", args: [sc.id] }).catch(() => ({ rows: [] }))
+          masterDb.execute({ sql: "SELECT id, sender_name, message FROM saas_support_chats WHERE school_id=? AND sender_role='SuperAdmin' AND is_read=0 ORDER BY id DESC LIMIT 2", args: [sc.id] }).catch(() => ({ rows: [] })),
+          sdb.execute({ sql: "SELECT id, student_name, subject FROM school_complaints WHERE status!='Resolved' AND created_at>=? ORDER BY id DESC LIMIT 2", args: [cutoff] }).catch(() => ({ rows: [] }))
         ]);
         ch.rows.forEach(c => alerts.push({ id: `ac_${c.id}`, title: `💬 ${c.sender_name}`, body: c.message, url: `/?school=${sc.slug}` }));
         sup.rows.forEach(s => alerts.push({ id: `as_${s.id}`, title: '🤖 SchoolField Support', body: s.message, url: `/?school=${sc.slug}` }));
+        cmps.rows.forEach(k => alerts.push({ id: `ak_${k.id}`, title: `📢 New Complaint: ${k.student_name}`, body: k.subject, url: `/?school=${sc.slug}` }));
       }
       res.json({ alerts });
     } catch (e) { res.json({ alerts: [] }); }
@@ -892,11 +926,12 @@ module.exports = function registerSaasAddon(app, deps) {
   app.post('/api/saas/demo-login', async (req, res) => {
     if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests.' });
     try {
-      const cfg = await getConfig(), role = ['Admin', 'Teacher', 'Parent'].includes(req.body?.role) ? req.body.role : 'Admin', { demoRow, demoDb } = await getOrCreateDemoSchool(true), demoExpiresAt = Date.now() + (Number(cfg.demo_minutes) || 60) * 60 * 1000;
-      if (role === 'Admin') { const a = (await demoDb.execute('SELECT * FROM admins ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Admin', school_id: demoRow.id, school_slug: 'demo', user_id: a.id, user_key: a.user, name: a.name || 'Demo Principal' }), role: 'Admin', name: a.name || 'Demo Principal', id: a.id, school: 'demo', demoExpiresAt }); }
-      if (role === 'Teacher') { const tc = (await demoDb.execute('SELECT * FROM teachers ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Teacher', school_id: demoRow.id, school_slug: 'demo', user_id: tc.id, user_key: tc.email, name: tc.name }), role: 'Teacher', name: tc.name, id: tc.id, school: 'demo', demoExpiresAt }); }
+      const cfg = await getConfig(), role = ['Admin', 'Teacher', 'Parent'].includes(req.body?.role) ? req.body.role : 'Admin', reqSys = String(req.body?.system_type || '').trim();
+      const { demoRow, demoDb, system_type } = await getOrCreateDemoSchool(true, reqSys), demoExpiresAt = Date.now() + (Number(cfg.demo_minutes) || 60) * 60 * 1000;
+      if (role === 'Admin') { const a = (await demoDb.execute('SELECT * FROM admins ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Admin', school_id: demoRow.id, school_slug: 'demo', user_id: a.id, user_key: a.user, name: a.name || 'Demo Principal' }), role: 'Admin', name: a.name || 'Demo Principal', id: a.id, school: 'demo', system_type, demoExpiresAt }); }
+      if (role === 'Teacher') { const tc = (await demoDb.execute('SELECT * FROM teachers ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Teacher', school_id: demoRow.id, school_slug: 'demo', user_id: tc.id, user_key: tc.email, name: tc.name }), role: 'Teacher', name: tc.name, id: tc.id, school: 'demo', system_type, demoExpiresAt }); }
       const st = (await demoDb.execute('SELECT * FROM students WHERE portalLocked=0 ORDER BY id ASC LIMIT 1')).rows[0];
-      return res.json({ token: await createSession({ role: 'Parent', school_id: demoRow.id, school_slug: 'demo', user_key: st.cnic, name: st.parent_name || st.name }), role: 'Parent', name: st.parent_name || st.name, school: 'demo', demoExpiresAt });
+      return res.json({ token: await createSession({ role: 'Parent', school_id: demoRow.id, school_slug: 'demo', user_key: st.cnic, name: st.parent_name || st.name }), role: 'Parent', name: st.parent_name || st.name, school: 'demo', system_type, demoExpiresAt });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
