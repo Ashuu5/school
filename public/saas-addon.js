@@ -1,890 +1,1114 @@
-(function(){
-const _hasSchoolParam=!!(new URLSearchParams(location.search).get('school')||'').trim();
-if(!sessionStorage.getItem('token')&&!_hasSchoolParam)document.documentElement.classList.add('saas-preboot-landing');
-const OFFICIAL_LOCK_TEXT='🔒 This School Portal is temporarily suspended by SchoolField Cloud Administration. Please contact SchoolField Billing & Support (WhatsApp: +923360905180) to restore access.';
-function formatOfficialLockMsg(m){const s=String(m||'');return /school portal is locked by super admin/i.test(s)?OFFICIAL_LOCK_TEXT:s;}
+const { createClient } = require('@libsql/client');
+const crypto = require('crypto');
 
-const PC_HUB_LOOKS=[{id:'real-glass',name:'💎 Real Crystal Glass'},{id:'liquid-chrome',name:'🪞 Liquid Chrome Gloss'},{id:'royal-velvet',name:'👑 Royal Smoked Glass'},{id:'aurora-pearl',name:'✨ Aurora Pearl Gloss'}];
-const RESULT_DESIGNS=[{id:'classic-royal',name:'👑 1. Royal Academic'},{id:'modern-dashboard',name:'📊 2. Modern Scoreboard Card'},{id:'board-transcript',name:'📜 3. Official Board Transcript'},{id:'certificate-ribbon',name:'🏆 4. Gold Certificate Award'},{id:'minimal-grid',name:'📄 5. Executive Swiss Minimal'}];
-const VOUCHER_DESIGNS=[{id:'classic-official',name:'🧾 1. Classic Official'},{id:'modern-invoice',name:'💎 2. Modern Split Invoice'},{id:'strip-express',name:'⚡ 3. Express Compact Slip'},{id:'gold-challan',name:'🏆 4. Gold Framed Challan'},{id:'corporate-clean',name:'📄 5. Corporate Monochrome'}];
-const LOGIN_KEY_TYPES=[{id:'cnic',label:'🇵🇰 Parent CNIC (13 Digits)'},{id:'national_id',label:'🇦🇪 Emirates ID / Iqama / National ID'},{id:'email',label:'📧 Parent Email Address'},{id:'phone',label:'📱 Parent Mobile / Phone Number'},{id:'family_id',label:'👨‍👩‍👧 Family ID / Guardian Code'}];
-const BULK_COUNTRY_TEMPLATES={
-  PK_BOARDS:{label:'🇵🇰 Pakistan (CNIC 13-Digits)',idHeader:'Parent CNIC',rows:[['Zain Ali','5','101','3520112345671','Tariq Ali','03001234567','2026-04-01'],['Hira Fatima','5','102','3520112345672','Salman Raza','03019876543','2026-04-01']]},
-  PK_OLEVELS:{label:'🎓 Cambridge O/A Levels (CNIC/Family ID)',idHeader:'Parent CNIC or Family ID',rows:[['Hamza Tariq','O-Level I','201','FAM-1001','Tariq Mahmood','03211234567','2026-04-01'],['Ayesha Khan','AS Level','202','FAM-1002','Imran Khan','03331234567','2026-04-01']]},
-  US_K12:{label:'🇺🇸 USA K-12 (Parent Email)',idHeader:'Parent Email',rows:[['Liam Carter','Grade 5','101','carter.family@mail.com','Daniel Carter','+15552345678','2026-04-01'],['Emma Brooks','Grade 8','102','brooks.home@mail.com','Sarah Brooks','+15559876543','2026-04-01']]},
-  ME_INTL:{label:'🇦🇪 Middle East UAE/KSA (Emirates ID/Iqama)',idHeader:'Emirates ID or Iqama',rows:[['Omar Al Mansoor','Grade 4','101','784-1990-1234567-1','Rashid Al Mansoor','+971501234567','2026-04-01'],['Layla Hassan','Grade 7','102','784-1992-7654321-2','Hassan Ali','+971559876543','2026-04-01']]},
-  UK_GCSE:{label:'🇬🇧 UK GCSE/A-Level (Phone/UPN)',idHeader:'Parent Phone or UPN',rows:[['Oliver Smith','Year 7','101','07700900123','James Smith','07700900123','2026-04-01'],['Amelia Taylor','Year 10','102','07700900456','Claire Taylor','07700900456','2026-04-01']]},
-  IN_CBSE:{label:'🇮🇳 India CBSE/ICSE (Phone/Aadhaar)',idHeader:'Parent Phone or Aadhaar',rows:[['Aarav Sharma','Class 6','101','9876543210','Rajesh Sharma','9876543210','2026-04-01'],['Ananya Verma','Class 10','102','9812345678','Priya Verma','9812345678','2026-04-01']]},
-  CUSTOM:{label:'🌍 Global / Custom (Family ID)',idHeader:'Parent Family ID',rows:[['Noah Bennett','Grade 5','101','FAM-5001','Mark Bennett','+447911123456','2026-04-01'],['Mia Lopez','Grade 9','102','FAM-5002','Elena Lopez','+447911654321','2026-04-01']]}
-};
-const SCHOOLFIELD_STAMP_SVG=`<svg width="118" height="118" viewBox="0 0 140 140" style="display:block;margin:0 auto 4px;transform:rotate(-8deg);opacity:.92;" xmlns="http://www.w3.org/2000/svg"><defs><path id="sfTopArc" d="M 24,70 A 46,46 0 1,1 116,70"/><path id="sfBotArc" d="M 118,74 A 48,48 0 1,1 22,74"/></defs><circle cx="70" cy="70" r="64" fill="rgba(25,71,47,0.04)" stroke="#19472F" stroke-width="3.5"/><circle cx="70" cy="70" r="57" fill="none" stroke="#19472F" stroke-width="1.2" stroke-dasharray="3 2"/><circle cx="70" cy="70" r="35" fill="none" stroke="#19472F" stroke-width="1.5"/><text fill="#19472F" font-family="Georgia,serif" font-size="11.5" font-weight="900" letter-spacing="1.6"><textPath href="#sfTopArc" startOffset="50%" text-anchor="middle">★ SCHOOLFIELD ★</textPath></text><text fill="#19472F" font-family="Arial,sans-serif" font-size="8.8" font-weight="800" letter-spacing="1.4"><textPath href="#sfBotArc" startOffset="50%" text-anchor="middle">GLOBAL CLOUD ERP</textPath></text><rect x="14" y="57" width="112" height="26" rx="5" fill="#FFFDF9" stroke="#19472F" stroke-width="2.2"/><text x="70" y="70" text-anchor="middle" fill="#19472F" font-family="Arial,sans-serif" font-size="10.5" font-weight="900" letter-spacing="1.4">PAID &amp; VERIFIED</text><text x="70" y="79" text-anchor="middle" fill="#9A7222" font-family="Arial,sans-serif" font-size="6.8" font-weight="800" letter-spacing="1">OFFICIAL STAMP</text></svg>`;
-const FALLBACK_BOOT={brandLogo:'/icon-192.png',free_trial_enabled:false,trial_hours:24,demo_minutes:60,activeSchoolsCount:1,media:[],pricing:{PK_BOARDS:{label:'Pakistan (Matric / FSc Boards)',country:'PK',currency:'Rs.',price:4000,six_month_price:21000,yearly_price:40000,checkout_mode:'manual'},PK_OLEVELS:{label:'Cambridge O & A Levels',country:'PK',currency:'Rs.',price:6000,six_month_price:32000,yearly_price:60000,checkout_mode:'both'},US_K12:{label:'USA (K-12 System)',country:'US',currency:'$',price:39,six_month_price:210,yearly_price:390,checkout_mode:'both'},ME_INTL:{label:'Middle East (UAE / KSA / Qatar)',country:'ME',currency:'AED',price:149,six_month_price:799,yearly_price:1490,checkout_mode:'both'},UK_GCSE:{label:'United Kingdom (GCSE / A-Level)',country:'UK',currency:'£',price:35,six_month_price:189,yearly_price:350,checkout_mode:'both'},IN_CBSE:{label:'India (CBSE / ICSE)',country:'IN',currency:'₹',price:1999,six_month_price:10999,yearly_price:19990,checkout_mode:'both'},CUSTOM:{label:'Global / Custom Academy',country:'INTL',currency:'$',price:29,six_month_price:159,yearly_price:290,checkout_mode:'both'}},templates:{PK_BOARDS:{country:'PK',currency:'Rs.',id_label:'Parent CNIC',attendance_mode:'daily',classes:['Playgroup','Nursery','Prep','1','2','3','4','5','6','7','8','9','10','11','12'],exams:['1st Term','2nd Term','3rd Term','Annual Board Exam']},PK_OLEVELS:{country:'PK',currency:'Rs.',id_label:'Parent CNIC / Family ID',attendance_mode:'subject',classes:['Pre-O','O-Level I','O-Level II','O-Level III','AS Level','A2 Level'],exams:['1st Term','Mid-Term','Send-Up','CAIE O/A-Level']},US_K12:{country:'US',currency:'$',id_label:'Parent Email / Family ID',attendance_mode:'period',classes:['Pre-K','Kindergarten','Grade 1','Grade 5','Grade 8','Grade 12'],exams:['Quarter 1-4','Mid-Term','Final Exam','SAT/AP Prep']},ME_INTL:{country:'ME',currency:'AED',id_label:'Emirates ID / Iqama',attendance_mode:'daily',classes:['KG 1','KG 2','Grade 1','Grade 6','Grade 10','Grade 12'],exams:['Term 1-3','Ministry Final Exam','EmSAT']},UK_GCSE:{country:'UK',currency:'£',id_label:'Parent Phone / UPN',attendance_mode:'period',classes:['Reception','Year 1','Year 6','Year 11','Year 13'],exams:['Autumn/Spring/Summer Term','GCSE / A-Level']},IN_CBSE:{country:'IN',currency:'₹',id_label:'Parent Phone / Aadhaar',attendance_mode:'daily',classes:['Nursery','LKG','UKG','Class 1','Class 10','Class 12'],exams:['Periodic Test','Half-Yearly','Annual','CBSE Board']},CUSTOM:{country:'INTL',currency:'$',id_label:'Parent Family ID',attendance_mode:'daily',classes:['Grade 1','Grade 5','Grade 10','Grade 12'],exams:['Term 1-2','Mid-Term','Final Exam']}}};
-const TEMPLATE_PRINT_CSS=`.sh-dark-meta,.sh-dark-meta *,#print-result-area h2,#print-result-area h3,#print-result-area div,#print-result-area td,#print-result-area th{color:#0F172A!important;}.sh-dark-meta{font-weight:700!important;opacity:1!important;font-size:14.5px!important;}.sh-auth-row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-top:22px;padding:0 14px;}.sh-auth-box{text-align:center;min-width:145px;}.sh-auth-img{max-width:125px;max-height:68px;object-fit:contain;display:block;margin:0 auto 4px;}.sh-auth-line{border-top:1.5px solid #0F172A;padding-top:4px;font-size:11.5px;font-weight:700;color:#0F172A!important;}.receipt-box{margin:0 auto!important;}.sh-rtpl-banner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 18px;border-radius:14px;margin-bottom:14px;}.sh-kpi-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;}.sh-kpi-box{padding:10px;border-radius:10px;text-align:center;border:1px solid #CBD5E1;background:#F8FAFC;}.sh-kpi-box small{display:block;font-size:10.5px;text-transform:uppercase;color:#475569!important;font-weight:700;}.sh-kpi-box b{font-size:16px;color:#0F172A!important;}.rtpl-modern-dashboard{border:2px solid #19472F;border-radius:18px;padding:18px;background:#fff;}.rtpl-modern-dashboard .sh-rtpl-banner{background:#19472F;color:#fff!important;}.rtpl-modern-dashboard .sh-rtpl-banner *{color:#fff!important;}.rtpl-modern-dashboard th{background:#19472F!important;color:#fff!important;}.rtpl-modern-dashboard tr:nth-child(even) td{background:#F0F7F2!important;}.rtpl-board-transcript{border:3px solid #1E293B;padding:20px;background:#fff;}.rtpl-board-transcript .sh-rtpl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1.5px solid #1E293B;padding:10px 14px;margin-bottom:14px;font-size:13px;background:#F8FAFC;}.rtpl-board-transcript th{background:#1E293B!important;color:#fff!important;text-transform:uppercase;font-size:11px;}.rtpl-certificate-ribbon{border:4px double #C8A24A;box-shadow:0 0 0 5px #FFFDF8,0 0 0 7px #C8A24A;border-radius:14px;padding:22px;background:#FFFDF9;}.rtpl-certificate-ribbon .sh-ribbon-title{background:linear-gradient(90deg,#19472F,#C8A24A,#19472F);color:#fff!important;padding:8px 18px;border-radius:50px;display:inline-block;font-weight:800;letter-spacing:1px;margin:8px 0;}.rtpl-certificate-ribbon .sh-grade-shield{display:inline-flex;align-items:center;justify-content:center;width:60px;height:60px;border-radius:50%;border:3px solid #C8A24A;background:#19472F;color:#F5DF98!important;font-size:20px;font-weight:900;}.rtpl-certificate-ribbon th{background:#19472F!important;color:#F5DF98!important;}.rtpl-minimal-grid{border:1.5px solid #0F172A;padding:18px;background:#fff;}.rtpl-minimal-grid th{background:#F1F5F9!important;color:#0F172A!important;border-bottom:2px solid #0F172A!important;}.vtpl-modern-invoice .receipt-box{border:2px solid #19472F!important;border-radius:18px!important;}.vtpl-modern-invoice .receipt-header{background:#fff!important;color:#19472F!important;border-top:8px solid #19472F;border-bottom:2px solid #C8A24A!important;text-align:left!important;display:flex;justify-content:space-between;align-items:center;padding:16px 20px!important;}.vtpl-modern-invoice .receipt-header h2,.vtpl-modern-invoice .receipt-header p{color:#19472F!important;}.vtpl-modern-invoice .sh-v-total{background:#EEF6F0;border:1.5px solid #19472F;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;font-weight:800;font-size:16px;color:#19472F;margin-top:10px;}.vtpl-strip-express .receipt-box{border:2px dashed #334155!important;border-radius:6px!important;box-shadow:none!important;}.vtpl-strip-express .receipt-header{padding:12px!important;background:#0F172A!important;}.vtpl-gold-challan .receipt-box{border:3px double #C8A24A!important;box-shadow:0 0 0 4px #FFFDF8,0 0 0 6px #C8A24A!important;}.vtpl-gold-challan .receipt-row:nth-child(odd){background:#FAF6EC;padding:8px;border-radius:6px;}.vtpl-corporate-clean .receipt-box{border:1.5px solid #0F172A!important;border-radius:4px!important;box-shadow:none!important;}.vtpl-corporate-clean .receipt-header{background:#fff!important;color:#0F172A!important;border-bottom:2px solid #0F172A!important;}.vtpl-corporate-clean .receipt-header h2,.vtpl-corporate-clean .receipt-header p{color:#0F172A!important;}`;
+module.exports = function registerSaasAddon(app, deps) {
+  const { auth, masterDb, masterReady, resolveSchool, getSchoolClient, provisionTursoDatabase, deleteTursoDatabase, initSchool, createSession, bcrypt, checkRateLimit, recordFailedLogin, getClientIp, schoolClientCache, sendOwnerEmail } = deps;
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const APP_VERSION = process.env.VERCEL_GIT_COMMIT_SHA ? String(process.env.VERCEL_GIT_COMMIT_SHA).slice(0, 12) : String(Date.now());
+  const VAULT_KEY = crypto.createHash('sha256').update(process.env.VAULT_SECRET || process.env.TURSO_API_TOKEN || 'schoolfield-vault-2026').digest();
 
-if(!document.getElementById('saas-clean-style')){
-  const st=document.createElement('style');st.id='saas-clean-style';
-  st.textContent=`html.saas-preboot-landing .login-wrapper,html.saas-preboot-landing .login-theme-wrap,#sh-owner-support{display:none!important;}.custom-toast{z-index:9999999!important;}input[type="checkbox"],input[type="radio"]{width:18px!important;min-width:18px!important;height:18px!important;padding:0!important;margin:0!important;flex:0 0 auto!important;border-radius:5px!important;-webkit-appearance:checkbox!important;appearance:auto!important;box-shadow:none!important;background:transparent!important;}${TEMPLATE_PRINT_CSS}@media(min-width:993px){body.admin-pc-hub .sidebar,body.sa-pc-hub .sidebar{display:none!important;}body.admin-pc-hub .app-container,body.sa-pc-hub .app-container{display:block!important;max-width:1440px;padding:16px 24px 60px;}body.admin-pc-hub .main-content,body.sa-pc-hub .main-content{width:100%;}}@media(max-width:992px){#admin-pc-topbar,#sa-pc-topbar,.sa-pc-back,[data-sa-dash-tab="1"]{display:none!important;}}#admin-pc-topbar,#sa-pc-topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;background:linear-gradient(135deg,rgba(255,255,255,0.16),rgba(0,0,0,0.18)),linear-gradient(135deg,var(--theme-light),var(--theme-dark));color:#FBF7EE;border:1.5px solid rgba(229,200,120,0.75);border-radius:20px;padding:12px 20px;margin-bottom:16px;backdrop-filter:blur(16px);box-shadow:0 14px 32px var(--theme-shadow),inset 0 1px 1px rgba(255,255,255,0.35);position:relative;z-index:50;}.pc-theme-menu{position:absolute;right:0;top:calc(100% + 8px);width:220px;background:#FFFDF9;border:1.5px solid #C8A24A;border-radius:16px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,0.28);display:none;flex-direction:column;gap:4px;max-height:340px;overflow-y:auto;z-index:99999;}.pc-theme-menu.open{display:flex;}.pc-hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:16px;margin-bottom:22px;}.pc-hub-card{position:relative;overflow:hidden;cursor:pointer;border-radius:20px;padding:20px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;transition:all .25s ease;background:linear-gradient(145deg,rgba(255,255,255,0.88) 0%,rgba(255,255,255,0.48) 55%,var(--theme-tint) 120%);backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);border:1.5px solid rgba(255,255,255,0.92);box-shadow:0 14px 30px rgba(15,23,42,0.08),inset 0 2px 2px rgba(255,255,255,0.95),inset 0 -2px 6px rgba(0,0,0,0.05);}.pc-hub-card::after{content:"";position:absolute;top:-50%;left:-40%;width:70%;height:180%;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,0.55) 50%,transparent 60%);transform:rotate(12deg);pointer-events:none;transition:left .4s ease;}.pc-hub-card:hover{transform:translateY(-4px) scale(1.015);border-color:#C8A24A;box-shadow:0 20px 38px var(--theme-shadow),inset 0 2px 3px #fff;}.pc-hub-card:hover::after{left:110%;}.pc-hub-icon{width:52px;height:52px;border-radius:16px;background:linear-gradient(145deg,var(--theme-light),var(--theme-dark));color:#FBF7EE;display:flex;align-items:center;justify-content:center;font-size:24px;border:1.5px solid rgba(229,200,120,0.8);box-shadow:0 8px 18px var(--theme-shadow),inset 0 2px 2px rgba(255,255,255,0.35);}.pc-hub-title{font-weight:700;font-size:13.5px;color:var(--theme-text);}.pc-hub-badge{position:absolute;top:10px;right:10px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px;}[data-pclook="liquid-chrome"] .pc-hub-card{background:linear-gradient(180deg,rgba(255,255,255,0.95) 0%,var(--theme-tint) 49%,rgba(255,255,255,0.82) 51%,#fff 100%)!important;border:1.5px solid var(--gold-primary)!important;}[data-pclook="royal-velvet"] .pc-hub-card{background:linear-gradient(145deg,rgba(255,255,255,0.16) 0%,rgba(0,0,0,0.22) 100%),linear-gradient(145deg,var(--theme-light),var(--theme-dark))!important;border:1.5px solid rgba(229,200,120,0.65)!important;}[data-pclook="royal-velvet"] .pc-hub-title{color:#FBF7EE!important;}[data-pclook="royal-velvet"] .pc-hub-icon{background:rgba(255,255,255,0.14)!important;}[data-pclook="aurora-pearl"] .pc-hub-card{background:linear-gradient(135deg,rgba(255,255,255,0.92),var(--theme-tint) 70%,#FAF0DC 120%)!important;border:1.5px solid rgba(255,255,255,0.95)!important;}.pc-uni-search-results{background:#FFFDF9;border:1.5px solid #C8A24A;border-radius:16px;padding:14px;margin-bottom:16px;box-shadow:0 12px 30px rgba(0,0,0,0.10);}.scfg-pmode{min-width:110px!important;}.scfg-pcur{min-width:65px!important;}.scfg-pamt,.scfg-p6amt,.scfg-pyamt{min-width:85px!important;}#sh-notif-stack{position:fixed;top:14px;right:14px;z-index:9999998;display:flex;flex-direction:column;gap:10px;max-width:340px;width:calc(100vw - 28px);pointer-events:none;}.sh-mob-notif{pointer-events:auto;background:linear-gradient(135deg,#0F172A,#1E293B);color:#F8FAFC;border:1.5px solid #C8A24A;border-radius:16px;padding:12px 14px;box-shadow:0 16px 36px rgba(0,0,0,0.35);display:flex;gap:10px;align-items:flex-start;animation:saasFadeUp .25s ease;}.sh-mob-notif-close{width:24px!important;height:24px!important;min-width:24px!important;padding:0!important;margin:0!important;border-radius:50%!important;background:rgba(255,255,255,0.16)!important;border:none!important;color:#fff!important;font-size:12px!important;flex-shrink:0;}@keyframes saasFadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}@keyframes robotWave{0%,100%{transform:translateY(0) rotate(0deg);}50%{transform:translateY(-6px) rotate(4deg);}}.saas-page{width:100%;min-height:100vh;position:relative;z-index:2;background:radial-gradient(circle at 8% 8%,#DFF0E4 0%,transparent 38%),radial-gradient(circle at 92% 14%,#F3E8CE 0%,transparent 40%),#F7F1E3;}.saas-nav-wrap{position:sticky;top:0;z-index:999;background:rgba(255,253,248,0.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(200,162,74,0.35);padding:10px 22px;}.saas-nav-inner{max-width:1440px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}.saas-nav-links{display:flex;gap:14px;align-items:center;font-size:13px;font-weight:700;color:#19472F;}.saas-nav-links a{color:#19472F;text-decoration:none;cursor:pointer;}@media(max-width:1100px){.saas-nav-links{display:none;}.saas-nav-wrap{padding:10px 14px;}}.saas-2040-dock{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:5px 7px;border-radius:18px;background:linear-gradient(135deg,rgba(15,46,30,0.08),rgba(200,162,74,0.12));border:1px solid rgba(200,162,74,0.55);backdrop-filter:blur(16px);box-shadow:0 8px 26px rgba(15,46,30,0.08),inset 0 1px 0 rgba(255,255,255,0.7);}.saas-2040-btn,.saas-2040-sel{height:36px!important;min-height:36px!important;padding:0 13px!important;border-radius:12px!important;font-size:12px!important;font-weight:800!important;letter-spacing:.25px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px!important;transition:all .22s cubic-bezier(.2,.8,.2,1)!important;border:1px solid rgba(200,162,74,0.55)!important;background:linear-gradient(145deg,rgba(255,255,255,0.92),rgba(241,245,249,0.75))!important;color:#153324!important;box-shadow:0 4px 12px rgba(15,23,42,0.06),inset 0 1px 0 #fff!important;width:auto!important;margin:0!important;}.saas-2040-sel{padding-right:30px!important;cursor:pointer;}.saas-2040-btn:hover,.saas-2040-sel:hover{transform:translateY(-1.5px);border-color:#C8A24A!important;box-shadow:0 8px 20px rgba(25,71,47,0.16),0 0 12px rgba(200,162,74,0.28)!important;}.saas-2040-btn.prime{background:linear-gradient(135deg,var(--theme-light,#23603E),var(--theme-dark,#103320))!important;color:#F5DF98!important;border-color:#E5C878!important;box-shadow:0 6px 18px rgba(25,71,47,0.28),inset 0 1px 0 rgba(255,255,255,0.25)!important;}.saas-wrap{max-width:1420px;margin:0 auto;padding:26px 24px 60px;}@media(max-width:700px){.saas-wrap{padding:14px 12px 44px;}}.saas-logo-box{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff;border:2px solid #C8A24A;overflow:hidden;padding:3px;}.saas-logo-box img{width:100%;height:100%;object-fit:contain;border-radius:50%;}.saas-hero{display:grid;grid-template-columns:1.25fr 0.85fr;gap:24px;align-items:stretch;margin-bottom:30px;}@media(max-width:980px){.saas-hero{grid-template-columns:1fr;}}.saas-panel{background:#FFFDF9;border:1px solid #EAE0C8;border-radius:24px;padding:28px;box-shadow:0 20px 46px rgba(19,52,35,0.08);}@media(max-width:600px){.saas-panel{padding:18px;}}.saas-tag{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:50px;background:#E1EFE4;border:1px solid #C8A24A;color:#19472F;font-size:12px;font-weight:700;margin-bottom:12px;}.saas-h1{font-size:34px;line-height:1.18;font-weight:800;color:#153324;margin-bottom:10px;}@media(max-width:700px){.saas-h1{font-size:24px;}}.saas-demo-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 18px;}@media(max-width:540px){.saas-demo-row{grid-template-columns:1fr;}}.saas-demo-btn{padding:13px 10px!important;border-radius:15px!important;flex-direction:column;gap:4px!important;font-size:13px!important;}.saas-chip-list{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 12px;}.saas-chip{padding:7px 13px;border-radius:50px;border:1.5px solid #DCD2BC;background:#fff;font-size:12px;font-weight:700;cursor:pointer;color:#153324;transition:all .2s;}.saas-chip.active{background:#19472F;color:#FBF7EE;border-color:#C8A24A;}.saas-spec-box{background:#FAF6EC;border:1px solid #E2D9C2;border-radius:16px;padding:14px;font-size:12.5px;color:#153324;}.saas-plan-box{background:linear-gradient(155deg,#19472F 0%,#0A2014 100%);color:#FBF7EE;border:2px solid #C8A24A;border-radius:24px;padding:24px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 24px 52px rgba(19,52,35,0.24);}.saas-plan-details{background:rgba(255,255,255,0.09);border:1px solid rgba(229,200,120,0.4);border-radius:14px;padding:11px 13px;font-size:12px;color:#F1F5F9;line-height:1.6;margin-bottom:10px;}.saas-cycle-toggle{display:inline-flex;background:rgba(255,255,255,0.12);border:1px solid rgba(229,200,120,0.45);border-radius:50px;padding:4px;gap:4px;}#saas-landing-page .saas-plan-box .saas-cycle-toggle button.saas-cycle-btn{padding:6px 13px!important;border-radius:50px!important;font-size:11.5px!important;background:transparent!important;background-image:none!important;background-color:transparent!important;border:1px solid transparent!important;box-shadow:none!important;color:#CBD5E1!important;text-shadow:none!important;opacity:.78!important;}#saas-landing-page .saas-plan-box .saas-cycle-toggle button.saas-cycle-btn.active{background:linear-gradient(135deg,#F5DF98,#C8A24A)!important;background-color:#E5C878!important;color:#0A2014!important;border:1px solid #FFFDF9!important;font-weight:900!important;opacity:1!important;box-shadow:0 4px 12px rgba(0,0,0,0.28)!important;}.saas-wa-notice{background:rgba(37,211,102,0.16);border:1px solid #25D366;border-radius:14px;padding:10px 12px;font-size:12px;color:#ECFDF5;margin:8px 0 12px;line-height:1.5;}.saas-wa-notice a{color:#86EFAC;font-weight:800;}.pkg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:34px;}.pkg-card{background:#FFFDF9;border:1.5px solid #EAE0C8;border-radius:20px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 10px 26px rgba(19,52,35,0.06);}.showcase-box{background:#FFFDF9;border:1.5px solid #EAE0C8;border-radius:24px;padding:26px;margin-bottom:32px;box-shadow:0 16px 38px rgba(19,52,35,0.07);}.frame-pc{max-width:960px;margin:0 auto;border:8px solid #1E293B;border-radius:18px;background:#0F172A;overflow:hidden;box-shadow:0 24px 50px rgba(0,0,0,0.22);}.frame-pc-bar{background:#1E293B;padding:8px 14px;display:flex;align-items:center;gap:6px;}.frame-pc-dot{width:10px;height:10px;border-radius:50%;background:#64748B;}.frame-mobile{max-width:330px;margin:0 auto;border:10px solid #0F172A;border-radius:34px;background:#0F172A;overflow:hidden;box-shadow:0 24px 50px rgba(0,0,0,0.28);}.frame-mobile-notch{width:110px;height:18px;background:#0F172A;margin:0 auto;border-radius:0 0 12px 12px;}.media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;padding:16px;background:#F8FAFC;}.media-item{background:#fff;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;padding:10px;text-align:center;}.media-item img,.media-item video,.media-item iframe{width:100%;border-radius:10px;max-height:280px;object-fit:contain;background:#000;}.portal-funcs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:32px;}@media(max-width:920px){.portal-funcs-grid{grid-template-columns:1fr;}}.portal-func-col{background:#FFFDF9;border:1.5px solid #EAE0C8;border-radius:22px;padding:22px;box-shadow:0 10px 26px rgba(19,52,35,0.05);}.portal-func-col ul{padding-left:18px;margin:10px 0 0;font-size:13px;color:#334155;line-height:1.75;}.contact-band{background:linear-gradient(135deg,#19472F,#0F2E1E);color:#FBF7EE;border:2px solid #C8A24A;border-radius:24px;padding:28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;margin-bottom:24px;}.contact-band h2{color:#F5DF98!important;margin:0 0 6px!important;}.saas-footer{background:#0F2E1E;color:#CBD5E1;border-radius:20px;padding:22px 26px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;font-size:12.5px;border:1px solid #C8A24A;}.saas-footer a{color:#F5DF98;cursor:pointer;text-decoration:none;font-weight:700;}.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-bottom:18px;}.kpi-card{background:linear-gradient(155deg,#fff 0%,var(--theme-tint) 140%);border:1.5px solid var(--border-cream);border-radius:16px;padding:14px 16px;}.kpi-card small{font-size:11px;font-weight:700;color:var(--theme-muted);text-transform:uppercase;}.kpi-card b{display:block;font-size:22px;color:var(--theme-mid);margin:3px 0;}.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:18px;}.chart-card{background:#fff;border:1.5px solid var(--border-cream);border-radius:18px;padding:16px;}.bar-row{margin-bottom:9px;}.bar-row-head{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:3px;}.bar-track{width:100%;height:10px;background:#EFECE3;border-radius:20px;overflow:hidden;}.bar-fill{height:100%;border-radius:20px;background:linear-gradient(90deg,var(--theme-light),var(--theme-mid));}.chat-shell{display:grid;grid-template-columns:295px 1fr;gap:14px;height:540px;}@media(max-width:820px){.chat-shell{grid-template-columns:1fr;height:auto;}}.chat-sidebar{border:1.5px solid #E2E8F0;border-radius:18px;padding:10px;background:#F8FAFC;overflow-y:auto;max-height:540px;}.chat-contact{padding:10px 12px;border-radius:14px;cursor:pointer;margin-bottom:6px;border:1px solid #E2E8F0;background:#fff;display:flex;align-items:center;gap:10px;transition:all .15s;}.chat-contact.active{background:#EEF2FF;border-color:#4F46E5;box-shadow:0 4px 12px rgba(79,70,229,0.12);}.chat-avatar{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#1E293B,#0F172A);color:#F5DF98;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;border:1px solid #C8A24A;}.chat-unread-pill{background:#EF4444;color:#fff;font-size:11px;font-weight:800;min-width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0 5px;margin-left:auto;}.chat-window{display:flex;flex-direction:column;border:1.5px solid #CBD5E1;border-radius:18px;background:#FFFFFF;overflow:hidden;height:540px;box-shadow:0 12px 30px rgba(15,23,42,0.08);}.chat-win-head{padding:13px 16px;background:linear-gradient(135deg,#0F172A,#1E293B);color:#F8FAFC;font-weight:700;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;border-bottom:2px solid #C8A24A;}.chat-messages{flex:1;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;background:linear-gradient(180deg,#F8FAFC 0%,#F1F5F9 100%);}.chat-bubble{max-width:78%;padding:10px 14px;border-radius:16px;font-size:13.5px;line-height:1.45;box-shadow:0 4px 12px rgba(15,23,42,0.06);}.chat-bubble.mine{align-self:flex-end;background:linear-gradient(135deg,var(--theme-light),var(--theme-dark));color:#FBF7EE;border-bottom-right-radius:4px;}.chat-bubble.theirs{align-self:flex-start;background:#FFFFFF;border:1px solid #E2E8F0;color:#0F172A;border-bottom-left-radius:4px;}.chat-bubble.sys{align-self:center;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;font-size:12px;max-width:92%;}.chat-meta{font-size:10px;opacity:.78;margin-top:4px;text-align:right;display:flex;justify-content:flex-end;gap:4px;align-items:center;}.chat-tick-read{color:#38BDF8;font-weight:900;}.chat-input-bar{display:flex;gap:8px;padding:10px 12px;background:#FFFFFF;border-top:1px solid #E2E8F0;align-items:center;}#sh-robot-wrap{position:fixed;right:18px;bottom:18px;z-index:99990;display:flex;flex-direction:column;align-items:flex-end;gap:10px;}.ep-robot-btn{width:72px!important;height:72px!important;padding:0!important;border-radius:50%!important;background:radial-gradient(circle at 30% 25%,#FFFFFF,#CBD5E1 60%,#64748B)!important;border:2.5px solid #C8A24A!important;box-shadow:0 14px 32px rgba(15,23,42,0.35)!important;animation:robotWave 2.6s ease-in-out infinite;position:relative;}.ep-robot-badge{position:absolute;top:-4px;right:-4px;background:#EF4444;color:#fff;font-size:11px;font-weight:800;min-width:22px;height:22px;border-radius:50%;display:none;align-items:center;justify-content:center;border:2px solid #fff;}.ep-robot-drawer{width:355px;max-width:calc(100vw - 24px);height:470px;background:#FFFFFF;border:2px solid #1E293B;border-radius:22px;box-shadow:0 24px 60px rgba(15,23,42,0.34);display:none;flex-direction:column;overflow:hidden;}.ep-robot-drawer.open{display:flex;animation:saasFadeUp .2s ease;}.sa-hero-head{background:linear-gradient(135deg,var(--theme-dark),var(--theme-mid));color:#FBF7EE;border-radius:18px;padding:18px 22px;margin-bottom:16px;border:1.5px solid #C8A24A;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;}.sa-hero-head h2{color:#F5DF98!important;margin:0 0 4px!important;}.demo-timer-bar,.default-board-bar{position:sticky;top:0;z-index:9998;margin-bottom:14px;background:linear-gradient(90deg,var(--theme-dark),var(--theme-mid));color:#FBF7EE;border:1.5px solid var(--gold-primary);border-radius:14px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}`;
-  document.head.appendChild(st);
-}
+  function encPwd(t) { if (!t) return ''; try { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', VAULT_KEY, iv); return iv.toString('hex') + ':' + c.update(String(t), 'utf8', 'hex') + c.final('hex') + ':' + c.getAuthTag().toString('hex'); } catch (e) { return ''; } }
+  function decPwd(e) { if (!e || !String(e).includes(':')) return ''; try { const [ivH, dH, tH] = String(e).split(':'), d = crypto.createDecipheriv('aes-256-gcm', VAULT_KEY, Buffer.from(ivH, 'hex')); d.setAuthTag(Buffer.from(tH, 'hex')); return d.update(dH, 'hex', 'utf8') + d.final('utf8'); } catch (err) { return ''; } }
 
-const COUNTRY_PRESETS_UI=[{code:'ALL',label:'🌐 All Countries',defSys:'PK_BOARDS'},{code:'PK',label:'🇵🇰 Pakistan',defSys:'PK_BOARDS'},{code:'US',label:'🇺🇸 USA',defSys:'US_K12'},{code:'ME',label:'🇦🇪 Middle East',defSys:'ME_INTL'},{code:'UK',label:'🇬🇧 UK',defSys:'UK_GCSE'},{code:'IN',label:'🇮🇳 India',defSys:'IN_CBSE'},{code:'INTL',label:'🌍 Global',defSys:'CUSTOM'}];
-const initC=localStorage.getItem('schoolhub_visitor_country')||'ALL';
-window._saasState={bootstrap:FALLBACK_BOOT,schoolMeta:null,selectedCountry:initC,selectedPreset:COUNTRY_PRESETS_UI.find(c=>c.code===initC)?.defSys||'PK_BOARDS',cycle:'monthly',viewDevice:'pc',saSelectedSchoolId:0,alerts:{latestChatId:0,latestCompId:0,openCompCount:0,latestSupportId:0,latestBroadcastId:0,latestSignupId:0,latestRenewalId:0,unreadChats:0,unreadSupport:0}};
-
-const getActiveCurrency=()=>window._saasState.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
-const getActiveCountry=()=>window._saasState.schoolMeta?.country||'PK';
-const getActiveIdLabel=()=>window._saasState.schoolMeta?.id_label||'Parent CNIC';
-const getActiveKeyType=()=>window._saasState.schoolMeta?.login_key_type||(getActiveCountry()==='PK'?'cnic':'family_id');
-const getActiveAttMode=()=>window._saasState.schoolMeta?.attendance_mode||'daily';
-const getActivePeriodCount=()=>window._saasState.schoolMeta?.period_count||8;
-const getActiveResultTpl=()=>window._saasState.schoolMeta?.result_template||'classic-royal';
-const getActiveVoucherTpl=()=>window._saasState.schoolMeta?.voucher_template||'classic-official';
-const getActiveStamp=()=>window._saasState.schoolMeta?.stamp_image||'';
-const getActiveSignature=()=>window._saasState.schoolMeta?.signature_image||'';
-const getActivePcLook=()=>localStorage.getItem('sh_pc_look_'+(getSchoolSlug()||'default'))||window._saasState.schoolMeta?.pc_hub_look||'real-glass';
-window.applyPcHubLook=l=>{document.documentElement.setAttribute('data-pclook',l||'real-glass');localStorage.setItem('sh_pc_look_'+(getSchoolSlug()||'default'),l||'real-glass');};
-function syncDynamicManifest(slug){const l=document.querySelector('link[rel="manifest"]');if(l)l.href=`/api/saas/manifest.json${slug?`?school=${encodeURIComponent(slug)}`:''}`;}
-async function checkApkAutoUpdate(ver){if(!ver)return;const prev=localStorage.getItem('sh_app_ver');localStorage.setItem('sh_app_ver',ver);if(prev&&prev!==ver&&sessionStorage.getItem('sh_ver_reloaded')!==ver){sessionStorage.setItem('sh_ver_reloaded',ver);try{if('caches'in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}}catch(e){}location.reload();}}
-async function fetchSaasBootstrap(force=false){
-  const sl=getSchoolSlug();
-  if(!force&&window._saasState.lastSlug===sl&&window._saasState._loadedLive)return window._saasState.bootstrap;
-  const d=await call('GET','/saas/bootstrap'+(sl?`?school=${encodeURIComponent(sl)}`:''),undefined,true).catch(()=>null);
-  if(d){if(d.app_version)checkApkAutoUpdate(d.app_version);window._saasState.bootstrap=d;window._saasState.lastSlug=sl;window._saasState._loadedLive=true;try{localStorage.setItem('schoolhub_boot_cache',JSON.stringify(d));}catch(e){}if(d.schoolMeta)applySchoolMetadata(d.schoolMeta);}
-  return d||window._saasState.bootstrap;
-}
-function applySchoolMetadata(meta){
-  if(!meta)return;
-  window._saasState.schoolMeta=meta;window.schoolData={...window.schoolData,...meta};syncDynamicManifest(meta.slug);applyPcHubLook(getActivePcLook());
-  const tpl=window._saasState.bootstrap?.templates?.[meta.system_type];
-  if(tpl&&Array.isArray(tpl.classes)&&typeof CLASSES!=='undefined'){CLASSES.length=0;CLASSES.push(...tpl.classes);}
-  const exams=(Array.isArray(meta.exams)&&meta.exams.length)?meta.exams:(tpl?.exams||[]);
-  if(exams.length&&typeof EXAM_OPTIONS!=='undefined'){EXAM_OPTIONS.length=0;EXAM_OPTIONS.push(...exams);}
-}
-if(typeof window.loadBgLogo==='function'){const _o=window.loadBgLogo;window.loadBgLogo=async function(){const s=await _o();await fetchSaasBootstrap(true);return s;};}
-
-function urlBase64ToUint8Array(b64){const p='='.repeat((4-b64.length%4)%4),r=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0));}
-const isNotifDisabled=()=>localStorage.getItem('sh_notif_disabled')==='1';
-const getNotifLabel=()=>isNotifDisabled()?'🔕 Alerts: OFF':'🔔 Alerts: ON';
-function refreshNotifButtons(){const off=isNotifDisabled(),lbl=getNotifLabel();document.querySelectorAll('[data-saas-notif-btn="1"]').forEach(b=>{if(b.textContent!==lbl)b.textContent=lbl;if(b.tagName==='BUTTON'){b.classList.toggle('red',off);b.classList.toggle('green',!off);b.classList.remove('gray');}});}
-async function subscribePushInBackground(silent=true){
-  try{
-    if(isNotifDisabled()||!token||!sess)return;
-    try{if(window.Android?.registerPush)window.Android.registerPush(sess.role,sess.school||'default',String(sess.cnic||sess.id||sess.user||''));}catch(e){}
-    if(!('Notification'in window)||Notification.permission!=='granted'||!('serviceWorker'in navigator)||!('PushManager'in window))return;
-    const reg=await navigator.serviceWorker.register('/api/saas/push-sw.js',{scope:'/api/saas/push/'});await navigator.serviceWorker.ready;
-    const vk=await call('GET','/saas/push/vapid-key',undefined,true).catch(()=>null);if(!vk?.publicKey)return;
-    let sub=await reg.pushManager.getSubscription();
-    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vk.publicKey)});
-    const portal_url=sess.school&&sess.school!=='default'?`/?school=${encodeURIComponent(sess.school)}`:'/';
-    await call('POST','/saas/push/subscribe',{subscription:sub.toJSON?sub.toJSON():sub,portal_url},true);
-  }catch(e){if(!silent)toast('Push setup: '+(e.message||'Check browser settings'),'info');}
-}
-window._saasEnableNotifications=async()=>{
-  if(!isNotifDisabled()){
-    localStorage.setItem('sh_notif_disabled','1');refreshNotifButtons();document.getElementById('sh-notif-stack')?.remove();
-    try{let ep='';if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.getRegistration('/api/saas/push/');const sub=await reg?.pushManager?.getSubscription();if(sub){ep=sub.endpoint;await sub.unsubscribe().catch(()=>{});}}if(token)await call('POST','/saas/push/unsubscribe',{endpoint:ep},true).catch(()=>{});}catch(e){}
-    return toast('🔕 Notifications Turned OFF!');
-  }
-  localStorage.removeItem('sh_notif_disabled');
-  if('Notification'in window&&Notification.permission==='default'){const perm=await Notification.requestPermission().catch(()=>'denied');if(perm==='denied')toast('Browser OS push blocked — In-App & APK Alerts Enabled!','info');}
-  refreshNotifButtons();await subscribePushInBackground(true);
-  showOsNotification('🔔 SchoolField Alerts ON','You will receive portal & chat notifications!','sf_test_notif');
-  toast('🔔 Notifications Turned ON!');
-};
-async function showOsNotification(title,body,tagKey){
-  if(isNotifDisabled())return;
-  try{if(window.Android?.showNotification)window.Android.showNotification(title,body);}catch(e){}
-  try{
-    if(!('Notification'in window)||Notification.permission!=='granted')return;
-    if('serviceWorker'in navigator){const reg=await navigator.serviceWorker.getRegistration('/api/saas/push/');if(reg){await reg.showNotification(title,{body,icon:'/icon-192.png',badge:'/icon-192.png',vibrate:[200,100,200],tag:tagKey,renotify:true});return;}}
-    new Notification(title,{body,icon:'/icon-192.png',tag:tagKey});
-  }catch(e){}
-}
-
-const navStack=[];let isPopping=false;
-function pushNav(fn){if(isPopping)return;navStack.push(fn);if(navStack.length>25)navStack.shift();try{history.pushState({shStep:navStack.length},'');}catch(e){}}
-try{history.replaceState({shBase:true},'');history.pushState({shAnchor:true},'');}catch(e){}
-window.addEventListener('popstate',()=>{const m=document.querySelector('.modal-overlay');if(m){m.remove();try{history.pushState({shAnchor:true},'');}catch(e){}return;}if(navStack.length>1){navStack.pop();const p=navStack[navStack.length-1];if(typeof p==='function'){isPopping=true;try{p();}finally{isPopping=false;}}return;}try{history.pushState({shAnchor:true},'');}catch(e){}});
-if(typeof window.openModalBox==='function'){const _om=window.openModalBox;window.openModalBox=function(h,w,b){try{history.pushState({shModal:true},'');}catch(e){}return _om(h,w,b);};}
-if(typeof window.setRole==='function'){const _os=window.setRole;window.setRole=function(r){_os(r);const u=document.querySelector('#u');if(u&&r==='Parent')u.placeholder=getActiveKeyType()==='cnic'?'3520112345671':getActiveIdLabel();};}
-
-function playAlertTone(){try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;const cx=new Ctx(),o=cx.createOscillator(),g=cx.createGain();o.type='sine';o.frequency.value=880;g.gain.setValueAtTime(0.06,cx.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,cx.currentTime+0.25);o.connect(g);g.connect(cx.destination);o.start();o.stop(cx.currentTime+0.25);}catch(e){}}
-function showPersistentNotif(idKey,icon,title,body,onOpen){
-  if(isNotifDisabled())return;
-  let stack=document.getElementById('sh-notif-stack');
-  if(!stack){stack=document.createElement('div');stack.id='sh-notif-stack';stack.className='no-print';document.body.appendChild(stack);}
-  const ex=stack.querySelector(`[data-nkey="${idKey}"]`);if(ex)ex.remove();
-  const el=document.createElement('div');el.className='sh-mob-notif';el.dataset.nkey=idKey;
-  el.innerHTML=`<div style="font-size:22px;line-height:1;">${icon}</div><div style="flex:1;cursor:pointer;"><b style="font-size:13px;color:#F5DF98;display:block;">${esc(title)}</b><div style="font-size:12px;color:#E2E8F0;margin-top:2px;">${esc(body)}</div></div><button type="button" class="sh-mob-notif-close" onclick="this.parentElement.remove()">✕</button>`;
-  if(onOpen)el.children[1].onclick=()=>{el.remove();onOpen();};
-  stack.appendChild(el);
-  try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){}
-  playAlertTone();showOsNotification(`${icon} ${title}`,body,idKey);
-}
-
-function getVisitorKey(){let k=localStorage.getItem('sh_visitor_key');if(!k){k='vis_'+Math.random().toString(36).slice(2,10);localStorage.setItem('sh_visitor_key',k);}return k;}
-let robotPoll=null;
-function syncRobotWidget(){
-  const showForVisitor=shouldShowSaasLanding(),showForAdmin=token&&sess&&sess.role==='Admin',ex=document.getElementById('sh-robot-wrap');
-  if(!showForVisitor&&!showForAdmin){if(ex)ex.remove();return;}
-  if(ex)return;
-  const wrap=document.createElement('div');wrap.id='sh-robot-wrap';wrap.className='no-print';
-  wrap.innerHTML=`<div class="ep-robot-drawer" id="sh-robot-drawer"><div class="chat-win-head" style="padding:11px 14px;"><span>🤖 Live Support Desk</span><button type="button" class="gray btn-xs" onclick="document.getElementById('sh-robot-drawer').classList.remove('open')" style="padding:3px 8px!important;">✕</button></div>${showForVisitor?`<div style="padding:6px 10px;background:#fff;border-bottom:1px solid #E2E8F0;"><input id="vis-chat-name" class="custom-input m0" style="padding:6px 10px;font-size:12px;" value="${esc(localStorage.getItem('sh_vis_name')||'')}" placeholder="Your Name / WhatsApp (Optional)" onchange="localStorage.setItem('sh_vis_name',this.value)"></div>`:''}<div class="chat-messages" id="robot-chat-msgs" style="padding:10px;">Loading...</div><div class="chat-input-bar" style="padding:8px;"><input id="robot-chat-inp" class="custom-input m0" placeholder="Type a message..." onkeydown="if(event.key==='Enter')window._saasSendRobotSupport()"><button type="button" class="green btn-xs" onclick="window._saasSendRobotSupport()">➤</button></div></div><button type="button" class="ep-robot-btn" title="Live Chat Support" onclick="window._saasToggleRobotChat()"><span class="ep-robot-badge" id="ep-robot-badge"></span><svg width="56" height="56" viewBox="0 0 80 80" fill="none"><defs><linearGradient id="chr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="50%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><rect x="17" y="10" width="46" height="28" rx="13" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="23" y="15" width="34" height="17" rx="7" fill="#0F172A"/><text x="40" y="27" text-anchor="middle" fill="#EC4899" font-family="monospace" font-size="10" font-weight="900" letter-spacing="1">HELLO</text><circle cx="14" cy="24" r="4" fill="#EC4899"/><circle cx="66" cy="24" r="4" fill="#EC4899"/><rect x="23" y="42" width="34" height="26" rx="10" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="29" y="47" width="22" height="16" rx="5" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/><path d="M40 59 C34 54 34 49 38 49 C39.5 49 40 50.5 40 50.5 C40.5 49 42 49 42 49 C46 49 46 54 40 59 Z" fill="#EC4899"/><path d="M21 48 L9 36" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/><circle cx="8" cy="34" r="4.5" fill="#1E293B"/><path d="M59 48 L67 57" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/></svg></button>`;
-  document.body.appendChild(wrap);
-}
-window._saasToggleRobotChat=()=>{const dr=document.getElementById('sh-robot-drawer');if(!dr)return;dr.classList.toggle('open');if(dr.classList.contains('open')){const b=document.getElementById('ep-robot-badge');if(b)b.style.display='none';window._saasLoadRobotSupport(false);if(robotPoll)clearInterval(robotPoll);robotPoll=setInterval(()=>{if(document.hidden)return;if(!document.getElementById('sh-robot-drawer')?.classList.contains('open')){clearInterval(robotPoll);robotPoll=null;return;}window._saasLoadRobotSupport(true);},4000);}};
-window._saasLoadRobotSupport=async(silent=false)=>{const box=document.getElementById('robot-chat-msgs');if(!box)return;const isAdmin=token&&sess&&sess.role==='Admin';const msgs=isAdmin?await call('GET','/saas/support-chat',undefined,true).catch(()=>[]):await call('GET',`/saas/visitor-chat?visitor_key=${encodeURIComponent(getVisitorKey())}`,undefined,true).catch(()=>[]);box.innerHTML=msgs.length?msgs.map(m=>{const mine=isAdmin?m.sender_role==='Admin':m.sender_role==='Visitor',ticks=mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:'';return `<div class="chat-bubble ${m.sender_role==='System'?'sys':(mine?'mine':'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${ticks}</div></div>`;}).join(''):'<div class="msg info">HELLO! Ask us anything — live support replies directly here!</div>';if(!silent)box.scrollTop=box.scrollHeight;};
-window._saasSendRobotSupport=async()=>{const inp=document.getElementById('robot-chat-inp');if(!inp)return;const message=inp.value.trim();if(!message)return;inp.value='';if(token&&sess&&sess.role==='Admin')await call('POST','/saas/support-chat',{message});else await call('POST','/saas/visitor-chat',{visitor_key:getVisitorKey(),visitor_name:document.getElementById('vis-chat-name')?.value?.trim()||'Website Visitor',message});window._saasLoadRobotSupport(false);};
-
-function transformResultAndVoucherLayouts(){
-  const rTpl=getActiveResultTpl(),vTpl=getActiveVoucherTpl(),stamp=getActiveStamp(),sig=getActiveSignature();
-  const authFooterHtml=(stamp||sig)?`<div class="sh-auth-row">${sig?`<div class="sh-auth-box"><img src="${sig}" class="sh-auth-img" alt="Principal Signature"><div class="sh-auth-line">Principal</div></div>`:'<div></div>'}${stamp?`<div class="sh-auth-box"><img src="${stamp}" class="sh-auth-img" alt="School Stamp"><div class="sh-auth-line">Official Stamp</div></div>`:'<div></div>'}</div>`:'';
-  const resArea=document.getElementById('print-result-area');
-  if(resArea){
-    RESULT_DESIGNS.forEach(t=>resArea.classList.remove('rtpl-'+t.id));resArea.classList.add('rtpl-'+rTpl);
-    resArea.querySelectorAll('div,h3,span').forEach(n=>{if(n.textContent&&(n.textContent.includes('Class:')||n.textContent.includes('Name:')))n.classList.add('sh-dark-meta');});
-    if(!resArea.dataset.shTransformed){
-      resArea.dataset.shTransformed=rTpl;
-      const tbl=resArea.querySelector('table'),hdrDiv=resArea.children[1],metaDiv=resArea.children[2],totalRow=tbl?tbl.querySelector('tr:last-child'):null,tds=totalRow?totalRow.querySelectorAll('td'):[];
-      if(rTpl==='modern-dashboard'&&hdrDiv&&tbl){
-        const sn=hdrDiv.querySelector('h2')?.textContent||'',lg=hdrDiv.querySelector('img')?.src||'',nm=metaDiv?.children[1]?.textContent||'',cl=metaDiv?.children[2]?.textContent||'',ex=metaDiv?.children[0]?.textContent||'';
-        hdrDiv.outerHTML=`<div class="sh-rtpl-banner"><div style="display:flex;align-items:center;gap:12px;">${lg?`<img src="${lg}" style="width:52px;height:52px;background:#fff;border-radius:50%;padding:3px;">`:''}<div><h2 style="margin:0;color:#fff!important;">${esc(sn)}</h2><div style="font-size:12px;opacity:.9;">${esc(ex)}</div></div></div><div style="text-align:right;"><b>${esc(nm)}</b><div style="font-size:12px;">${esc(cl)}</div></div></div><div class="sh-kpi-strip"><div class="sh-kpi-box"><small>Obtained</small><b>${esc(tds[1]?.textContent||'-')}</b></div><div class="sh-kpi-box"><small>Total Marks</small><b>${esc(tds[2]?.textContent||'-')}</b></div><div class="sh-kpi-box"><small>Percentage</small><b>${esc(tds[3]?.textContent||'-')}</b></div><div class="sh-kpi-box"><small>Grade</small><b>${esc(tds[4]?.textContent||'-')}</b></div></div>`;
-        if(metaDiv)metaDiv.style.display='none';
-      }else if(rTpl==='board-transcript'&&metaDiv)metaDiv.outerHTML=`<div class="sh-rtpl-grid"><div><b>${esc(metaDiv.children[1]?.textContent||'')}</b></div><div><b>${esc(metaDiv.children[2]?.textContent||'')}</b></div><div><b>Examination:</b> ${esc(metaDiv.children[0]?.textContent||'')}</div><div><b>Issue Date:</b> ${today()}</div></div>`;
-      else if(rTpl==='certificate-ribbon'&&metaDiv){metaDiv.insertAdjacentHTML('afterbegin',`<div class="sh-ribbon-title">OFFICIAL ACADEMIC ACHIEVEMENT</div><br>`);metaDiv.insertAdjacentHTML('beforeend',`<div style="margin-top:8px;"><span class="sh-grade-shield">${esc(tds[4]?.textContent||'A')}</span></div>`);}
+  const DEFAULT_CONFIG = {
+    platform_url: process.env.APP_BASE_URL || '', free_trial_enabled: false, trial_hours: 24, demo_minutes: 60, auto_lock_expired: true, trial_delete_after_days: 3, log_retention_days: 30,
+    polar_webhook_secret: process.env.POLAR_WEBHOOK_SECRET || '', paddle_webhook_secret: process.env.PADDLE_WEBHOOK_SECRET || '',
+    custom_payments: [
+      { id: 'pk_ep', scope: 'PK', gateway: 'easypaisa', type: 'manual', title: 'EasyPaisa', checkout_url: '', enabled: true, fields: [{ label: 'Mobile Number', value: '03165090716' }, { label: 'Account Title', value: 'SchoolField' }] },
+      { id: 'pk_jc', scope: 'PK', gateway: 'jazzcash', type: 'manual', title: 'JazzCash', checkout_url: '', enabled: false, fields: [{ label: 'Mobile Number', value: '' }, { label: 'Account Title', value: 'SchoolField' }] },
+      { id: 'pk_bah', scope: 'PK', gateway: 'bank', type: 'manual', title: 'Bank Al-Habib', checkout_url: '', enabled: true, fields: [{ label: 'Account Number', value: '04610095000746011' }, { label: 'Account Title', value: 'SchoolField' }] },
+      { id: 'gl_polar', scope: 'GLOBAL', gateway: 'polar', type: 'checkout_link', title: 'Polar.sh (Auto Card)', checkout_url: '', enabled: false, fields: [{ label: 'Note', value: 'Instant auto-activation & APK' }] },
+      { id: 'gl_paddle', scope: 'GLOBAL', gateway: 'paddle', type: 'checkout_link', title: 'Paddle (Auto Card & PayPal)', checkout_url: '', enabled: false, fields: [{ label: 'Note', value: 'Global Cards & PayPal Auto Checkout' }] },
+      { id: 'gl_binance', scope: 'GLOBAL', gateway: 'binance', type: 'manual', title: 'Binance Pay (USDT)', checkout_url: '', enabled: true, fields: [{ label: 'Binance Pay ID', value: '' }, { label: 'USDT (TRC20 / BEP20)', value: '' }] },
+      { id: 'gl_paypal', scope: 'GLOBAL', gateway: 'paypal', type: 'manual', title: 'PayPal', checkout_url: '', enabled: false, fields: [{ label: 'PayPal Email / Me Link', value: '' }] },
+      { id: 'gl_bank', scope: 'GLOBAL', gateway: 'bank', type: 'manual', title: 'International Bank Transfer', checkout_url: '', enabled: true, fields: [{ label: 'Bank & Account', value: 'Bank Al-Habib #04610095000746011' }, { label: 'Title', value: 'SchoolField' }] },
+      { id: 'gl_payoneer', scope: 'GLOBAL', gateway: 'payoneer', type: 'manual', title: 'Payoneer', checkout_url: '', enabled: false, fields: [{ label: 'Payoneer Email', value: '' }] }
+    ],
+    pricing: {
+      PK_BOARDS: { label: 'Pakistan (Matric / FSc Boards)', country: 'PK', currency: 'Rs.', price: 4000, six_month_price: 21000, yearly_price: 40000, checkout_mode: 'manual', allowed_methods: ['pk_ep', 'pk_bah'], polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' },
+      PK_OLEVELS: { label: 'Pakistan / Global (Cambridge O & A Levels)', country: 'PK', currency: 'Rs.', price: 6000, six_month_price: 32000, yearly_price: 60000, checkout_mode: 'both', allowed_methods: [], polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' },
+      US_K12: { label: 'USA (K-12 System)', country: 'US', currency: '$', price: 39, six_month_price: 210, yearly_price: 390, checkout_mode: 'both', allowed_methods: [], polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' },
+      ME_INTL: { label: 'Middle East (UAE / KSA / Qatar)', country: 'ME', currency: 'AED', price: 149, six_month_price: 799, yearly_price: 1490, checkout_mode: 'both', allowed_methods: [], polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' },
+      UK_GCSE: { label: 'United Kingdom (GCSE / A-Level)', country: 'UK', currency: '£', price: 35, six_month_price: 189, yearly_price: 350, checkout_mode: 'both', allowed_methods: [], polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' },
+      IN_CBSE: { label: 'India (CBSE / ICSE)', country: 'IN', currency: '₹', price: 1999, six_month_price: 10999, yearly_price: 19990, checkout_mode: 'both', allowed_methods: [], polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' },
+      CUSTOM: { label: 'Global / Custom Academy', country: 'INTL', currency: '$', price: 29, six_month_price: 159, yearly_price: 290, checkout_mode: 'both', allowed_methods: [], polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' }
     }
-    if(authFooterHtml&&!resArea.querySelector('.sh-auth-row')){const sb=resArea.querySelector('.share-bar'),tmp=document.createElement('div');tmp.innerHTML=authFooterHtml;if(sb&&sb.parentNode===resArea)resArea.insertBefore(tmp.firstChild,sb);else resArea.appendChild(tmp.firstChild);}
+  };
+
+  const SYSTEM_TEMPLATES = {
+    PK_BOARDS: { country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC', login_key_type: 'cnic', attendance_mode: 'daily', weekend_days: 'Sunday', classes: ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], exams: ['1st Term', '2nd Term', '3rd Term', 'Send-Up Exam', 'Annual Board Exam (9th-12th)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'F', color: '#991b1b' }], subjectsByClass: null },
+    PK_OLEVELS: { country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC / Family ID', login_key_type: 'family_id', attendance_mode: 'subject', weekend_days: 'Saturday,Sunday', classes: ['Pre-O', 'O-Level I', 'O-Level II', 'O-Level III', 'AS Level', 'A2 Level'], exams: ['1st Term', '2nd Term', 'Mid-Term Exam', 'Send-Up Exam', 'Mock Exam', 'CAIE O/A-Level Exam', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A*', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'U', color: '#991b1b' }], subjectsByClass: { 'Pre-O': ['English', 'Mathematics', 'Urdu', 'Science', 'History', 'Geography', 'Islamiat', 'Computer'], 'O-Level I': ['English (1123)', 'Mathematics D (4024)', 'Urdu (3248)', 'Islamiat (2058)', 'Pak Studies (2059)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)'], 'O-Level II': ['English (1123)', 'Mathematics D (4024)', 'Urdu (3248)', 'Islamiat (2058)', 'Pak Studies (2059)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)', 'Economics (2281)'], 'O-Level III': ['English (1123)', 'Mathematics D (4024)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)', 'Economics (2281)'], 'AS Level': ['General Paper', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accounting', 'Business', 'Economics'], 'A2 Level': ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accounting', 'Business', 'Economics'] } },
+    US_K12: { country: 'US', currency: '$', id_label: 'Parent Email / Family ID', login_key_type: 'email', attendance_mode: 'period', weekend_days: 'Saturday,Sunday', classes: ['Pre-K', 'Kindergarten', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)], exams: ['Quarter 1', 'Quarter 2', 'Mid-Term Exam', 'Quarter 3', 'Quarter 4', 'Final Exam', 'State Assessment', 'SAT / ACT / AP Exam (Grade 9-12)', ...MONTHS.map(m => `${m} Quiz`)], grading: [{ min: 93, max: 100, grade: 'A', color: '#16a34a' }, { min: 90, max: 92, grade: 'A-', color: '#10b981' }, { min: 87, max: 89, grade: 'B+', color: '#22c55e' }, { min: 83, max: 86, grade: 'B', color: '#3b82f6' }, { min: 80, max: 82, grade: 'B-', color: '#6366f1' }, { min: 70, max: 79, grade: 'C', color: '#f59e0b' }, { min: 60, max: 69, grade: 'D', color: '#f97316' }, { min: 0, max: 59, grade: 'F', color: '#dc2626' }], subjectsByClass: c => { if (['Pre-K', 'Kindergarten'].includes(c)) return ['English Language Arts', 'Basic Math', 'Science Exploration', 'Art & Music', 'Physical Education']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 5) return ['English Language Arts', 'Mathematics', 'Science', 'Social Studies', 'Computer Science', 'Art', 'Physical Education']; if (g <= 8) return ['English Language Arts', 'Pre-Algebra / Math', 'Earth & Life Science', 'US History', 'World Geography', 'Computer Science', 'Physical Education']; return ['English', 'Algebra I / II', 'Geometry', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'US History', 'World History', 'Computer Science', 'Spanish / Elective']; } },
+    ME_INTL: { country: 'ME', currency: 'AED', id_label: 'Emirates ID / Iqama', login_key_type: 'national_id', attendance_mode: 'daily', weekend_days: 'Friday,Saturday', classes: ['KG 1', 'KG 2', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)], exams: ['Term 1 Exam', 'Term 2 Exam', 'Term 3 Exam', 'Mid-Term Assessment', 'Ministry Final Exam (Grade 1-12)', 'EmSAT National Exam (Grade 11-12)', ...MONTHS.map(m => `${m} Assessment`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }], subjectsByClass: c => { if (['KG 1', 'KG 2'].includes(c)) return ['English', 'Arabic', 'Mathematics', 'Science', 'Islamic Studies', 'Art & Play']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 8) return ['English', 'Arabic', 'Islamic Education', 'Mathematics', 'Science', 'Social Studies', 'Moral Education', 'ICT']; return ['English', 'Arabic', 'Islamic Education', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Business Studies', 'Economics']; } },
+    UK_GCSE: { country: 'UK', currency: '£', id_label: 'Parent Phone / UPN', login_key_type: 'phone', attendance_mode: 'period', weekend_days: 'Saturday,Sunday', classes: ['Reception', ...Array.from({ length: 13 }, (_, i) => `Year ${i + 1}`)], exams: ['Autumn Term', 'Spring Term', 'Summer Term', 'Half-Term Assessment', 'Mock Exam', 'SATs / GCSE (Year 10-11)', 'A-Level Exam (Year 12-13)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: '9 (A*)', color: '#16a34a' }, { min: 80, max: 89, grade: '8 (A*)', color: '#10b981' }, { min: 70, max: 79, grade: '7 (A)', color: '#3b82f6' }, { min: 60, max: 69, grade: '6 (B)', color: '#6366f1' }, { min: 50, max: 59, grade: '5 (C+)', color: '#f59e0b' }, { min: 40, max: 49, grade: '4 (C)', color: '#f97316' }, { min: 0, max: 39, grade: 'U', color: '#dc2626' }], subjectsByClass: c => { const y = parseInt(String(c).replace(/\D/g, ''), 10) || 0; if (y <= 6) return ['English', 'Mathematics', 'Science', 'Computing', 'History', 'Geography', 'Art & Design', 'PE']; return ['English Literature', 'English Language', 'Mathematics', 'Biology', 'Chemistry', 'Physics', 'Computer Science', 'History', 'Geography', 'French / Spanish', 'Business']; } },
+    IN_CBSE: { country: 'IN', currency: '₹', id_label: 'Parent Phone / Aadhaar', login_key_type: 'phone', attendance_mode: 'daily', weekend_days: 'Sunday', classes: ['Nursery', 'LKG', 'UKG', ...Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`)], exams: ['Periodic Test 1', 'Half-Yearly Exam', 'Periodic Test 2', 'Annual Exam', 'Pre-Board 1', 'Pre-Board 2', 'CBSE Board Exam (Class 10 & 12)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 91, max: 100, grade: 'A1', color: '#16a34a' }, { min: 81, max: 90, grade: 'A2', color: '#10b981' }, { min: 71, max: 80, grade: 'B1', color: '#3b82f6' }, { min: 61, max: 70, grade: 'B2', color: '#6366f1' }, { min: 51, max: 60, grade: 'C1', color: '#f59e0b' }, { min: 41, max: 50, grade: 'C2', color: '#f97316' }, { min: 33, max: 40, grade: 'D', color: '#dc2626' }, { min: 0, max: 32, grade: 'E', color: '#991b1b' }], subjectsByClass: c => { if (['Nursery', 'LKG', 'UKG'].includes(c)) return ['English', 'Hindi', 'Maths', 'Rhymes & Drawing']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 5) return ['English', 'Hindi', 'Mathematics', 'EVS', 'Computer', 'GK']; if (g <= 10) return ['English', 'Hindi', 'Mathematics', 'Science', 'Social Science', 'Computer Applications', 'Sanskrit']; return ['English', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accountancy', 'Business Studies', 'Economics']; } },
+    CUSTOM: { country: 'INTL', currency: '$', id_label: 'Parent Family ID', login_key_type: 'family_id', attendance_mode: 'daily', weekend_days: 'Saturday,Sunday', classes: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], exams: ['Term 1', 'Term 2', 'Mid-Term', 'Final Exam', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }], subjectsByClass: () => ['English', 'Mathematics', 'Science', 'Social Studies', 'Computer'] }
+  };
+
+  function cycleMonths(c) { return c === 'yearly' ? 12 : (c === '6months' ? 6 : 1); }
+  function addMonthsSafe(baseStr, months) { const [y, m, d] = String(baseStr).slice(0, 10).split('-').map(Number), dt = new Date(Date.UTC(y, (m - 1) + months, 1)), maxD = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(); dt.setUTCDate(Math.min(d || 1, maxD)); return dt.toISOString().slice(0, 10); }
+  function calcNextDueDate(curDue, planStatus, cycle) { const todayStr = new Date().toISOString().slice(0, 10), cur = String(curDue || '').slice(0, 10), keep = (planStatus === 'paid' || planStatus === 'active') && cur && cur > todayStr; return addMonthsSafe(keep ? cur : todayStr, cycleMonths(cycle)); }
+  function cycleLabel(c) { return c === 'yearly' ? '1-Year Plan' : (c === '6months' ? '6-Month Plan' : `${MONTHS[new Date().getMonth()]}`); }
+  function calcPriceForCycle(pInfo, c) { const p = Number(pInfo?.price) || 4000; if (c === 'yearly') return Number(pInfo?.yearly_price) || p * 10; if (c === '6months') return Number(pInfo?.six_month_price) || Math.round(p * 5.2); return p; }
+
+  let saasInitDone = false;
+  async function ensureSaasMaster() {
+    await masterReady;
+    if (saasInitDone) return;
+    await masterDb.batch([
+      `CREATE TABLE IF NOT EXISTS saas_config(key TEXT PRIMARY KEY, value TEXT)`,
+      `CREATE TABLE IF NOT EXISTS payment_requests(id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, school_name TEXT, school_slug TEXT, country TEXT, system_type TEXT, billing_cycle TEXT DEFAULT 'monthly', amount REAL, currency TEXT, method TEXT, trx_id TEXT, proof_image TEXT, note TEXT, status TEXT DEFAULT 'pending', created_at TEXT, reviewed_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS pending_signups(id INTEGER PRIMARY KEY AUTOINCREMENT, ref_code TEXT UNIQUE, name TEXT, slug TEXT, system_type TEXT, country TEXT, currency TEXT, billing_cycle TEXT, amount REAL, phone TEXT, email TEXT, logo TEXT, admin_name TEXT, admin_user TEXT, admin_pass_hash TEXT, admin_pass_enc TEXT, pay_method TEXT, trx_id TEXT, proof_image TEXT, status TEXT DEFAULT 'pending', created_at TEXT, reviewed_at TEXT, approved_school_id INTEGER)`,
+      `CREATE TABLE IF NOT EXISTS saas_support_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, visitor_key TEXT, school_name TEXT, school_slug TEXT, sender_role TEXT, sender_name TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS saas_media(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, media_type TEXT, view_type TEXT DEFAULT 'pc', media_url TEXT, media_data TEXT, description TEXT, created_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS saas_push_subs(id INTEGER PRIMARY KEY AUTOINCREMENT, sub_key TEXT UNIQUE, role TEXT, school_id INTEGER, user_key TEXT, subscription TEXT, last_title TEXT, last_body TEXT, last_url TEXT, created_at TEXT)`
+    ], 'write');
+    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`]) { try { await masterDb.execute(sql); } catch (e) {} }
+    saasInitDone = true;
   }
-  ['#print-area','#print-diary-voucher','#print-att-voucher','#print-dt-v'].forEach(sel=>{
-    const el=document.querySelector(sel);if(!el)return;
-    VOUCHER_DESIGNS.forEach(t=>el.classList.remove('vtpl-'+t.id));el.classList.add('vtpl-'+vTpl);
-    const body=el.querySelector('.receipt-body');
-    if(vTpl==='modern-invoice'&&body&&!body.querySelector('.sh-v-total')){const amtRow=Array.from(body.querySelectorAll('.receipt-row')).find(r=>r.textContent.includes('Amount'));if(amtRow)body.insertAdjacentHTML('beforeend',`<div class="sh-v-total"><span>Total Paid</span><span>${esc(amtRow.lastElementChild?.textContent||'')}</span></div>`);}
-    if(authFooterHtml&&body&&!el.querySelector('.sh-auth-row'))body.insertAdjacentHTML('beforeend',authFooterHtml);
-  });
-}
 
-if(typeof window.printElement==='function'){const _op=window.printElement;window.printElement=function(elementId,sizeOverride){transformResultAndVoucherLayouts();const target=document.getElementById(elementId);let ts=null;if(target){ts=document.createElement('style');ts.textContent=TEMPLATE_PRINT_CSS;target.prepend(ts);}const res=_op(elementId,sizeOverride);setTimeout(()=>{if(ts&&ts.parentNode)ts.remove();},600);return res;};}
-
-async function pollPortalAlerts(){
-  if(!token||!sess||document.hidden)return;
-  const d=await call('GET','/saas/portal-alerts',undefined,true).catch(()=>null);if(!d)return;
-  const p=window._saasState.alerts;
-  if(sess.role==='SuperAdmin'){
-    const rb=document.getElementById('sa-support-unread-badge');if(rb){rb.textContent=d.unreadSupport||'';rb.style.display=d.unreadSupport?'inline-flex':'none';}
-    const ab=document.getElementById('sa-approvals-badge');if(ab){ab.textContent=d.pendingApprovals||'';ab.style.display=d.pendingApprovals?'inline-flex':'none';}
-    const hsb=document.getElementById('hub-badge-SaSupport');if(hsb){hsb.textContent=d.unreadSupport||'';hsb.style.display=d.unreadSupport?'inline-block':'none';}
-    const hab=document.getElementById('hub-badge-SaApprovals');if(hab){hab.textContent=d.pendingApprovals||'';hab.style.display=d.pendingApprovals?'inline-block':'none';}
-    if(p._ready){
-      if(d.latestSupportId>p.latestSupportId&&d.latestMsg)showPersistentNotif('sa_sup_'+d.latestSupportId,'🤖',`Support Chat (${d.latestMsg.school_name})`,d.latestMsg.message,()=>saTab('SaasSupportChats'));
-      if(d.latestSignupId>p.latestSignupId)showPersistentNotif('sa_sgn_'+d.latestSignupId,'🆕','New School Signup Approval',d.latestSignupText||'Click to verify & activate',()=>saTab('SaasOverview'));
-      if(d.latestRenewalId>p.latestRenewalId)showPersistentNotif('sa_ren_'+d.latestRenewalId,'💳','New Subscription Renewal',d.latestRenewalText||'Click to review & approve',()=>saTab('SaasOverview'));
-    }
-  }else{
-    const rb=document.getElementById('ep-robot-badge');if(rb){rb.textContent=d.unreadSupport||'';rb.style.display=d.unreadSupport?'inline-flex':'none';}
-    const cb=document.getElementById('hub-badge-Chat');if(cb){cb.textContent=d.unreadChats||'';cb.style.display=d.unreadChats?'inline-block':'none';}
-    const cpb=document.getElementById('hub-badge-Complaints');if(cpb){cpb.textContent=d.openCompCount||'';cpb.style.display=d.openCompCount?'inline-block':'none';}
-    if(p._ready){
-      if(d.latestChatId>p.latestChatId)showPersistentNotif('chat_'+d.latestChatId,'💬','New Chat Message',d.latestAlertText||'Unread message received',()=>sess.role==='Admin'?aTab('Chat'):sess.role==='Teacher'?tTab('Chat'):window._saasParentTab('Chat'));
-      if(d.latestCompId>p.latestCompId)showPersistentNotif('comp_'+d.latestCompId,'📢','New Complaint Update',d.latestCompText||'Open Complaints tab',()=>sess.role==='Admin'?aTab('Complaints'):window._saasParentTab('Complaints'));
-      if(d.latestSupportId>p.latestSupportId)showPersistentNotif('sup_'+d.latestSupportId,'🤖','SuperAdmin Support Reply','Click to open Support Assistant',()=>window._saasToggleRobotChat());
-      if(d.latestBroadcastId>p.latestBroadcastId)showPersistentNotif('brd_'+d.latestBroadcastId,'📣','New School Notice','Check Messages & Documents',null);
-    }
+  const schoolMetaReady = new WeakSet();
+  async function ensureSchoolSaasMeta(db) {
+    if (schoolMetaReady.has(db)) return;
+    for (const sql of [`ALTER TABLE school ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE school ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE school ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE school ADD COLUMN id_label TEXT DEFAULT 'Parent CNIC'`,`ALTER TABLE school ADD COLUMN login_key_type TEXT DEFAULT 'cnic'`,`ALTER TABLE school ADD COLUMN attendance_mode TEXT DEFAULT 'daily'`,`ALTER TABLE school ADD COLUMN period_count INTEGER DEFAULT 8`,`ALTER TABLE school ADD COLUMN result_template TEXT DEFAULT 'classic-royal'`,`ALTER TABLE school ADD COLUMN voucher_template TEXT DEFAULT 'classic-official'`,`ALTER TABLE school ADD COLUMN stamp_image TEXT`,`ALTER TABLE school ADD COLUMN signature_image TEXT`,`ALTER TABLE school ADD COLUMN pc_hub_look TEXT DEFAULT 'real-glass'`,`ALTER TABLE school ADD COLUMN exams TEXT`,`ALTER TABLE school ADD COLUMN weekend_days TEXT DEFAULT 'Sunday'`,`ALTER TABLE admins ADD COLUMN pass_enc TEXT`,`ALTER TABLE teachers ADD COLUMN pass_enc TEXT`]) { try { await db.execute(sql); } catch (e) {} }
+    await db.batch([
+      `CREATE TABLE IF NOT EXISTS school_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, room_type TEXT, parent_cnic TEXT, parent_name TEXT, teacher_id INTEGER, teacher_name TEXT, sender_role TEXT, sender_name TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS school_complaints(id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, student_name TEXT, student_class TEXT, student_roll TEXT, parent_cnic TEXT, parent_name TEXT, filed_by_role TEXT, filed_by_name TEXT, category TEXT, priority TEXT DEFAULT 'Normal', subject TEXT, description TEXT, status TEXT DEFAULT 'Open', response TEXT, responded_by TEXT, created_at TEXT, updated_at TEXT)`
+    ], 'write');
+    try { await db.execute('ALTER TABLE school_chats ADD COLUMN is_read INTEGER DEFAULT 0'); } catch (e) {}
+    schoolMetaReady.add(db);
   }
-  window._saasState.alerts={...d,_ready:true};
-}
-setInterval(pollPortalAlerts,8000);
 
-let obsLock=false;
-function localizeVisibleUi(){
-  if(obsLock)return;
-  const cur=getActiveCurrency(),kt=getActiveKeyType(),idL=getActiveIdLabel();obsLock=true;
-  try{
-    const sc=document.getElementById('school-code');if(sc&&sc.parentElement)sc.parentElement.style.display='none';
-    transformResultAndVoucherLayouts();syncRobotWidget();
-    if(sess&&sess.role==='Admin')document.body.classList.add('admin-pc-hub');else document.body.classList.remove('admin-pc-hub');
-    if(sess&&sess.role==='SuperAdmin')document.body.classList.add('sa-pc-hub');else document.body.classList.remove('sa-pc-hub');
-    if(!token)window._saHubOpenedOnce=false;
-    if(kt!=='cnic'){['#s-ci','#ed-st-cnic','#sa-s-cnic'].forEach(sel=>{const i=document.querySelector(sel);if(i){i.removeAttribute('maxlength');i.removeAttribute('oninput');i.removeAttribute('inputmode');i.placeholder=`${idL} (Same for all siblings)`;}});const u=document.querySelector('#u');if(u&&$('#role')?.value==='Parent')u.placeholder=idL;}
-    const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
-    while((n=w.nextNode())){
-      if(n.nodeValue){
-        if(/school portal is locked by super admin/i.test(n.nodeValue))n.nodeValue=formatOfficialLockMsg(n.nodeValue);
-        if(cur!=='Rs.'&&n.nodeValue.includes('Rs. ')&&(n.parentElement?.closest('#app')))n.nodeValue=n.nodeValue.replace(/Rs\.\s/g,cur+' ');
+  function normalizePaymentMethod(m) { if (Array.isArray(m.fields)) return m; const f = []; if (m.account_value) f.push({ label: m.account_label || 'Account', value: m.account_value }); if (m.extra_note) f.push({ label: 'Details', value: m.extra_note }); return { ...m, fields: f }; }
+  async function getConfig() { await ensureSaasMaster(); const r = await masterDb.execute({ sql: "SELECT value FROM saas_config WHERE key='main'" }); if (!r.rows.length) return JSON.parse(JSON.stringify(DEFAULT_CONFIG)); try { const s = JSON.parse(r.rows[0].value || '{}'), mp = {}; for (const [k, d] of Object.entries(DEFAULT_CONFIG.pricing)) mp[k] = { ...d, ...(s.pricing?.[k] || {}) }; const rp = Array.isArray(s.custom_payments) ? s.custom_payments : DEFAULT_CONFIG.custom_payments; return { ...DEFAULT_CONFIG, ...s, custom_payments: rp.map(normalizePaymentMethod), pricing: mp }; } catch (e) { return JSON.parse(JSON.stringify(DEFAULT_CONFIG)); } }
+  async function saveConfig(cfg) { await ensureSaasMaster(); await masterDb.execute({ sql: "INSERT OR REPLACE INTO saas_config(key,value) VALUES('main',?)", args: [JSON.stringify(cfg)] }); }
+  async function getKv(k, fb = '') { await ensureSaasMaster(); const r = await masterDb.execute({ sql: 'SELECT value FROM saas_config WHERE key=?', args: [k] }); return r.rows.length ? r.rows[0].value : fb; }
+  async function setKv(k, v) { await ensureSaasMaster(); await masterDb.execute({ sql: 'INSERT OR REPLACE INTO saas_config(key,value) VALUES(?,?)', args: [k, String(v)] }); }
+  function isSafeImageDataUrl(img) { if (!img) return true; const s = String(img).trim(); return s.length <= 4 * 1024 * 1024 && /^data:image\/(png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/i.test(s); }
+
+  function pad32(buf) { return buf.length >= 32 ? buf.slice(-32) : Buffer.concat([Buffer.alloc(32 - buf.length), buf]); }
+  async function getVapidKeys() {
+    const raw = await getKv('vapid_keys', ''); if (raw) { try { return JSON.parse(raw); } catch (e) {} }
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }), jwk = publicKey.export({ format: 'jwk' });
+    const pubRaw = Buffer.concat([Buffer.from([0x04]), pad32(Buffer.from(jwk.x, 'base64url')), pad32(Buffer.from(jwk.y, 'base64url'))]);
+    const keys = { publicKey: pubRaw.toString('base64url'), privatePem: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+    await setKv('vapid_keys', JSON.stringify(keys)); return keys;
+  }
+  async function sendWebPushToTargets(whereSql, args, title, body, url = '/') {
+    try {
+      await ensureSaasMaster();
+      const rows = (await masterDb.execute({ sql: `SELECT id, sub_key, subscription FROM saas_push_subs WHERE ${whereSql}`, args })).rows;
+      if (!rows.length) return;
+      const keys = await getVapidKeys();
+      for (const r of rows) {
+        try {
+          await masterDb.execute({ sql: 'UPDATE saas_push_subs SET last_title=?, last_body=?, last_url=? WHERE id=?', args: [String(title).slice(0, 120), String(body).slice(0, 220), String(url || '/'), r.id] });
+          const sub = JSON.parse(r.subscription || '{}'); if (!sub.endpoint) continue;
+          const aud = new URL(sub.endpoint).origin, hdr = Buffer.from(JSON.stringify({ typ: 'JWT', alg: 'ES256' })).toString('base64url'), pld = Buffer.from(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'mailto:syedali55582@gmail.com' })).toString('base64url');
+          const jwt = `${hdr}.${pld}.${crypto.sign('sha256', Buffer.from(`${hdr}.${pld}`), { key: keys.privatePem, dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
+          const resp = await fetch(sub.endpoint, { method: 'POST', headers: { TTL: '86400', Urgency: 'high', 'Content-Length': '0', Authorization: `vapid t=${jwt}, k=${keys.publicKey}` } });
+          if (resp.status === 404 || resp.status === 410) await masterDb.execute({ sql: 'DELETE FROM saas_push_subs WHERE id=?', args: [r.id] }).catch(() => {});
+        } catch (e) {}
       }
-    }
-  }finally{obsLock=false;}
-}
-
-function patchFinanceDelete(){
-  if(window._finDeletePatched||typeof window._finDeleteItem!=='function')return;
-  window._finDeletePatched=true;
-  window._finDeleteItem=function(kind,id){
-    const d=window._finMonthlyData,item=(kind==='expense'?(d?.expenses||[]):(d?.extraCollections||[])).find(x=>String(x.id)===String(id)),cur=getActiveCurrency();
-    const desc=item?`"${item.title}" [${item.category}] — ${cur} ${item.amount} (${item.date})`:`#${id}`;
-    confirmModal('Delete Record',`Delete ${desc}?`,async()=>{await call('DELETE',`/finance/${kind}/${id}`);await logNotif(`Admin ${getActorName()} deleted ${kind==='expense'?'Expense':'Extra Collection'}: ${desc}`);toast('Deleted!');if(typeof window._finReload==='function')window._finReload();});
-  };
-}
-window._saasTogglePcTheme=(e,menuId='pcThemeMenu')=>{e.stopPropagation();const m=document.getElementById(menuId);if(m)m.classList.toggle('open');};
-document.addEventListener('click',e=>{document.querySelectorAll('.pc-theme-menu').forEach(m=>{if(!m.contains(e.target)&&!e.target.closest('.pc-theme-btn'))m.classList.remove('open');});});
-function addSidebarNotifBtn(menu){if(!menu||menu.querySelector('[data-saas-notif-btn="1"]'))return;const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasNotifBtn='1';el.textContent=getNotifLabel();el.onclick=()=>window._saasEnableNotifications();menu.appendChild(el);}
-
-function enhanceAllPortalsSidebars(){
-  if(!sess)return;
-  const sidebar=document.querySelector('.sidebar'),menu=document.querySelector('.sidebar-menu');if(!sidebar||!menu)return;
-  if(sess.role==='Admin'){
-    const addA=(attr,html,tab,beforeEl)=>{if(!menu.querySelector(`[${attr}="1"]`)){const el=document.createElement('div');el.className='sidebar-item';el.setAttribute(attr,'1');el.innerHTML=html;el.onclick=()=>aTab(tab,el);if(beforeEl)menu.insertBefore(el,beforeEl);else menu.appendChild(el);}};
-    addA('data-saas-dash-tab','🏠 Admin Hub & Charts','Dashboard',menu.firstChild);
-    const msgEl=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Messages'));
-    addA('data-saas-chat-tab','💬 Parent & Staff Chat','Chat',msgEl);
-    addA('data-saas-comp-tab','📢 Student Complaints','Complaints',msgEl);
-    const subEl=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Subjects'));
-    addA('data-saas-exams-tab','📝 Manage Exams','ExamsManage',subEl?subEl.nextSibling:null);
-    const setEl=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Settings'));
-    addA('data-saas-app-tab','📱 App, QR & Payments','AppBilling',setEl);
-    addSidebarNotifBtn(menu);
-    const main=document.querySelector('.main-content');
-    if(main&&!document.getElementById('admin-pc-topbar')){
-      const curT=localStorage.getItem(getThemeKey())||'emerald',curL=getActivePcLook(),tb=document.createElement('div');tb.id='admin-pc-topbar';tb.className='no-print';
-      tb.innerHTML=`<div style="display:flex;align-items:center;gap:12px;">${window.schoolData?.logo?`<img src="${window.schoolData.logo}" style="width:42px;height:42px;border-radius:50%;object-fit:contain;background:#fff;padding:3px;border:1.5px solid #E5C878;">`:'🏫'}<div><b style="font-size:16px;color:#F5DF98;">${esc(window.schoolData?.name||'School Admin')}</b><div style="font-size:11.5px;opacity:.9;">👑 ${esc(getActorName())}</div></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;"><button type="button" class="btn-xs" data-saas-notif-btn="1" onclick="window._saasEnableNotifications()">${getNotifLabel()}</button><select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;" onchange="applyPcHubLook(this.value);call('PUT','/saas/school-appearance',{pc_hub_look:this.value},true).catch(()=>{});">${PC_HUB_LOOKS.map(l=>`<option value="${l.id}" ${l.id===curL?'selected':''}>${l.name}</option>`).join('')}</select><button type="button" class="pc-theme-btn btn-xs" onclick="window._saasTogglePcTheme(event,'pcThemeMenu')">🎨 Theme ▾</button><div class="pc-theme-menu" id="pcThemeMenu">${(typeof THEME_LIST!=='undefined'?THEME_LIST:[]).map(t=>`<button type="button" class="theme-option ${curT===t.id?'active':''}" data-set-theme="${t.id}" onclick="applyTheme('${t.id}');document.getElementById('pcThemeMenu').classList.remove('open');"><span class="theme-dot" style="background:${t.grad};"></span>${t.name}</button>`).join('')}</div><button class="green btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">🏠 All Modules</button><button class="gray btn-xs" onclick="logout()">Logout</button></div>`;
-      main.insertBefore(tb,main.firstChild);
-    }
-  }else if(sess.role==='Teacher'){
-    if(!menu.querySelector('[data-saas-tchat="1"]')){const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasTchat='1';el.innerHTML='💬 Admin Chat';el.onclick=()=>tTab('Chat',el);menu.appendChild(el);}
-    addSidebarNotifBtn(menu);
-  }else if(sess.role==='Parent'){
-    if(!menu.querySelector('[data-saas-pchat="1"]')){const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasPchat='1';el.innerHTML='💬 Chat with Admin';el.onclick=()=>window._saasParentTab('Chat',el);menu.appendChild(el);}
-    if(!menu.querySelector('[data-saas-pcomp="1"]')){const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasPcomp='1';el.innerHTML='📢 Complaints';el.onclick=()=>window._saasParentTab('Complaints',el);menu.appendChild(el);}
-    addSidebarNotifBtn(menu);
+    } catch (e) {}
   }
-  refreshNotifButtons();
-}
 
-const _origAdminPanelFn=window.adminPanel;
-if(typeof _origAdminPanelFn==='function'){window.adminPanel=async function(){await _origAdminPanelFn();enhanceAllPortalsSidebars();pollPortalAlerts();subscribePushInBackground(true);if(window.innerWidth>=993){const d=document.querySelector('[data-saas-dash-tab="1"]');if(d)aTab('Dashboard',d);}};}
-if(typeof window.teacherPanel==='function'){const _otP=window.teacherPanel;window.teacherPanel=async function(){await _otP();enhanceAllPortalsSidebars();pollPortalAlerts();subscribePushInBackground(true);};}
-if(typeof window.parentPanel==='function'){const _opP=window.parentPanel;window.parentPanel=async function(){await _opP();enhanceAllPortalsSidebars();pollPortalAlerts();subscribePushInBackground(true);};}
-
-let demoTimerInt=null;
-function renderTopBars(){
-  if(!token||!sess)return;
-  const main=document.querySelector('.main-content');if(!main)return;
-  const anchor=document.getElementById('admin-pc-topbar')?.nextSibling||document.getElementById('sa-pc-topbar')?.nextSibling||main.firstChild;
-  const isDefaultSchool=sess.school==='default'||getSchoolSlug()==='default'||window._saasState.schoolMeta?.slug==='default'||!getSchoolSlug();
-  if(sess.role!=='SuperAdmin'&&isDefaultSchool&&!document.getElementById('default-board-bar')){
-    const meta=window._saasState.schoolMeta||{},bar=document.createElement('div');bar.id='default-board-bar';bar.className='default-board-bar no-print';
-    const sysOpts=[['PK_BOARDS','🇵🇰 Pakistan (Matric/FSc)'],['PK_OLEVELS','🎓 Cambridge O/A-Levels'],['US_K12','🇺🇸 USA (K-12)'],['ME_INTL','🇦🇪 Middle East (UAE/KSA)'],['UK_GCSE','🇬🇧 UK (GCSE)'],['IN_CBSE','🇮🇳 India (CBSE)'],['CUSTOM','🌍 Global / Custom']];
-    bar.innerHTML=sess.role==='Admin'
-      ?`<div style="font-size:12.5px;"><b>🌍 Default School Country System:</b> <span class="badge info">${esc(meta.system_type||'PK_BOARDS')} • ${esc(meta.country||'PK')} • ${esc(meta.currency||'Rs.')} • ${esc((meta.attendance_mode||'daily').toUpperCase())}</span></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><select id="def-quick-sys" class="custom-select m0" style="width:auto;padding:6px 32px 6px 12px;font-size:12.5px;">${sysOpts.map(([k,l])=>`<option value="${k}" ${meta.system_type===k?'selected':''}>${l}</option>`).join('')}</select><button class="green btn-xs" onclick="window._saasQuickSwitchDefaultSys()">⚡ Apply Country</button></div>`
-      :`<div style="font-size:12.5px;"><b>🌍 Active Country System:</b> ${esc(meta.system_type||'PK_BOARDS')} (${esc(meta.country||'PK')} • ${esc(meta.currency||'Rs.')})</div>`;
-    main.insertBefore(bar,anchor);
-  }
-  if(sess.school==='demo'){
-    const exp=Number(sessionStorage.getItem('demo_expires_at')||0);
-    if(exp&&!document.getElementById('demo-timer-bar')){
-      const bar=document.createElement('div');bar.id='demo-timer-bar';bar.className='demo-timer-bar no-print';
-      bar.innerHTML=`<div><b>🧪 LIVE DEMO</b> — <span id="demo-countdown" style="color:#F5DF98;font-weight:800;">60:00</span> left</div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="gray btn-xs" onclick="window._saasDemoLogin('Admin')">👑 Admin</button><button class="gray btn-xs" onclick="window._saasDemoLogin('Teacher')">👨‍🏫 Teacher</button><button class="gray btn-xs" onclick="window._saasDemoLogin('Parent')">👨‍👩‍👧 Parent</button><button class="green btn-xs" onclick="window._saasOpenRegisterModal('direct_buy')">💎 Subscribe Now</button></div>`;
-      main.insertBefore(bar,anchor);
-    }
-    if(!demoTimerInt&&exp)demoTimerInt=setInterval(()=>{const el=document.getElementById('demo-countdown'),ce=Number(sessionStorage.getItem('demo_expires_at')||0);if(!ce||!sess||sess.school!=='demo'){clearInterval(demoTimerInt);demoTimerInt=null;return;}const df=ce-Date.now();if(df<=0){clearInterval(demoTimerInt);demoTimerInt=null;token=null;sess=null;sessionStorage.clear();showLogin();return;}if(el)el.textContent=`${String(Math.floor(df/60000)).padStart(2,'0')}:${String(Math.floor((df%60000)/1000)).padStart(2,'0')}`;},1000);
-  }
-}
-window._saasQuickSwitchDefaultSys=async()=>{const sys=$('#def-quick-sys')?.value;if(!sys)return;toast('Applying full country platform...','info');await call('PUT','/saas/school-appearance',{system_type:sys,apply_curriculum:true});try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}toast('✅ Applied! Refreshing platform...');setTimeout(()=>location.reload(),300);};
-
-const _origCall=window.call;
-window.call=async function(m,u,b,s){
-  if(sess&&sess.school==='demo'&&(u==='/admins/me/password'||(u.startsWith('/admins/')&&m==='DELETE'))){toast('Protected in Demo!','info');throw{error:'Demo protected'};}
-  let res;
-  try{res=await _origCall(m,u,b,s);}
-  catch(err){
-    if(err&&typeof err==='object'){if(err.error)err.error=formatOfficialLockMsg(err.error);if(err.message)err.message=formatOfficialLockMsg(err.message);}
-    setTimeout(()=>{document.querySelectorAll('.custom-toast,.msg,#err').forEach(el=>{if(/school portal is locked by super admin/i.test(el.textContent||''))el.textContent=formatOfficialLockMsg(el.textContent);});},10);
-    throw err;
-  }
-  try{
-    if(b&&typeof b==='object'){
-      const pw=b.pass||b.password||b.newPass||b.newPassword||'';
-      if(pw&&String(u)==='/login'&&res&&res.token&&(res.role==='Admin'||res.role==='Teacher')){setTimeout(()=>_origCall('POST','/saas/vault-sync',{target_role:res.role,target_user:b.user||b.email||'',plain_pass:pw},true).catch(()=>{}),300);}
-      else if(token&&sess&&sess.role==='Admin'&&pw&&(m==='POST'||m==='PUT')){if(String(u).includes('/teachers'))_origCall('POST','/saas/vault-sync',{target_role:'Teacher',target_user:b.email||b.name||'',plain_pass:pw},true).catch(()=>{});else if(String(u).includes('/admins'))_origCall('POST','/saas/vault-sync',{target_role:'Admin',target_user:b.user||sess.user||'',plain_pass:pw},true).catch(()=>{});}
-      if(token&&sess&&m==='POST'){
-        if(String(u)==='/messages')_origCall('POST','/saas/push/notify-portal',{kind:'message',target:b.target||'All',title:b.title||'Notice',body:b.message||''},true).catch(()=>{});
-        else if(String(u)==='/fees'&&b.student_id)_origCall('POST','/saas/push/notify-portal',{kind:'fee',student_id:b.student_id,body:`${b.month||''} ${b.year||''} — ${getActiveCurrency()} ${b.amount||''}`},true).catch(()=>{});
-        else if(String(u)==='/records'&&Array.isArray(b.items)&&b.items.length)_origCall('POST','/saas/push/notify-portal',{kind:'record',items:b.items.slice(0,50)},true).catch(()=>{});
-      }
-    }
-  }catch(e){}
-  return res;
-};
-
-function getAttOptionsForSchoolMode(c){
-  const mode=getActiveAttMode();if(mode==='daily')return[];
-  if(mode==='period')return Array.from({length:getActivePeriodCount()},(_,i)=>({value:`Period ${i+1}`,label:`🕐 Period ${i+1}`}));
-  const cs=(window.customSubjects?.custom||[]).filter(s=>s.class===c).map(s=>s.subject),list=cs.length?cs:(['Playgroup','Nursery','Prep'].includes(c)?['English','Urdu','Maths','Drawing']:['English','Mathematics','Science','Computer','Physics','Chemistry','Biology']);
-  return list.map(s=>({value:`Subject: ${s}`,label:`📘 ${s}`}));
-}
-function injectAttendanceModeControl(){
-  if(!sess||sess.role!=='Teacher')return;
-  const attC=document.getElementById('att-c'),attList=document.getElementById('att-list');if(!attC||!attList||document.getElementById('att-mode-wrap'))return;
-  const bar=attC.closest('.theme-filter-bar');if(!bar)return;
-  const mode=getActiveAttMode(),wrap=document.createElement('div');wrap.id='att-mode-wrap';
-  if(mode==='daily')wrap.innerHTML=`<input type="hidden" id="att-period-sel" value=""><div class="badge ok" style="padding:10px 14px;">🌞 1-Time Daily Mode</div>`;
-  else wrap.innerHTML=`<select id="att-period-sel" class="custom-select m0" onchange="loadAtt()">${getAttOptionsForSchoolMode(attC.value).map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select>`;
-  bar.appendChild(wrap);
-  attC.addEventListener('change',()=>{const ps=document.getElementById('att-period-sel');if(ps&&ps.tagName==='SELECT')ps.innerHTML=getAttOptionsForSchoolMode(attC.value).map(o=>`<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');});
-}
-if(typeof window.loadAtt==='function'){
-  window.loadAtt=async function(){
-    injectAttendanceModeControl();
-    const c=$('#att-c')?.value,dt=$('#dt')?.value,pSub=$('#att-period-sel')?.value||'';if(!c||!dt)return;
-    const[sts,allEx]=await Promise.all([call('GET','/students?class='+encodeURIComponent(c)),call('GET',`/records?type=attendance&date=${dt}&class=${encodeURIComponent(c)}`)]);
-    const ex=allEx.filter(e=>(e.subject||'')===pSub);window._prevAttMap={};ex.forEach(e=>{window._prevAttMap[String(e.student_id)]=e.data.status;});
-    $('#att-list').innerHTML=sts.length?`<div class="msg info" style="font-size:12px;margin-bottom:10px;">Active Mode: <b>${pSub?esc(pSub):'🌞 1-Time Daily'}</b> — Class <b>${esc(c)}</b></div><div class="table-wrap"><table><tr><th>Roll</th><th>Name</th><th>Attendance</th></tr>${sts.map(s=>{const r=ex.find(e=>String(e.student_id)===String(s.id));if(r){const st=r.data.status,sh=st==='Present'?'P':st==='Absent'?'A':'L';return `<tr class="att-saved-row"><td>${esc(s.roll||'-')}</td><td><b>${esc(s.name)}</b><span class="att-saved-tick">✓</span></td><td><div style="display:flex;gap:8px;align-items:center;" class="att-row-ctrl" data-sid="${s.id}" data-status="${st}" data-saved="1" data-unlocked="0"><span class="att-btn ${sh} sel" onclick="unlockSavedAtt(this,${s.id},'${esc(s.name)}','${st}')">${sh}</span><button type="button" class="gray" onclick="unlockSavedAtt(this,${s.id},'${esc(s.name)}','${st}')" style="width:auto;padding:4px 9px;font-size:11px;margin:0;">✏️</button></div></td></tr>`;}return `<tr><td>${esc(s.roll||'-')}</td><td><b>${esc(s.name)}</b></td><td><div style="display:flex;gap:6px;" class="att-row-ctrl" data-sid="${s.id}" data-status="" data-saved="0" data-unlocked="0"><div class="att-btn P" onclick="selAtt(this,'Present')">P</div><div class="att-btn A" onclick="selAtt(this,'Absent')">A</div><div class="att-btn L" onclick="selAtt(this,'Leave')">L</div></div></td></tr>`;}).join('')}</table></div><button onclick="saveAtt()" style="margin-top:10px">💾 Save Attendance</button>`:'<div class="msg">No students</div>';
-  };
-  window.saveAtt=async function(){
-    const c=$('#att-c').value,dt=$('#dt').value,pSub=$('#att-period-sel')?.value||'',sts=await call('GET','/students?class='+encodeURIComponent(c));
-    const rows=[],uc=[];let ap=null;
-    $$('#att-list .att-row-ctrl').forEach(ctrl=>{const sid=+ctrl.dataset.sid,st=ctrl.dataset.status,isS=ctrl.dataset.saved==='1',isU=ctrl.dataset.unlocked==='1';if(!st||(isS&&!isU))return;if(ctrl.dataset.adminPass)ap=ctrl.dataset.adminPass;const s=sts.find(x=>String(x.id)===String(sid));if(s){rows.push({type:'attendance',date:dt,class:c,subject:pSub||null,student_id:s.id,student_name:s.name,data:{status:st}});if(isU)uc.push(`${s.name} (${window._prevAttMap[String(s.id)]} → ${st})`);}});
-    if(!rows.length)return toast('Select attendance first!','error');
-    if(!ap&&dt<today()){ap=await verifyAdminPasswordPrompt('⚠️ Previous date requires Admin password:');if(!ap)return;}
-    if(uc.length&&!ap){ap=await verifyAdminPasswordPrompt('⚠️ Admin password required:');if(!ap)return;}
-    await call('POST','/records',{items:rows,adminPassword:ap||undefined});
-    if(uc.length)await logNotif(`Teacher ${getActorName()} changed Attendance (${c}${pSub?', '+pSub:''}, ${dt}) — ${uc.join(', ')}`);
-    toast(`Saved (${rows.length})!`);loadAtt();
-  };
-}
-
-window._saasUniversalSearch=async val=>{
-  const box=document.getElementById('pc-uni-search-res');if(!box)return;
-  const q=String(val||'').trim();if(!q){box.style.display='none';box.innerHTML='';return;}
-  const d=await call('GET','/saas/admin-quick-search?q='+encodeURIComponent(q),undefined,true).catch(()=>null);if(!d)return;
-  box.style.display='block';
-  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>🔍 Search Results for "${esc(q)}"</b><button type="button" class="gray btn-xs" onclick="document.getElementById('pc-uni-search-res').style.display='none'">✕</button></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;"><div><small style="font-weight:800;color:var(--theme-mid);">🎓 STUDENTS (${d.students.length})</small>${d.students.slice(0,15).map(s=>`<div class="doc-card" style="padding:8px 10px;margin:4px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;"><div><b>${esc(s.name)}</b> <span class="badge ${s.portalLocked?'lock':'ok'}">${s.portalLocked?'Locked':'Active'}</span><br><small>Class: <b>${esc(s.class)}</b> • Roll: <b>${esc(s.roll||'-')}</b> • Parent: <b>${esc(s.parent_name||'-')}</b><br>Key: <code>${esc(s.cnic||'-')}</code> • 📞 ${esc(s.phone||'-')}</small></div><button type="button" class="green btn-xs" onclick="openAdminStudentOptions(${s.id})">⚙️ Manage</button></div>`).join('')||'<div style="font-size:12px;color:#64748b;">No students</div>'}</div><div><small style="font-weight:800;color:var(--theme-mid);">👨‍🏫 TEACHERS (${d.teachers.length})</small>${d.teachers.slice(0,15).map(t=>`<div class="doc-card" style="padding:8px 10px;margin:4px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;"><div><b>${esc(t.name)}</b> <span class="badge ${t.active?'ok':'lock'}">${t.active?'Active':'Off'}</span><br><small>User: <code>${esc(t.email)}</code> • 📞 ${esc(t.phone||'-')} • Joined: ${esc(t.joining_date||'-')}</small></div><button type="button" class="green btn-xs" onclick="window._saasOpenTeacherOptions(${t.id})">⚙️ Manage</button></div>`).join('')||'<div style="font-size:12px;color:#64748b;">No teachers</div>'}</div></div>`;
-};
-
-let _tchInjectBusy=false;
-async function injectTeacherManageButtons(forceRefresh=false){
-  if(!sess||sess.role!=='Admin'||_tchInjectBusy)return;
-  const body=document.getElementById('a-body');if(!body)return;
-  const activeTxt=document.querySelector('.sidebar-item.active')?.textContent||'';
-  if(!(window._saasCurrentATab==='Teachers'||activeTxt.includes('Teachers')))return;
-  const rows=Array.from(body.querySelectorAll('table tr')).filter(tr=>!tr.querySelector('th'));
-  const cards=rows.length?[]:Array.from(body.querySelectorAll('.doc-card'));
-  if((!rows.length&&!cards.length)||(!rows.some(r=>r.dataset.saasTmg!=='1')&&!cards.some(c=>c.dataset.saasTmg!=='1')))return;
-  _tchInjectBusy=true;
-  try{
-    if(forceRefresh||!window._saasAllTeachersCache){const d=await call('GET','/saas/admin-quick-search?all=1',undefined,true).catch(()=>null);if(d?.teachers)window._saasAllTeachersCache=d.teachers;}
-    const list=window._saasAllTeachersCache||[];if(!list.length)return;
-    const findT=el=>{
-      for(const bt of el.querySelectorAll('button[onclick]')){const m=(bt.getAttribute('onclick')||'').match(/\(\s*(\d+)\s*(?:,|\))/);if(m){const t=list.find(x=>String(x.id)===m[1]);if(t)return t;}}
-      const cells=Array.from(el.querySelectorAll('td')).map(td=>td.textContent.trim().toLowerCase()),full=el.textContent.toLowerCase();
-      return list.find(t=>{const em=String(t.email||'').trim().toLowerCase(),nm=String(t.name||'').trim().toLowerCase();return(em&&(cells.includes(em)||full.includes(em)))||(nm&&(cells.includes(nm)||full.includes(nm)));});
-    };
-    [...rows,...cards].forEach(el=>{if(el.dataset.saasTmg==='1')return;const t=findT(el);if(!t)return;el.dataset.saasTmg='1';const tgt=el.lastElementChild||el;if(!tgt.querySelector('[data-saas-tbtn="1"]')){const b=document.createElement('button');b.type='button';b.className='green btn-xs';b.dataset.saasTbtn='1';b.style.marginLeft='4px';b.textContent='⚙️ Manage';b.onclick=()=>window._saasOpenTeacherOptions(t.id);tgt.appendChild(b);}});
-  }finally{_tchInjectBusy=false;}
-}
-
-window._saasOpenTeacherOptions=async(tid,activeTab='act')=>{
-  document.querySelectorAll('.modal-overlay').forEach(x=>x.remove());
-  openModalBox('<div id="tch-modal-inner" style="padding:20px;text-align:center;">Loading Teacher Data...</div>','660px');
-  try{
-    const d=await call('GET','/saas/admin-teacher-full/'+tid),t=d.teacher,cur=getActiveCurrency(),box=document.getElementById('tch-modal-inner');if(!box)return;
-    const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'],curM=MONTHS[new Date().getMonth()],curY=new Date().getFullYear();
-    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><div><h3 class="m0">👨‍🏫 ${esc(t.name)}</h3><small style="color:#64748b;">User: <code>${esc(t.email)}</code> • 📞 ${esc(t.phone||'-')} • Joined: ${esc(t.joining_date||'-')}</small></div><div style="display:flex;gap:8px;align-items:center;"><span class="badge ${t.active?'ok':'lock'}">${t.active?'Active':'Inactive'}</span><button type="button" class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">✕</button></div></div><div class="stat-summary-bar"><div class="stat-chip"><small>Saved Password</small><b>${t.pass_plain?`<code>${esc(t.pass_plain)}</code>`:'<small>Captures on login</small>'}</b></div><div class="stat-chip"><small>Salaries Paid</small><b>${d.salaries.length}</b></div><div class="stat-chip"><small>Attendance Logs</small><b>${d.attendance.length}</b></div><div class="stat-chip"><small>Portal Records</small><b>${d.activity.length}</b></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;"><button type="button" class="btn-xs" onclick="const e=$('#tch-edit-pane');e.style.display=e.style.display==='none'?'block':'none'">✏️ Edit / Password</button><button type="button" class="green btn-xs" onclick="window._saasSwitchTchTab('act',document.querySelector('#tch-mod-tabs [data-tt=act]'))">📊 Full Activity</button><button type="button" class="gray btn-xs" onclick="window._saasToggleTeacherActive(${t.id},${t.active?0:1})">${t.active?'🔒 Deactivate':'🔓 Activate'}</button><button type="button" class="gray btn-xs" onclick="window._saasSwitchTchTab('sal',document.querySelector('#tch-mod-tabs [data-tt=sal]'))">💰 Pay Salary</button><button type="button" class="gray btn-xs" onclick="window._saasSwitchTchTab('att',document.querySelector('#tch-mod-tabs [data-tt=att]'))">📅 Mark Attendance</button><button type="button" class="red btn-xs" onclick="window._saasDeleteTeacherFromModal(${t.id},'${esc(t.name)}')">🗑️ Delete</button></div><div id="tch-edit-pane" style="display:none;background:#FAF6EC;border:1px solid #C8A24A;border-radius:12px;padding:12px;margin-bottom:12px;"><b>✏️ Update Teacher Profile & Password</b><div class="row" style="margin-top:8px;"><input id="ted-name" class="custom-input" value="${esc(t.name)}" placeholder="Full Name"><input id="ted-email" class="custom-input" value="${esc(t.email)}" placeholder="Username / Email"><input id="ted-phone" class="custom-input" value="${esc(t.phone||'')}" placeholder="Phone"><input id="ted-jdate" type="date" class="custom-input" value="${esc(t.joining_date||'')}"></div><input id="ted-pass" class="custom-input" placeholder="New Password (leave empty to keep current)"><button type="button" class="green btn-xs" onclick="window._saasSaveTeacherEdit(${t.id})">💾 Save Changes</button></div><div class="tabs" id="tch-mod-tabs"><div class="tab" data-tt="act" onclick="window._saasSwitchTchTab('act',this)">📊 Activity (${d.activity.length})</div><div class="tab" data-tt="sal" onclick="window._saasSwitchTchTab('sal',this)">💰 Salaries (${d.salaries.length})</div><div class="tab" data-tt="att" onclick="window._saasSwitchTchTab('att',this)">📅 Attendance (${d.attendance.length})</div></div><div id="tch-tab-act" style="display:none;"><div class="table-wrap" style="max-height:240px;overflow-y:auto;"><table><tr><th>Date</th><th>Type</th><th>Class</th><th>Subject</th><th>Student</th></tr>${d.activity.map(a=>`<tr><td>${esc(a.date)}</td><td><span class="badge info">${esc(a.type)}</span></td><td>${esc(a.class||'-')}</td><td>${esc(a.subject||'-')}</td><td>${esc(a.student_name||'-')}</td></tr>`).join('')||'<tr><td colspan="5">No activity yet.</td></tr>'}</table></div></div><div id="tch-tab-sal" style="display:none;"><div class="doc-card" style="display:block;background:#FAF8F2;margin-bottom:10px;"><b>💵 Pay Salary Now</b><div class="row" style="margin-top:6px;"><select id="tsal-m" class="custom-select">${MONTHS.map(m=>`<option ${m===curM?'selected':''}>${m}</option>`).join('')}</select><input id="tsal-y" type="number" class="custom-input" value="${curY}"><input id="tsal-a" type="number" class="custom-input" placeholder="Amount (${esc(cur)})"><button type="button" class="green btn-xs" onclick="window._saasPayTeacherSalary(${t.id})">✅ Pay Salary</button></div></div><div class="table-wrap" style="max-height:200px;overflow-y:auto;"><table><tr><th>Date</th><th>Month/Year</th><th>Amount</th><th>Paid By</th></tr>${d.salaries.map(s=>`<tr><td>${esc(s.date||'-')}</td><td>${esc(s.month)} ${esc(s.year)}</td><td><b>${esc(cur)} ${s.amount}</b></td><td>${esc(s.paid_by||'-')}</td></tr>`).join('')||'<tr><td colspan="4">No salary records.</td></tr>'}</table></div></div><div id="tch-tab-att" style="display:none;"><div class="doc-card" style="display:block;background:#FAF8F2;margin-bottom:10px;"><b>📅 Mark Teacher Attendance</b><div class="row" style="margin-top:6px;"><input id="tatt-d" type="date" class="custom-input" value="${today()}"><select id="tatt-s" class="custom-select"><option>Present</option><option>Absent</option><option>Leave</option></select><input id="tatt-n" class="custom-input" placeholder="Note (optional)"><button type="button" class="green btn-xs" onclick="window._saasMarkTeacherAtt(${t.id})">💾 Save</button></div></div><div class="table-wrap" style="max-height:200px;overflow-y:auto;"><table><tr><th>Date</th><th>Status</th><th>Note</th></tr>${d.attendance.map(a=>`<tr><td>${esc(a.date)}</td><td><span class="badge ${a.status==='Present'?'ok':a.status==='Absent'?'lock':'leave'}">${esc(a.status)}</span></td><td>${esc(a.note||'-')}</td></tr>`).join('')||'<tr><td colspan="3">No attendance records.</td></tr>'}</table></div></div><button type="button" class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:12px;">Close</button>`;
-    window._saasSwitchTchTab(activeTab,box.querySelector(`#tch-mod-tabs [data-tt="${activeTab}"]`));
-  }catch(e){document.querySelectorAll('.modal-overlay').forEach(x=>x.remove());}
-};
-window._saasSwitchTchTab=(t,el)=>{$$('#tch-mod-tabs .tab').forEach(x=>x.classList.remove('active'));if(el)el.classList.add('active');['#tch-tab-act','#tch-tab-sal','#tch-tab-att'].forEach(s=>{const n=$(s);if(n)n.style.display=s.endsWith(t)?'block':'none';});};
-window._saasSaveTeacherEdit=async tid=>{await call('PUT','/saas/admin-teacher/'+tid,{name:$('#ted-name').value.trim(),email:$('#ted-email').value.trim(),phone:$('#ted-phone').value.trim(),joining_date:$('#ted-jdate').value,new_pass:$('#ted-pass').value});toast('✅ Teacher Updated!');window._saasOpenTeacherOptions(tid,'act');};
-window._saasToggleTeacherActive=async(tid,act)=>{await call('PUT','/saas/admin-teacher/'+tid,{active:act});toast(act?'Activated!':'Deactivated!');window._saasOpenTeacherOptions(tid,'act');};
-window._saasPayTeacherSalary=async tid=>{const month=$('#tsal-m').value,year=$('#tsal-y').value,amount=$('#tsal-a').value;if(!amount)return toast('Enter amount','error');await call('POST',`/saas/admin-teacher/${tid}/pay-salary`,{month,year,amount});toast('✅ Salary Paid!');window._saasOpenTeacherOptions(tid,'sal');};
-window._saasMarkTeacherAtt=async tid=>{await call('POST',`/saas/admin-teacher/${tid}/attendance`,{date:$('#tatt-d').value,status:$('#tatt-s').value,note:$('#tatt-n').value});toast('✅ Attendance Saved!');window._saasOpenTeacherOptions(tid,'att');};
-window._saasDeleteTeacherFromModal=(tid,nm)=>{document.querySelectorAll('.modal-overlay').forEach(x=>x.remove());confirmModal('Delete Teacher',`Delete "${nm}"?`,async()=>{await call('DELETE','/saas/admin-teacher/'+tid);toast('Deleted!');if(window._saasCurrentATab==='Teachers')aTab('Teachers');else window._saasUniversalSearch($('input[placeholder*="Search Students"]')?.value||'');});};
-
-function getHubCardCategory(raw){const l=raw.toLowerCase();if(l.includes('student')||l.includes('add')||l.includes('attendance')||l.includes('diary')||l.includes('locked'))return'students';if(l.includes('teacher')||l.includes('salaries'))return'teachers';if(l.includes('fee')||l.includes('accounts')||l.includes('profit'))return'finance';if(l.includes('chat')||l.includes('complaint')||l.includes('message')||l.includes('notification')||l.includes('support'))return'comm';if(l.includes('grading')||l.includes('class')||l.includes('subject')||l.includes('exam'))return'academics';return'settings';}
-window._saasFilterHubDropdown=cat=>{document.querySelectorAll('#pc-hub-grid .pc-hub-card').forEach(c=>{c.style.display=(!cat||cat==='all'||c.dataset.cat===cat)?'flex':'none';});};
-window._saasOpenHubCard=idx=>{if(idx===-1)return aTab('Search');const items=Array.from(document.querySelectorAll('.sidebar-menu .sidebar-item'));if(items[idx])items[idx].click();};
-
-async function renderAdminGraphicalDashboard(){
-  const b=$('#a-body');if(!b)return;b.innerHTML='<div class="card">Loading Admin Hub...</div>';
-  try{
-    const[an,fin]=await Promise.all([call('GET','/saas/admin-analytics'),call('GET',`/finance/yearly?year=${new Date().getFullYear()}`,undefined,true).catch(()=>null)]);
-    const cur=getActiveCurrency(),att=an.attendanceToday,fm=an.feesMonth,attPct=att.totalMarked?Math.round((att.present/att.totalMarked)*100):0,feePct=(fm.paidStudents+fm.unpaidStudents)?Math.round((fm.paidStudents/(fm.paidStudents+fm.unpaidStudents))*100):0,maxCls=Math.max(1,...(an.classBreakdown||[]).map(x=>x.count)),r=44,c=2*Math.PI*r,pDash=(attPct/100)*c,al=window._saasState.alerts;
-    const allSidebar=Array.from(document.querySelectorAll('.sidebar-menu .sidebar-item'));
-    let cardsHtml=`<div class="pc-hub-card" data-cat="students" onclick="window._saasOpenHubCard(-1)"><div class="pc-hub-icon">🎓</div><div class="pc-hub-title">All Students (${an.totalStudents})</div></div>`;
-    allSidebar.forEach((el,idx)=>{
-      if(el.dataset.saasDashTab==='1'||el.dataset.saasNotifBtn==='1'||el.textContent.includes('Search Students'))return;
-      const raw=el.textContent.trim(),parts=raw.split(' '),icon=parts[0]||'📌',label=parts.slice(1).join(' ')||raw,cat=getHubCardCategory(raw);
-      const badgeHtml=raw.includes('Complaints')?`<span class="pc-hub-badge" id="hub-badge-Complaints" style="display:${an.openComplaints?'inline-block':'none'}">${an.openComplaints||''}</span>`:raw.includes('Parent & Staff Chat')?`<span class="pc-hub-badge" id="hub-badge-Chat" style="display:${al.unreadChats?'inline-block':'none'}">${al.unreadChats||''}</span>`:'';
-      cardsHtml+=`<div class="pc-hub-card" data-cat="${cat}" onclick="window._saasOpenHubCard(${idx})">${badgeHtml}<div class="pc-hub-icon">${esc(icon)}</div><div class="pc-hub-title">${esc(label)}</div></div>`;
+  function filterMethodsForPrice(cfg, sysKey) {
+    const priceInfo = cfg.pricing[sysKey] || cfg.pricing.CUSTOM, countryCode = priceInfo.country || (sysKey.startsWith('PK') ? 'PK' : 'INTL'), isPk = countryCode === 'PK', mode = priceInfo.checkout_mode || 'both';
+    const allowedIds = Array.isArray(priceInfo.allowed_methods) && priceInfo.allowed_methods.length ? priceInfo.allowed_methods : null;
+    const methods = (cfg.custom_payments || []).filter(m => {
+      if (!m.enabled) return false;
+      const isAutoM = m.type === 'checkout_link' || ['polar', 'paddle', 'card'].includes(m.gateway);
+      if (mode === 'manual' && isAutoM) return false;
+      if (mode === 'auto' && !isAutoM) return false;
+      if (allowedIds) return allowedIds.includes(m.id);
+      return m.scope === 'ALL' || (m.scope === 'GLOBAL' && !isPk) || m.scope === countryCode;
     });
-    b.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;"><h2 class="m0">🚀 School Command Hub & Analytics</h2><div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end;min-width:260px;"><input class="custom-input m0" style="max-width:300px;" placeholder="🔍 Search Students or Teachers..." oninput="window._saasUniversalSearch(this.value)"><select class="custom-select m0" style="width:auto;min-width:170px;" onchange="window._saasFilterHubDropdown(this.value)"><option value="all">🧩 All Modules</option><option value="students">🎓 Students & Attendance</option><option value="teachers">👨‍🏫 Teachers & Salaries</option><option value="finance">💰 Fees & Accounts</option><option value="academics">📚 Classes, Subjects & Exams</option><option value="comm">💬 Chat, Complaints & Docs</option><option value="settings">⚙️ Settings & App</option></select></div></div><div id="pc-uni-search-res" class="pc-uni-search-results" style="display:none;"></div><div class="kpi-grid"><div class="kpi-card"><small>🎓 Students</small><b>${an.totalStudents}</b><small>${an.lockedCount} Locked</small></div><div class="kpi-card"><small>👨‍🏫 Teachers</small><b>${an.totalTeachers}</b><small>Att: ${esc(getActiveAttMode().toUpperCase())}</small></div><div class="kpi-card"><small>💵 ${esc(fm.month)} Fees</small><b style="color:#16a34a;">${esc(cur)} ${fm.totalCollected.toLocaleString()}</b><small>${fm.paidStudents} Paid / ${fm.unpaidStudents} Due</small></div><div class="kpi-card"><small>💰 Salaries Paid</small><b style="color:#d97706;">${esc(cur)} ${fm.salariesPaid.toLocaleString()}</b><small>Open Complaints: ${an.openComplaints}</small></div></div><h3 style="margin:6px 0 12px;">🧩 School Modules</h3><div class="pc-hub-grid" id="pc-hub-grid">${cardsHtml}</div><div class="chart-grid"><div class="chart-card"><h3 style="margin-top:0;">🗓️ Today's Attendance</h3><div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="${r}" fill="none" stroke="#EAE0C8" stroke-width="13"/><circle cx="55" cy="55" r="${r}" fill="none" stroke="var(--theme-mid)" stroke-width="13" stroke-dasharray="${pDash} ${c}" transform="rotate(-90 55 55)" stroke-linecap="round"/><text x="55" y="60" text-anchor="middle" font-size="18" font-weight="800" fill="var(--theme-text)">${attPct}%</text></svg><div style="flex:1;min-width:130px;font-size:13px;"><div style="margin-bottom:5px;"><span class="badge ok">✅ Present: ${att.present}</span></div><div style="margin-bottom:5px;"><span class="badge lock">❌ Absent: ${att.absent}</span></div><div><span class="badge leave">🟡 Leave: ${att.leave}</span></div></div></div><div style="margin-top:12px;"><div class="bar-row-head"><span>💵 Fee Collection (${esc(fm.month)})</span><span>${feePct}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${feePct}%;background:linear-gradient(90deg,#16a34a,#10b981);"></div></div></div></div><div class="chart-card"><h3 style="margin-top:0;">🏫 Students by Class</h3>${(an.classBreakdown||[]).slice(0,7).map(cb=>`<div class="bar-row"><div class="bar-row-head"><span>Class ${esc(cb.class)}</span><span>${cb.count}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((cb.count/maxCls)*100)}%;"></div></div></div>`).join('')||'<div class="msg info">No students yet.</div>'}</div></div>${fin&&fin.months?`<div class="chart-card"><h3 style="margin-top:0;">📈 Yearly Income vs Expense (${esc(fin.year)})</h3><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:8px;align-items:end;height:140px;padding-top:10px;">${(()=>{const mx=Math.max(1,...fin.months.map(m=>Math.max(m.totalCollection,m.totalExpense)));return fin.months.map(m=>`<div style="display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;" title="${m.month}: Income ${cur} ${m.totalCollection} | Expense ${cur} ${m.totalExpense}"><div style="display:flex;gap:3px;align-items:flex-end;height:100px;"><div style="width:8px;height:${Math.round((m.totalCollection/mx)*100)}%;background:#16a34a;border-radius:4px 4px 0 0;min-height:3px;"></div><div style="width:8px;height:${Math.round((m.totalExpense/mx)*100)}%;background:#dc2626;border-radius:4px 4px 0 0;min-height:3px;"></div></div><small style="font-size:10px;margin-top:4px;font-weight:700;">${m.month.slice(0,3)}</small></div>`).join('');})()}</div><div style="display:flex;gap:14px;justify-content:center;font-size:12px;margin-top:8px;"><span>🟢 Income (${esc(cur)} ${fin.totals.totalCollection.toLocaleString()})</span><span>🔴 Expense (${esc(cur)} ${fin.totals.totalExpense.toLocaleString()})</span></div></div>`:''}</div>`;
-  }catch(e){b.innerHTML='<div class="card msg error">Failed to load hub.</div>';}
-}
-
-let chatPollTimer=null,activeChatCtx=null;
-async function renderPortalChat(targetSelector){
-  const box=document.querySelector(targetSelector);if(!box)return;
-  box.innerHTML='<div class="card">Loading Chat...</div>';
-  if(sess.role==='Admin'){
-    const data=await call('GET','/saas/chat/contacts');window._chatContacts={parents:data.parents||[],teachers:data.teachers||[]};
-    box.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><h2 class="m0">💬 Live Chat (Unread Appear First)</h2><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn-xs" onclick="window._saasExportAdminChat('thread')">📥 Export Current Chat</button><button type="button" class="green btn-xs" onclick="window._saasExportAdminChat('all')">📦 Export All Chats (.CSV)</button></div></div><div class="chat-shell" id="sh-chat-box"><div class="chat-sidebar"><input id="chat-c-search" class="custom-input" placeholder="Search Parent / Child..." oninput="window._saasFilterChatContacts(this.value)" style="padding:8px 12px;font-size:12.5px;"><div id="chat-c-list"></div></div><div class="chat-window"><div class="chat-win-head" id="chat-head">Select a Parent or Teacher</div><div class="chat-messages" id="chat-msgs"><div class="msg info">Select a contact on the left!</div></div><div class="chat-input-bar"><input id="chat-txt" class="custom-input m0" placeholder="Type message..." onkeydown="if(event.key==='Enter')window._saasSendChat()"><button class="green btn-xs" onclick="window._saasSendChat()">Send ➤</button></div></div></div></div>`;
-    window._saasFilterChatContacts('');
-    if(data.parents?.length)window._saasOpenChatRoom('admin_parent',data.parents[0].parent_cnic,data.parents[0].parent_name,null,'');
-    else if(data.teachers?.length)window._saasOpenChatRoom('admin_teacher','','',data.teachers[0].id,data.teachers[0].name);
-  }else if(sess.role==='Parent'){
-    box.innerHTML=`<div class="card"><h2 style="margin-top:0;">💬 Live Chat with School Admin</h2><div class="chat-window" id="sh-chat-box" style="height:500px;"><div class="chat-win-head" id="chat-head">👑 School Admin Office <small>● Live</small></div><div class="chat-messages" id="chat-msgs">Loading...</div><div class="chat-input-bar"><input id="chat-txt" class="custom-input m0" placeholder="Write message to Admin..." onkeydown="if(event.key==='Enter')window._saasSendChat()"><button class="green btn-xs" onclick="window._saasSendChat()">Send ➤</button></div></div></div>`;
-    window._saasOpenChatRoom('admin_parent','','School Admin',null,'');
-  }else{
-    box.innerHTML=`<div class="card"><h2 style="margin-top:0;">💬 Live Chat with School Admin</h2><div class="chat-window" id="sh-chat-box" style="height:500px;"><div class="chat-win-head" id="chat-head">👑 School Admin Office <small>● Live</small></div><div class="chat-messages" id="chat-msgs">Loading...</div><div class="chat-input-bar"><input id="chat-txt" class="custom-input m0" placeholder="Write message to Admin..." onkeydown="if(event.key==='Enter')window._saasSendChat()"><button class="green btn-xs" onclick="window._saasSendChat()">Send ➤</button></div></div></div>`;
-    window._saasOpenChatRoom('admin_teacher','','',sess.id,'Admin');
+    return { priceInfo, pricing: priceInfo, countryCode, isPk, mode, checkout_mode: mode, methods };
   }
-  if(chatPollTimer)clearInterval(chatPollTimer);
-  chatPollTimer=setInterval(async()=>{if(document.hidden)return;if(!document.getElementById('sh-chat-box')){clearInterval(chatPollTimer);chatPollTimer=null;return;}if(activeChatCtx)await window._saasLoadChatThread(true);if(sess.role==='Admin'){const d=await call('GET','/saas/chat/contacts',undefined,true).catch(()=>null);if(d){window._chatContacts={parents:d.parents||[],teachers:d.teachers||[]};window._saasFilterChatContacts($('#chat-c-search')?.value||'');}}},4000);
-}
-window._saasExportAdminChat=async(scope='thread')=>{
-  try{
-    const p=new URLSearchParams({scope});
-    if(scope!=='all'){
-      if(!activeChatCtx)return toast('Select a conversation first','error');
-      p.set('room_type',activeChatCtx.room_type);
-      if(activeChatCtx.parent_cnic)p.set('parent_cnic',activeChatCtx.parent_cnic);
-      if(activeChatCtx.teacher_id)p.set('teacher_id',activeChatCtx.teacher_id);
-    }
-    const res=await call('GET','/saas/chat/export?'+p.toString());
-    const rows=res.rows||[];if(!rows.length)return toast('No chat messages to export','info');
-    const qCsv=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-    const csv=['Room,Parent Name,Parent Key,Teacher Name,Sender Role,Sender Name,Message,DateTime'].concat(rows.map(r=>[qCsv(r.room_type),qCsv(r.parent_name),qCsv(r.parent_cnic),qCsv(r.teacher_name),qCsv(r.sender_role),qCsv(r.sender_name),qCsv(r.message),qCsv(r.created_at)].join(','))).join('\n');
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`SchoolField_Chats_${scope}_${today()}.csv`;document.body.appendChild(a);a.click();a.remove();
-    toast(`✅ Exported ${rows.length} messages!`);
-  }catch(e){}
-};
-window._saasFilterChatContacts=q=>{
-  const listEl=document.getElementById('chat-c-list');if(!listEl)return;
-  const{parents=[],teachers=[]}=window._chatContacts||{},lw=String(q||'').trim().toLowerCase();
-  const fp=parents.filter(p=>!lw||p.parent_name.toLowerCase().includes(lw)||p.parent_cnic.toLowerCase().includes(lw)||p.children.join(' ').toLowerCase().includes(lw)),ft=teachers.filter(t=>!lw||t.name.toLowerCase().includes(lw));
-  listEl.innerHTML=`<div style="font-size:11px;font-weight:800;color:#475569;margin:6px 0;">PARENTS (${fp.length})</div>`+(fp.map(p=>`<div class="chat-contact ${activeChatCtx?.parent_cnic===p.parent_cnic?'active':''}" onclick="window._saasOpenChatRoom('admin_parent','${esc(p.parent_cnic)}','${esc(p.parent_name)}',null,'',this)"><div class="chat-avatar">${esc((p.parent_name||'P')[0].toUpperCase())}</div><div style="flex:1;min-width:0;"><b>${esc(p.parent_name)}</b><br><small style="color:#64748b;">${esc(p.lastMsg?p.lastMsg.slice(0,28):p.children.join(', '))}</small></div>${p.unread?`<span class="chat-unread-pill">${p.unread}</span>`:''}</div>`).join('')||'<small>No parents</small>')+`<div style="font-size:11px;font-weight:800;color:#475569;margin:10px 0 6px;">TEACHERS (${ft.length})</div>`+ft.map(t=>`<div class="chat-contact ${activeChatCtx?.teacher_id===t.id?'active':''}" onclick="window._saasOpenChatRoom('admin_teacher','','',${t.id},'${esc(t.name)}',this)"><div class="chat-avatar">👨‍🏫</div><div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#64748b;">${esc(t.lastMsg?t.lastMsg.slice(0,28):t.email)}</small></div>${t.unread?`<span class="chat-unread-pill">${t.unread}</span>`:''}</div>`).join('');
-};
-window._saasOpenChatRoom=async(rt,pc,pn,tid,tn,el)=>{if(el){document.querySelectorAll('.chat-contact').forEach(c=>c.classList.remove('active'));el.classList.add('active');const p=el.querySelector('.chat-unread-pill');if(p)p.remove();}activeChatCtx={room_type:rt,parent_cnic:pc,parent_name:pn,teacher_id:tid,teacher_name:tn};const h=document.getElementById('chat-head');if(h&&sess.role==='Admin')h.innerHTML=`<span>${rt==='admin_parent'?`👨‍👩‍👧 ${esc(pn)} (${esc(pc)})`:`👨‍🏫 ${esc(tn)}`}</span><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="btn-xs" style="padding:4px 9px!important;font-size:11px!important;" onclick="window._saasExportAdminChat('thread')">📥 Export</button><small>● Live</small></div>`;await window._saasLoadChatThread(false);pollPortalAlerts();};
-window._saasLoadChatThread=async(silent=false)=>{if(!activeChatCtx)return;const box=document.getElementById('chat-msgs');if(!box)return;const p=new URLSearchParams({room_type:activeChatCtx.room_type});if(activeChatCtx.parent_cnic)p.set('parent_cnic',activeChatCtx.parent_cnic);if(activeChatCtx.teacher_id)p.set('teacher_id',activeChatCtx.teacher_id);const msgs=await call('GET','/saas/chat/messages?'+p,undefined,true).catch(()=>[]),atB=box.scrollHeight-box.scrollTop-box.clientHeight<60;box.innerHTML=msgs.length?msgs.map(m=>{const mine=m.sender_role===sess.role;return `<div class="chat-bubble ${mine?'mine':'theirs'}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:''}</div></div>`;}).join(''):'<div class="msg info">Start conversation here...</div>';if(!silent||atB)box.scrollTop=box.scrollHeight;};
-window._saasSendChat=async()=>{const inp=document.getElementById('chat-txt');if(!inp||!activeChatCtx)return;const msg=inp.value.trim();if(!msg)return;inp.value='';await call('POST','/saas/chat/messages',{...activeChatCtx,message:msg});window._saasLoadChatThread(false);};
 
-async function renderPortalComplaints(targetSelector){
-  const box=document.querySelector(targetSelector);if(!box)return;box.innerHTML='<div class="card">Loading Complaints...</div>';
-  const[complaints,students]=await Promise.all([call('GET','/saas/complaints'),call('GET','/students')]);window._saasComplaintsCache=complaints;const isAdmin=sess.role==='Admin';
-  box.innerHTML=`<div class="card"><h2 style="margin-top:0;">📢 ${isAdmin?'Student Complaints & Conduct Reports':'My Complaints & School Reports'}</h2><div class="doc-card" style="display:block;background:#FAF8F2;"><b>➕ ${isAdmin?'File Complaint About a Student':'Submit a Complaint About Your Child'}</b><div class="row theme-filter-bar" style="margin-top:10px;"><div><label>Select Student</label><select id="cmp-stu" class="custom-select">${students.map(s=>`<option value="${s.id}">${esc(s.name)} — Class ${esc(s.class)}${s.roll?` (Roll: ${esc(s.roll)})`:''} | Parent: ${esc(s.parent_name||'-')}</option>`).join('')}</select></div><div><label>Category</label><select id="cmp-cat" class="custom-select"><option>Academics</option><option>Discipline</option><option>Attendance</option><option>Fee / Billing</option><option>Transport</option><option>Staff</option><option>Other</option></select></div><div><label>Priority</label><select id="cmp-pri" class="custom-select"><option>Normal</option><option>Urgent</option></select></div></div><input id="cmp-sub" class="custom-input" placeholder="Complaint Subject / Title"><textarea id="cmp-desc" class="custom-input" rows="2" placeholder="Write complete details..."></textarea><button class="green" onclick="window._saasSubmitComplaint('${targetSelector}')">📤 Submit Complaint</button></div><h3 style="margin-top:18px;">📋 All Complaints (${complaints.length})</h3>${complaints.length?complaints.map(c=>`<div class="doc-card" style="display:block;border-left:4px solid ${c.status==='Resolved'?'#16a34a':c.priority==='Urgent'?'#dc2626':'#d97706'};"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px;"><div><span class="badge ${c.filed_by_role==='Admin'?'info':'leave'}">By: ${esc(c.filed_by_role)} (${esc(c.filed_by_name)})</span> <span class="badge ${c.status==='Resolved'?'ok':'lock'}">${esc(c.status)}</span> <span class="badge info">${esc(c.category)} • ${esc(c.priority)}</span></div><small style="color:#64748b;">${esc((c.created_at||'').replace('T',' ').slice(0,16))}</small></div><div style="background:#FAF6EC;border:1px solid #EAE0C8;border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">🎓 <b>Student:</b> ${esc(c.student_name)} | <b>Class:</b> ${esc(c.student_class)}${c.student_roll?` | <b>Roll:</b> ${esc(c.student_roll)}`:''} | <b>Parent:</b> ${esc(c.parent_name||'-')} (${esc(c.parent_cnic||'-')})</div><b style="font-size:14.5px;">${esc(c.subject)}</b><p style="margin:4px 0 8px;font-size:13.5px;">${esc(c.description)}</p>${c.response?`<div style="background:#EEF6F0;padding:8px 12px;border-radius:8px;font-size:13px;"><b>🛡️ Response (${esc(c.responded_by||'Admin')}):</b> ${esc(c.response)}</div>`:''}${isAdmin?`<div style="margin-top:10px;display:flex;gap:8px;"><button class="green btn-xs" onclick="window._saasReplyComplaint(${c.id},'${targetSelector}')">💬 Reply / Resolve</button><button class="red btn-xs" onclick="window._saasDelComplaint(${c.id},'${targetSelector}')">🗑️ Delete</button></div>`:''}</div>`).join(''):'<div class="msg info">No complaints yet.</div>'}</div>`;
-}
-window._saasSubmitComplaint=async t=>{const student_id=$('#cmp-stu')?.value,category=$('#cmp-cat')?.value,priority=$('#cmp-pri')?.value,subject=$('#cmp-sub')?.value.trim(),description=$('#cmp-desc')?.value.trim();if(!student_id||!subject||!description)return toast('Fill all fields','error');await call('POST','/saas/complaints',{student_id,category,priority,subject,description});toast('✅ Submitted!');renderPortalComplaints(t);};
-window._saasReplyComplaint=(id,t)=>{const c=(window._saasComplaintsCache||[]).find(x=>x.id===id);if(c)openModalBox(`<h3 style="margin-top:0;">💬 Reply — ${esc(c.student_name)}</h3><p style="font-size:12.5px;color:#64748b;">${esc(c.subject)}</p><select id="cmp-ed-st" class="custom-select"><option ${c.status==='Open'?'selected':''}>Open</option><option ${c.status==='In Review'?'selected':''}>In Review</option><option ${c.status==='Resolved'?'selected':''}>Resolved</option></select><textarea id="cmp-ed-resp" class="custom-input" rows="3" placeholder="Official response...">${esc(c.response||'')}</textarea><button class="green w-100" onclick="window._saasSaveComplaintReply(${id},'${t}')">💾 Save</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:6px;">Cancel</button>`,'440px');};
-window._saasSaveComplaintReply=async(id,t)=>{await call('PUT',`/saas/complaints/${id}`,{status:$('#cmp-ed-st').value,response:$('#cmp-ed-resp').value.trim()});$('.modal-overlay').remove();toast('Updated!');renderPortalComplaints(t);};
-window._saasDelComplaint=(id,t)=>confirmModal('Delete','Delete complaint?',async()=>{await call('DELETE',`/saas/complaints/${id}`);toast('Deleted');renderPortalComplaints(t);});
-
-window._saasParentTab=(name,el)=>{$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');if(name==='Chat')return renderPortalChat('#p-body');if(name==='Complaints')return renderPortalComplaints('#p-body');};
-if(typeof window.tTab==='function'){const _ot=window.tTab;window.tTab=async function(name,el){pushNav(()=>window.tTab(name));if(name==='Chat'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderPortalChat('#t-body');}return _ot(name,el);};}
-if(typeof window.openStudentProfile==='function'){const _op=window.openStudentProfile;window.openStudentProfile=async function(id,role,defTab){pushNav(()=>window.openStudentProfile(id,role,defTab));return _op(id,role,defTab);};}
-
-const _origATab=window.aTab;
-window.aTab=async function(name,el){
-  window._saasCurrentATab=name;pushNav(()=>window.aTab(name));
-  if(sess&&sess.role==='Admin'&&!document.getElementById('a-body')){
-    if(typeof _origAdminPanelFn==='function')await _origAdminPanelFn();
-    else if(typeof window.adminPanel==='function')await window.adminPanel();
-    enhanceAllPortalsSidebars();
-  }
-  if(name==='Dashboard'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderAdminGraphicalDashboard();}
-  const backBarHtml=`<div class="no-print sh-pc-back" style="margin-bottom:10px;"><button type="button" class="gray btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">← Back to All Admin Modules</button></div>`;
-  if(name==='Chat'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderPortalChat('#a-body');$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
-  if(name==='Complaints'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderPortalComplaints('#a-body');$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
-  if(name==='ExamsManage'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminExamsManager();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
-  if(name==='AppBilling'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminAppBilling();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
-  const res=await _origATab(name,el);
-  if(sess&&sess.role==='Admin'&&$('#a-body')&&!$('#a-body .sh-pc-back'))$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);
-  if(name==='Settings')injectCountryAttendanceAndTemplateSettings();
-  if(name==='Add'){injectSiblingFamilyTip('#a-body .card');setTimeout(injectBulkStudentCountryHelper,50);}
-  if(name==='Classes'||name==='Subjects')injectCustomHintBanner('#a-body .card');
-  if(name==='Teachers')setTimeout(()=>injectTeacherManageButtons(true),60);
-  return res;
-};
-
-function injectSiblingFamilyTip(sel){const c=document.querySelector(sel);if(!c||c.querySelector('.saas-sibling-tip'))return;c.insertBefore(Object.assign(document.createElement('div'),{className:'msg info saas-sibling-tip',style:'font-size:12.5px;margin-bottom:12px;',innerHTML:`👨‍👩‍👧 <b>Multi-Child Family Login (${esc(getActiveIdLabel())}):</b> Enter the <b>SAME ${esc(getActiveIdLabel())}</b> for all siblings so the parent accesses all their children from one login!`}),c.children[1]||null);}
-function injectCustomHintBanner(sel){const c=document.querySelector(sel);if(!c||c.querySelector('.saas-custom-hint'))return;c.insertBefore(Object.assign(document.createElement('div'),{className:'msg info saas-custom-hint',style:'font-size:12.5px;margin-bottom:12px;',innerHTML:'✨ <b>Full Flexibility:</b> Add, rename, or remove your own <b>Classes, Subjects, Exams & Grading</b> anytime!'}),c.children[1]||null);}
-
-function parseCsvLines(txt){
-  const out=[];
-  for(const raw of String(txt||'').replace(/^\uFEFF/,'').split(/\r?\n/)){
-    const line=raw.trim();if(!line)continue;
-    const cols=[];let cur='',inQ=false;
-    for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(ch===','&&!inQ){cols.push(cur.trim());cur='';}else cur+=ch;}
-    cols.push(cur.trim());
-    if(cols.length>=2&&!/^(student\s*name|name)$/i.test(cols[0]))out.push(cols.join(', '));
-  }
-  return out;
-}
-function injectBulkStudentCountryHelper(){
-  const body=document.getElementById('a-body');if(!body||document.getElementById('sf-bulk-helper'))return;
-  const sys=window._saasState.schoolMeta?.system_type||'PK_BOARDS';
-  const ta=body.querySelector('textarea');
-  const targetParent=ta?ta.parentElement:(body.querySelector('.card:last-of-type')||body.querySelector('.card'));
-  if(!targetParent)return;
-  const box=document.createElement('div');box.id='sf-bulk-helper';
-  box.style.cssText='background:#FAF6EC;border:1.5px solid #C8A24A;border-radius:14px;padding:12px 14px;margin:10px 0 12px;';
-  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><b>🌍 Country-Wise Bulk Student Template & File Upload</b><select id="sf-bulk-sys" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saasRenderBulkTplPreview(this.value)">${Object.entries(BULK_COUNTRY_TEMPLATES).map(([k,v])=>`<option value="${k}" ${k===sys?'selected':''}>${esc(v.label)}</option>`).join('')}</select></div><div id="sf-bulk-tpl-info" style="font-size:12px;color:#1E293B;line-height:1.55;"></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><button type="button" class="btn-xs" onclick="window._saasDownloadBulkCsv()">⬇️ Download CSV Template</button><button type="button" class="gray btn-xs" onclick="window._saasFillBulkSample()">📋 Paste Sample Rows</button><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:#fff;border:1px solid #C8A24A;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;"><span>📂 Upload .CSV / .TXT File</span><input type="file" accept=".csv,.txt,text/csv,text/plain" style="display:none;" onchange="window._saasHandleBulkFile(this)"></label></div>`;
-  if(ta)targetParent.insertBefore(box,ta);else targetParent.appendChild(box);
-  window._saasRenderBulkTplPreview(sys);
-}
-window._saasRenderBulkTplPreview=sys=>{
-  const info=document.getElementById('sf-bulk-tpl-info');if(!info)return;
-  const tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
-  info.innerHTML=`<div><b>📄 Supported File Formats:</b> <code>.CSV</code> (Comma-Separated Values) or <code>.TXT</code> (UTF-8 from Excel / Google Sheets)</div><div style="margin-top:4px;"><b>🧩 Column Sequence:</b> <code>Name, Class, Roll, ${esc(tpl.idHeader)}, Parent Name, Phone, Joining Date (YYYY-MM-DD)</code></div><div style="margin-top:6px;background:#fff;border:1px solid #E2D9C2;border-radius:8px;padding:6px 10px;font-family:monospace;font-size:11.5px;overflow-x:auto;">${tpl.rows.map(r=>esc(r.join(', '))).join('<br>')}</div>`;
-};
-window._saasDownloadBulkCsv=()=>{
-  const sys=$('#sf-bulk-sys')?.value||window._saasState.schoolMeta?.system_type||'PK_BOARDS',tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
-  const csv=[`Name,Class,Roll,${tpl.idHeader},Parent Name,Phone,Joining Date`,...tpl.rows.map(r=>r.map(x=>`"${x}"`).join(','))].join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`SchoolField_Bulk_Students_${sys}.csv`;document.body.appendChild(a);a.click();a.remove();
-};
-window._saasFillBulkSample=()=>{
-  const sys=$('#sf-bulk-sys')?.value||window._saasState.schoolMeta?.system_type||'PK_BOARDS',tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
-  const ta=document.querySelector('#a-body textarea');if(!ta)return toast('Bulk textarea not found','error');
-  ta.value=tpl.rows.map(r=>r.join(', ')).join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));toast('✅ Sample rows pasted into Bulk Add box!');
-};
-window._saasHandleBulkFile=async inp=>{
-  const f=inp.files?.[0];if(!f)return;
-  if(!/\.(csv|txt)$/i.test(f.name)){inp.value='';return toast('Please upload a .CSV or .TXT file (Save Excel as CSV UTF-8)','error');}
-  const text=await f.text(),lines=parseCsvLines(text);
-  if(!lines.length){inp.value='';return toast('No valid student rows found in file!','error');}
-  const ta=document.querySelector('#a-body textarea');if(!ta)return toast('Bulk textarea not found','error');
-  ta.value=lines.join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}));
-  inp.value='';toast(`✅ Loaded ${lines.length} student(s) from ${f.name}! Click Bulk Add to save.`);
-};
-
-function getSaasGradingList(){return Array.isArray(window.schoolData?.grading)&&window.schoolData.grading.length?window.schoolData.grading:[{min:90,max:100,grade:'A+',color:'#16a34a'},{min:80,max:89,grade:'A',color:'#10b981'},{min:70,max:79,grade:'B',color:'#3b82f6'},{min:60,max:69,grade:'C',color:'#f59e0b'},{min:50,max:59,grade:'D',color:'#f97316'},{min:0,max:49,grade:'F',color:'#dc2626'}];}
-function calcSaasGrade(pct){return getSaasGradingList().find(g=>pct>=Number(g.min)&&pct<=Number(g.max))||{grade:pct>=50?'Pass':'F',color:pct>=50?'#16a34a':'#dc2626'};}
-
-async function renderAdminExamsManager(){
-  $('#a-body').innerHTML='<div class="card">Loading Exams & All Student Results...</div>';
-  const[,exRes]=await Promise.all([fetchSaasBootstrap(true),call('GET','/saas/admin-exams-results').catch(()=>({rows:[],classes:[],exams:[]}))]);
-  const list=(typeof EXAM_OPTIONS!=='undefined'&&EXAM_OPTIONS.length)?[...EXAM_OPTIONS]:['1st Term','2nd Term','3rd Term'];
-  window._saasExamRows=exRes.rows||[];const clsList=exRes.classes||[],exList=exRes.exams||[];
-  $('#a-body').innerHTML=`<div class="card"><h2>📝 Manage Exams / Assessments</h2><div class="msg info" style="font-size:12.5px;margin-bottom:12px;">✨ Add or remove custom Exam / Term names & view/manage all students' exam results below!</div><div class="row theme-filter-bar"><input id="ex-new-name" class="custom-input" placeholder="New Exam Name (e.g. Mid-Term / CAIE Mock)"><button class="green btn-xs" onclick="window._saasAddCustomExam()">➕ Add Exam</button></div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:22px;">${list.map((ex,i)=>`<div class="badge info" style="display:flex;gap:8px;align-items:center;padding:8px 14px;"><span>${esc(ex)}</span><button class="red" onclick="window._saasDelCustomExam(${i})" style="padding:2px 9px;font-size:11px;width:auto;">✕</button></div>`).join('')}</div><hr style="border:none;border-top:1.5px dashed #C8A24A;margin:16px 0;"><h3>📊 All Students' Exams & Results (${window._saasExamRows.length})</h3><div class="row theme-filter-bar"><input id="ex-f-q" class="custom-input" placeholder="🔍 Search Student, Roll or Subject..." oninput="window._saasFilterExamRows()"><select id="ex-f-cls" class="custom-select" onchange="window._saasFilterExamRows()"><option value="">All Classes (${clsList.length})</option>${clsList.map(c=>`<option value="${esc(c)}">Class ${esc(c)}</option>`).join('')}</select><select id="ex-f-ex" class="custom-select" onchange="window._saasFilterExamRows()"><option value="">All Exams (${exList.length})</option>${exList.map(e=>`<option value="${esc(e)}">${esc(e)}</option>`).join('')}</select></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Class</th><th>Exam</th><th>Marks</th><th>Total</th><th>%</th><th>Manage</th></tr></thead><tbody id="ex-res-tbody"></tbody></table></div></div>`;
-  window._saasFilterExamRows();
-}
-window._saasFilterExamRows=()=>{
-  const tb=document.getElementById('ex-res-tbody');if(!tb)return;
-  const q=($('#ex-f-q')?.value||'').trim().toLowerCase(),cls=$('#ex-f-cls')?.value||'',ex=$('#ex-f-ex')?.value||'',rows=window._saasExamRows||[];
-  const filt=rows.filter(r=>(!cls||r.class===cls)&&(!ex||r.exam===ex)&&(!q||`${r.student_name} ${r.roll} ${r.class} ${r.exam} ${Object.keys(r.marks||{}).join(' ')}`.toLowerCase().includes(q)));
-  tb.innerHTML=filt.map(r=>{const mSummary=Object.entries(r.marks||{}).slice(0,4).map(([s,v])=>`${esc(s)}: <b>${v.gained}/${v.total}</b>`).join(' • ')+(Object.keys(r.marks||{}).length>4?' ...':''),gr=calcSaasGrade(r.pct);return `<tr><td>${esc(r.date||'-')}</td><td><b>${esc(r.student_name)}</b>${r.roll&&r.roll!=='-'?`<br><small>Roll: ${esc(r.roll)}</small>`:''}${r.parent_name&&r.parent_name!=='-'?`<br><small>Parent: ${esc(r.parent_name)}</small>`:''}</td><td>${esc(r.class)}</td><td><b>${esc(r.exam)}</b>${r.year?`<br><small>${esc(r.year)}</small>`:''}</td><td><small>${mSummary||'-'}</small></td><td><b>${r.gained} / ${r.total}</b></td><td><span class="badge" style="background:${gr.color};color:#fff;">${r.pct}% (${esc(gr.grade)})</span></td><td><button type="button" class="green btn-xs" onclick="openAdminStudentOptions(${r.student_id})">⚙️ Manage</button></td></tr>`;}).join('')||'<tr><td colspan="8">No student exam records found.</td></tr>';
-};
-window._saasAddCustomExam=async()=>{const v=($('#ex-new-name')?.value||'').trim();if(!v)return toast('Enter name','error');if(EXAM_OPTIONS.includes(v))return toast('Exists!','error');EXAM_OPTIONS.push(v);await call('PUT','/saas/school-appearance',{exams:[...EXAM_OPTIONS]});await fetchSaasBootstrap(true);toast('✅ Added!');renderAdminExamsManager();};
-window._saasDelCustomExam=async i=>{if(EXAM_OPTIONS.length<=1)return toast('Keep at least 1','error');EXAM_OPTIONS.splice(i,1);await call('PUT','/saas/school-appearance',{exams:[...EXAM_OPTIONS]});await fetchSaasBootstrap(true);toast('Removed');renderAdminExamsManager();};
-
-async function injectCountryAttendanceAndTemplateSettings(){
-  const card=document.querySelector('#a-body .card');if(!card||card.querySelector('#saas-country-card'))return;
-  await fetchSaasBootstrap(true);
-  const meta=window._saasState.schoolMeta||{},div=document.createElement('div');
-  div.id='saas-country-card';div.style.cssText='margin-top:26px;padding-top:20px;border-top:1.5px dashed #C8A24A;';
-  div.innerHTML=`<h3>⚙️ Attendance System, Parent Key, Stamp, Principal Signature & Print Designs</h3><div class="row theme-filter-bar"><div><label>🗓️ Attendance Mode</label><select id="sc-att-mode" class="custom-select" onchange="$('#sc-pcount-wrap').style.display=this.value==='period'?'block':'none'"><option value="daily" ${meta.attendance_mode==='daily'?'selected':''}>🌞 1-Time Daily Attendance</option><option value="period" ${meta.attendance_mode==='period'?'selected':''}>🕐 Period-Wise (Period 1..N)</option><option value="subject" ${meta.attendance_mode==='subject'?'selected':''}>📘 Subject-Wise (Per Subject)</option></select></div><div id="sc-pcount-wrap" style="display:${meta.attendance_mode==='period'?'block':'none'};"><label>Periods / Day</label><input id="sc-pcount" type="number" class="custom-input" value="${meta.period_count||8}" min="2" max="15"></div><div><label>🔑 Parent Login Key Type</label><select id="sc-key-type" class="custom-select" onchange="const k=this.options[this.selectedIndex].text;if(!$('#sc-idlabel').dataset.ed)$('#sc-idlabel').value=k.replace(/^[^\\s]+\\s/,'');">${LOGIN_KEY_TYPES.map(k=>`<option value="${k.id}" ${meta.login_key_type===k.id?'selected':''}>${k.label}</option>`).join('')}</select></div><div><label>Parent Key Label</label><input id="sc-idlabel" class="custom-input" value="${esc(meta.id_label||'Parent CNIC')}" oninput="this.dataset.ed='1'"></div></div><div class="row theme-filter-bar"><div><label>🎓 School Result Design (5 Layouts)</label><div style="display:flex;gap:6px;"><select id="sc-res-tpl" class="custom-select m0">${RESULT_DESIGNS.map(t=>`<option value="${t.id}" ${meta.result_template===t.id?'selected':''}>${t.name}</option>`).join('')}</select><button type="button" class="btn-xs" onclick="window._saasPreviewResultDesign($('#sc-res-tpl').value)">👁️ Preview</button></div></div><div><label>🧾 Voucher / Salary Slip Design (5 Layouts)</label><div style="display:flex;gap:6px;"><select id="sc-vou-tpl" class="custom-select m0">${VOUCHER_DESIGNS.map(t=>`<option value="${t.id}" ${meta.voucher_template===t.id?'selected':''}>${t.name}</option>`).join('')}</select><button type="button" class="btn-xs" onclick="window._saasPreviewVoucherDesign($('#sc-vou-tpl').value)">👁️ Preview</button></div></div></div><div class="row theme-filter-bar"><div><label>🖋️ Official School Stamp Photo (Above Stamp Line)</label><div style="display:flex;gap:8px;align-items:center;"><input id="sc-stamp-file" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input m0" style="padding:7px;">${meta.stamp_image?`<img src="${meta.stamp_image}" style="height:40px;border:1px solid #C8A24A;border-radius:6px;background:#fff;padding:2px;"><button type="button" class="red btn-xs" onclick="window._saasClearStampOrSig('stamp')">✕</button>`:''}</div></div><div><label>✍️ Principal Signature Image (Above Signature Line)</label><div style="display:flex;gap:8px;align-items:center;"><input id="sc-sig-file" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input m0" style="padding:7px;">${meta.signature_image?`<img src="${meta.signature_image}" style="height:40px;border:1px solid #C8A24A;border-radius:6px;background:#fff;padding:2px;"><button type="button" class="red btn-xs" onclick="window._saasClearStampOrSig('sig')">✕</button>`:''}</div></div></div><div class="row theme-filter-bar" style="align-items:center;"><div><label>🌍 Country / Education System</label><select id="sc-sys-type" class="custom-select"><option value="PK_BOARDS" ${meta.system_type==='PK_BOARDS'?'selected':''}>🇵🇰 Pakistan (Matric/FSc)</option><option value="PK_OLEVELS" ${meta.system_type==='PK_OLEVELS'?'selected':''}>🎓 Cambridge O/A-Levels</option><option value="US_K12" ${meta.system_type==='US_K12'?'selected':''}>🇺🇸 USA (K-12)</option><option value="ME_INTL" ${meta.system_type==='ME_INTL'?'selected':''}>🇦🇪 Middle East (UAE/KSA)</option><option value="UK_GCSE" ${meta.system_type==='UK_GCSE'?'selected':''}>🇬🇧 UK (GCSE)</option><option value="IN_CBSE" ${meta.system_type==='IN_CBSE'?'selected':''}>🇮🇳 India (CBSE)</option><option value="CUSTOM" ${meta.system_type==='CUSTOM'?'selected':''}>🌍 Custom</option></select></div><div><label>Currency</label><input id="sc-currency" class="custom-input" value="${esc(meta.currency||'Rs.')}"></div><label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer;"><input type="checkbox" id="sc-apply-cur"> <span>Apply System Classes / Subjects / Exams</span></label></div><button class="green" onclick="window._saasSaveSchoolSystem()">💾 Save All Settings</button>`;
-  card.appendChild(div);
-}
-window._saasPreviewResultDesign=id=>{
-  const stamp=getActiveStamp(),sig=getActiveSignature(),sn=window.schoolData?.name||'SchoolField Academy',lg=window.schoolData?.logo||'/icon-192.png';
-  const authFooter=(stamp||sig)?`<div class="sh-auth-row">${sig?`<div class="sh-auth-box"><img src="${sig}" class="sh-auth-img"><div class="sh-auth-line">Principal</div></div>`:'<div></div>'}${stamp?`<div class="sh-auth-box"><img src="${stamp}" class="sh-auth-img"><div class="sh-auth-line">Official Stamp</div></div>`:'<div></div>'}</div>`:'';
-  const headerHtml=id==='modern-dashboard'?`<div class="sh-rtpl-banner"><div style="display:flex;align-items:center;gap:10px;"><img src="${lg}" style="width:48px;height:48px;background:#fff;border-radius:50%;padding:3px;"><div><h2 style="margin:0;color:#fff!important;">${esc(sn)}</h2><div style="font-size:12px;">1st Term Result</div></div></div><div style="text-align:right;"><b>Name: Ali Khan</b><div style="font-size:12px;">Class: 5</div></div></div><div class="sh-kpi-strip"><div class="sh-kpi-box"><small>Obtained</small><b>183</b></div><div class="sh-kpi-box"><small>Total</small><b>200</b></div><div class="sh-kpi-box"><small>Percentage</small><b>91.5%</b></div><div class="sh-kpi-box"><small>Grade</small><b>A+</b></div></div>`:id==='board-transcript'?`<div style="text-align:center;margin-bottom:10px;"><h2 style="margin:0;">${esc(sn)}</h2></div><div class="sh-rtpl-grid"><div><b>Name: Ali Khan</b></div><div><b>Class: 5</b></div><div><b>Exam: 1st Term</b></div><div><b>Date: ${today()}</b></div></div>`:id==='certificate-ribbon'?`<div style="text-align:center;margin-bottom:10px;"><img src="${lg}" style="width:54px;height:54px;border-radius:50%;"><h2 style="margin:4px 0;">${esc(sn)}</h2><div class="sh-ribbon-title">OFFICIAL ACADEMIC ACHIEVEMENT</div><div class="sh-dark-meta">Name: Ali Khan • Class: 5</div><div style="margin-top:6px;"><span class="sh-grade-shield">A+</span></div></div>`:`<div style="text-align:center;margin-bottom:10px;"><img src="${lg}" style="width:52px;height:52px;"><h2 style="margin:4px 0;">${esc(sn)}</h2><div class="sh-dark-meta">1st Term Result • Name: Ali Khan • Class: 5</div></div>`;
-  openModalBox(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;"><h3 class="m0">👁️ Preview Result Design</h3><select class="custom-select m0" style="width:auto;" onchange="window._saasPreviewResultDesign(this.value)">${RESULT_DESIGNS.map(t=>`<option value="${t.id}" ${t.id===id?'selected':''}>${t.name}</option>`).join('')}</select></div><div class="rtpl-${id}" style="margin:10px 0;">${headerHtml}<table><tr><th>Subject</th><th>Gained</th><th>Total</th><th>%</th><th>Grade</th></tr><tr><td>English</td><td>88</td><td>100</td><td>88%</td><td>A</td></tr><tr><td>Maths</td><td>95</td><td>100</td><td>95%</td><td>A+</td></tr></table>${authFooter}</div><div style="display:flex;gap:8px;"><button class="green w-100" onclick="if($('#sc-res-tpl'))$('#sc-res-tpl').value='${id}';this.closest('.modal-overlay').remove();toast('Selected! Click Save All Settings.');">✅ Select This Design</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`,'620px');
-};
-window._saasPreviewVoucherDesign=id=>{
-  const stamp=getActiveStamp(),sig=getActiveSignature(),sn=window.schoolData?.name||'SchoolField Academy',lg=window.schoolData?.logo||'/icon-192.png';
-  const authFooter=(stamp||sig)?`<div class="sh-auth-row">${sig?`<div class="sh-auth-box"><img src="${sig}" class="sh-auth-img"><div class="sh-auth-line">Principal</div></div>`:'<div></div>'}${stamp?`<div class="sh-auth-box"><img src="${stamp}" class="sh-auth-img"><div class="sh-auth-line">Official Stamp</div></div>`:'<div></div>'}</div>`:'';
-  openModalBox(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;"><h3 class="m0">👁️ Preview Voucher Design</h3><select class="custom-select m0" style="width:auto;" onchange="window._saasPreviewVoucherDesign(this.value)">${VOUCHER_DESIGNS.map(t=>`<option value="${t.id}" ${t.id===id?'selected':''}>${t.name}</option>`).join('')}</select></div><div class="vtpl-${id}" style="margin:10px 0;"><div class="receipt-box"><div class="receipt-header">${id==='modern-invoice'?`<div><h2>${esc(sn)}</h2><p>OFFICIAL FEE INVOICE</p></div><img src="${lg}">`:`<img src="${lg}"><h2>${esc(sn)}</h2><p>OFFICIAL FEE RECEIPT</p>`}</div><div class="receipt-body"><div class="receipt-row"><span>Student</span><span>Ali Khan (Class 5)</span></div><div class="receipt-row"><span>Month</span><span>December 2026</span></div><div class="receipt-row"><span>Amount</span><span>${esc(getActiveCurrency())} 4,500</span></div>${id==='modern-invoice'?`<div class="sh-v-total"><span>Total Paid</span><span>${esc(getActiveCurrency())} 4,500</span></div>`:''}${authFooter}</div></div></div><div style="display:flex;gap:8px;"><button class="green w-100" onclick="if($('#sc-vou-tpl'))$('#sc-vou-tpl').value='${id}';this.closest('.modal-overlay').remove();toast('Selected! Click Save All Settings.');">✅ Select This Design</button><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`,'580px');
-};
-window._saasClearStampOrSig=async what=>{await call('PUT','/saas/school-appearance',what==='stamp'?{stamp_image:''}:{signature_image:''});await fetchSaasBootstrap(true);toast('Removed');$('#saas-country-card')?.remove();injectCountryAttendanceAndTemplateSettings();};
-window._saasSaveSchoolSystem=async()=>{
-  const apply_curriculum=!!$('#sc-apply-cur')?.checked,sf=$('#sc-stamp-file')?.files?.[0],sgf=$('#sc-sig-file')?.files?.[0];
-  let stamp_image,signature_image;
-  if(sf){if(sf.size>3*1024*1024)return toast('Stamp under 3MB','error');stamp_image=await readLogoDataUrl(sf);}
-  if(sgf){if(sgf.size>3*1024*1024)return toast('Signature under 3MB','error');signature_image=await readLogoDataUrl(sgf);}
-  await call('PUT','/saas/school-appearance',{attendance_mode:$('#sc-att-mode').value,period_count:Number($('#sc-pcount')?.value)||8,login_key_type:$('#sc-key-type').value,id_label:$('#sc-idlabel').value.trim(),result_template:$('#sc-res-tpl').value,voucher_template:$('#sc-vou-tpl').value,stamp_image,signature_image,currency:$('#sc-currency').value.trim(),system_type:$('#sc-sys-type').value,apply_curriculum});
-  try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}
-  await fetchSaasBootstrap(true);if(apply_curriculum){toast('✅ Settings Applied! Refreshing...');return setTimeout(()=>location.reload(),300);}
-  toast('✅ All Settings Saved!');
-};
-
-function calcAmtClient(p,cycle){const base=Number(p?.price)||4000;if(cycle==='yearly')return Number(p?.yearly_price)||base*10;if(cycle==='6months')return Number(p?.six_month_price)||Math.round(base*5.2);return base;}
-function buildDynamicMethodsHtml(methods,priceObj,slug,refCode,cycle='monthly'){
-  const amt=calcAmtClient(priceObj,cycle),mode=priceObj?.checkout_mode||'both',cLabel=cycle==='yearly'?'1 Year':(cycle==='6months'?'6 Months':'1 Month');
-  let h=`<div class="msg info" style="font-size:13px;margin-bottom:10px;"><b>Payable Amount:</b> ${esc(priceObj?.currency||'$')} ${Number(amt).toLocaleString()} (${cLabel} • Mode: ${esc(mode.toUpperCase())})</div>`;
-  if(mode!=='manual'){
-    const polarUrl=(cycle==='yearly'?priceObj?.polar_yearly_url:cycle==='6months'?priceObj?.polar_6m_url:priceObj?.polar_url)||priceObj?.polar_url||'';
-    const paddleUrl=(cycle==='yearly'?priceObj?.paddle_yearly_url:cycle==='6months'?priceObj?.paddle_6m_url:priceObj?.paddle_url)||priceObj?.paddle_url||'';
-    if(polarUrl)h+=`<div class="doc-card" style="display:block;border-color:#16a34a;"><b>💳 Auto Card Checkout (Polar.sh)</b><div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Auto-activates & builds Android APK!</div><a href="${esc(polarUrl+(polarUrl.includes('?')?'&':'?')+`metadata[school_slug]=${encodeURIComponent(slug||'')}&metadata[ref_code]=${encodeURIComponent(refCode||'')}&metadata[billing_cycle]=${cycle}`)}" target="_blank" rel="noopener" class="share-btn wa" style="text-decoration:none;">💳 Pay Automatically via Polar</a></div>`;
-    if(paddleUrl)h+=`<div class="doc-card" style="display:block;border-color:#16a34a;"><b>💳 Auto Card / PayPal (Paddle)</b><div style="font-size:12px;color:#64748b;margin:4px 0 8px;">Instant automated checkout!</div><a href="${esc(paddleUrl)}" target="_blank" rel="noopener" class="share-btn wa" style="text-decoration:none;">💳 Pay Automatically via Paddle</a></div>`;
-  }
-  (methods||[]).forEach(m=>{const fields=Array.isArray(m.fields)?m.fields:[];if(m.checkout_url)h+=`<div class="doc-card" style="display:block;border-color:#16a34a;"><b>💳 ${esc(m.title)}</b>${fields.map(f=>`<div style="font-size:12px;"><b>${esc(f.label)}:</b> ${esc(f.value)}</div>`).join('')}<a href="${esc(m.checkout_url+(m.checkout_url.includes('?')?'&':'?')+`metadata[school_slug]=${encodeURIComponent(slug||'')}&metadata[ref_code]=${encodeURIComponent(refCode||'')}&metadata[billing_cycle]=${cycle}`)}" target="_blank" rel="noopener" class="share-btn wa" style="text-decoration:none;margin-top:6px;">Pay via ${esc(m.title)} →</a></div>`;else h+=`<div class="doc-card" style="display:block;"><b>🏦 ${esc(m.title)}</b>${fields.map(f=>`<div style="font-size:12.5px;margin-top:3px;"><b>${esc(f.label)}:</b> <code>${esc(f.value)}</code></div>`).join('')}</div>`;});
-  h+=`<div class="msg info" style="font-size:12px;background:#EEF6F0;border:1px solid #16a34a;">💬 <b>Important:</b> After completing any package payment, please chat with our company WhatsApp at <a href="https://wa.me/923360905180" target="_blank" style="color:#19472F;font-weight:800;">+923360905180</a> for instant verification.</div>`;
-  return h;
-}
-function planStatusBadge(p,todayStr){
-  const st=p.status||'active',exp=String(p.next_due_after||'').slice(0,10);
-  if(st==='unsubscribed')return '<span class="badge lock">🚫 Unsubscribed</span>';
-  if(exp&&exp<todayStr)return '<span class="badge leave">⌛ Completed</span>';
-  return '<span class="badge ok">✅ Active Running</span>';
-}
-
-async function renderAdminAppBilling(){
-  const b=$('#a-body');b.innerHTML='<div class="card">Loading App & Payment History...</div>';
-  try{
-    const d=await call('GET','/saas/school-billing-apk'),sc=d.school,p6=calcAmtClient(d.pricing,'6months'),yPrice=calcAmtClient(d.pricing,'yearly'),paidHistory=d.paidHistory||[],activePlans=d.activePlans||[],todayStr=today();
-    window._lastAdminBillingData=d;
-    const activeBanner=activePlans.length
-      ?`<div class="doc-card" style="display:block;background:#EEF6F0;border-color:#16a34a;margin:12px 0;"><b>🟢 Active Running Plans (${activePlans.length}) — Portal Valid Until ${esc((sc.next_due_date||'-').slice(0,10))}</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin-top:8px;">${activePlans.map(p=>{const days=Math.max(0,Math.ceil((new Date(p.next_due_after)-new Date(todayStr))/86400000));return `<div style="background:#fff;border:1px solid #BBF7D0;border-radius:10px;padding:8px 10px;font-size:12px;"><b>${esc(p.month)} ${esc(p.year)}</b> <span class="badge ok">Running</span><br>Amount: <b>${esc(sc.currency)} ${p.amount}</b> • Paid: ${esc(p.paid_date)}<br>Expires: <b>${esc(p.next_due_after)}</b> (${days}d left)</div>`;}).join('')}</div></div>`
-      :`<div class="msg lock" style="margin:12px 0;">⚠️ No active running plan found (Current status: <b>${esc(sc.plan_status)}</b>). Renew below to keep uninterrupted SchoolField Cloud access.</div>`;
-
-    b.innerHTML=`<div class="card"><h2>📱 My School Android App (APK), QR Code & Subscription</h2><div class="stat-summary-bar"><div class="stat-chip"><small>Portal ID</small><b>${esc(sc.slug)}</b></div><div class="stat-chip"><small>Reference Code</small><b>${esc(sc.ref_code||sc.slug)}</b></div><div class="stat-chip"><small>Status</small><b>${esc(sc.plan_status)} (${esc(sc.plan_cycle||'monthly')})</b></div><div class="stat-chip"><small>Valid Until</small><b>${esc((sc.next_due_date||sc.trial_ends_at||'-').slice(0,10))}</b></div></div>${activeBanner}<div class="doc-card" style="border-color:var(--gold-primary);"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;"><img src="${d.apk.qrPreviewUrl}" style="width:92px;height:92px;border-radius:10px;border:1.5px solid #C8A24A;background:#fff;padding:4px;"><div><b>📲 Android App: ${d.apk.status==='ready'?'<span class="badge ok">✅ Ready!</span>':d.apk.status==='building'?'<span class="badge leave">⏳ Building...</span>':'<span class="badge lock">🔒 Paid Only</span>'}</b><div style="font-size:12px;color:#64748b;margin-top:4px;">Portal Link: <b>${location.origin}/?school=${esc(sc.slug)}</b></div></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;">${d.apk.status==='ready'?`<a href="${d.apk.downloadUrl}" target="_blank" class="share-btn wa" style="text-decoration:none;">⬇️ Download .APK</a>`:''}<a href="${d.apk.qrDownloadUrl}" download="${esc(sc.slug)}-app-qr.png" class="share-btn copy" style="text-decoration:none;">⬇️ QR PNG</a><button class="gray btn-xs" onclick="aTab('AppBilling')">🔄 Refresh</button></div></div><h3 style="margin-top:18px;">📜 My Complete Bought Plans & History (${paidHistory.length})</h3><div class="table-wrap"><table><tr><th>#</th><th>Paid Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref / Details</th><th>Valid Until</th><th>Status</th><th>Receipt</th></tr>${paidHistory.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.paid_date)}</td><td><b>${esc(p.month)} ${esc(p.year)}</b></td><td><b>${esc(sc.currency)} ${p.amount}</b></td><td>${esc(p.method)}</td><td><small>${esc(p.note||'-')}</small></td><td><b>${esc(p.next_due_after||'-')}</b></td><td>${planStatusBadge(p,todayStr)}</td><td><button class="btn-xs" onclick="window._saasPrintSubInvoice(${i})">🧾 Receipt</button></td></tr>`).join('')||'<tr><td colspan="9">No approved payments yet.</td></tr>'}</table></div><h3 style="margin-top:18px;">💳 Renew / Upgrade Plan</h3><div class="row theme-filter-bar"><div><label>Select Plan</label><select id="app-bill-cycle" class="custom-select" onchange="window._saasRefreshAdminBillingBox()"><option value="monthly">1 Month — ${esc(d.pricing.currency)} ${d.pricing.price}</option><option value="6months">6 Months — ${esc(d.pricing.currency)} ${p6}</option><option value="yearly">1 Year — ${esc(d.pricing.currency)} ${yPrice}</option></select></div></div><div id="admin-pay-details-box">${buildDynamicMethodsHtml(d.methods,d.pricing,sc.slug,sc.ref_code||'','monthly')}</div><div class="doc-card" style="display:block;"><b>Submit Renewal Payment + Screenshot</b><div class="row theme-filter-bar" style="margin-top:10px;"><select id="pay-method" class="custom-select">${(d.methods||[]).map(m=>`<option>${esc(m.title)}</option>`).join('')||'<option>Transfer</option>'}</select><input id="pay-trx" class="custom-input" placeholder="Transaction ID / Reference #"><input id="pay-proof" type="file" accept="image/png,image/jpeg,image/webp" class="custom-input" title="Payment Screenshot"><input id="pay-note" class="custom-input" placeholder="Sender Name / Note"></div><button class="green" onclick="window._saasSubmitPay()">📤 Submit Renewal</button></div><h3 style="margin-top:16px;">⏳ Renewal Requests (${d.requests.length})</h3><div class="table-wrap"><table><tr><th>Date</th><th>Plan</th><th>Method</th><th>Amount</th><th>Trx ID</th><th>Status</th></tr>${d.requests.map(r=>`<tr><td>${esc((r.created_at||'').slice(0,10))}</td><td>${esc(r.billing_cycle||'monthly')}</td><td>${esc(r.method)}</td><td>${esc(r.currency)} ${r.amount}</td><td>${esc(r.trx_id)}</td><td><span class="badge ${r.status==='approved'?'ok':r.status==='rejected'?'lock':'leave'}">${esc(r.status)}</span></td></tr>`).join('')||'<tr><td colspan="6">None</td></tr>'}</table></div></div>`;
-  }catch(e){b.innerHTML='<div class="card msg error">Failed to load billing.</div>';}
-}
-window._saasPrintSubInvoice=(idx,fromSa=false)=>{
-  const p=fromSa?window._saOverviewData?.allPayments?.[idx]:window._lastAdminBillingData?.paidHistory?.[idx];
-  const sc=fromSa?{name:p?.school_name,slug:'',currency:''}:window._lastAdminBillingData?.school,logo=window._lastAdminBillingData?.brandLogo||'/icon-192.png';
-  if(!p||!sc)return;
-  openModalBox(`<div id="print-sub-inv" style="width:100%;display:flex;justify-content:center;"><div class="receipt-box" style="margin:0 auto!important;width:100%;max-width:460px;"><div class="receipt-watermark" style="background-image:url('${logo}')"></div><div class="receipt-header"><img src="${logo}" alt="SchoolField"><h2>SchoolField Cloud</h2><p>SUBSCRIPTION PAYMENT RECEIPT</p></div><div class="receipt-body"><div class="receipt-row"><span>School</span><span>${esc(sc.name)}${sc.slug?` (${esc(sc.slug)})`:''}</span></div><div class="receipt-row"><span>Plan</span><span>${esc(p.month)} ${esc(p.year)}</span></div><div class="receipt-row"><span>Status</span><span>${esc((p.status||'active').toUpperCase())}</span></div><div class="receipt-row"><span>Amount</span><span>${esc(sc.currency||'')} ${p.amount}</span></div><div class="receipt-row"><span>Method</span><span>${esc(p.method)}</span></div><div class="receipt-row"><span>Paid Date</span><span>${esc(p.paid_date)}</span></div><div class="receipt-row"><span>Valid Until</span><span>${esc(p.next_due_after||'-')}</span></div><div class="receipt-row"><span>Reference</span><span>${esc(p.note||'-')}</span></div><div class="sh-auth-row"><div></div><div class="sh-auth-box">${SCHOOLFIELD_STAMP_SVG}<div class="sh-auth-line">SchoolField Stamp</div></div></div></div><div class="receipt-footer">Official SchoolField Cloud Subscription Receipt</div></div></div><div style="text-align:center;margin-top:14px;display:flex;gap:8px;justify-content:center;"><button class="green btn-xs" onclick="printElement('print-sub-inv')">🖨️ Print Receipt</button><button class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`,'560px');
-};
-window._saasRefreshAdminBillingBox=()=>{const d=window._lastAdminBillingData;if(d&&$('#admin-pay-details-box'))$('#admin-pay-details-box').innerHTML=buildDynamicMethodsHtml(d.methods,d.pricing,d.school.slug,d.school.ref_code||'',$('#app-bill-cycle')?.value||'monthly');};
-window._saasSubmitPay=async()=>{
-  const method=$('#pay-method').value,trx_id=$('#pay-trx').value.trim(),file=$('#pay-proof')?.files?.[0],pmLow=method.toLowerCase(),isAuto=pmLow.includes('polar')||pmLow.includes('paddle')||pmLow.includes('card');
-  if(!isAuto&&!trx_id)return toast('Enter Transaction ID','error');
-  if(!isAuto&&!file)return toast('Payment Screenshot is required!','error');
-  let proof_image='';if(file){if(file.size>3*1024*1024)return toast('Max 3MB','error');proof_image=await readLogoDataUrl(file);}
-  await call('POST','/saas/payment-submit',{billing_cycle:$('#app-bill-cycle')?.value||'monthly',method,trx_id,proof_image,note:$('#pay-note').value.trim()});
-  toast('✅ Renewal Submitted!');renderAdminAppBilling();
-};
-if(typeof window.loadNotifications==='function'){
-  window.loadNotifications=async function(append=false){
-    const d=$('#notif-date')?.value||'',offset=append?(window._allNotifications?.length||0):0;
-    try{const res=await call('GET',`/saas/notifications-paged?offset=${offset}`+(d?'&date='+encodeURIComponent(d):'')),rows=res.rows||[];window._allNotifications=append?[...(window._allNotifications||[]),...rows]:rows;filterNotificationsUI();const box=$('#notif-list');if(box)box.innerHTML=`<div class="msg info" style="font-size:12px;margin-bottom:10px;">⚡ Logs older than <b>${res.retentionDays||30} days</b> auto-clear. Use Export for backups!</div>`+box.innerHTML+(rows.length>=40?`<div style="text-align:center;margin-top:10px;"><button class="gray btn-xs" onclick="loadNotifications(true)">⬇️ Load 40 Older</button></div>`:'');}catch(e){}
-  };
-}
-
-async function renderSuperAdminCardHub(){
-  const b=$('#sa-body');if(!b)return;
-  const items=Array.from(document.querySelectorAll('.sidebar-menu .sidebar-item')),al=window._saasState.alerts;
-  let cardsHtml='';
-  items.forEach((el,idx)=>{
-    if(el.dataset.saDashTab==='1'||el.dataset.saasNotifBtn==='1'||el.textContent.toLowerCase().includes('logout'))return;
-    const raw=el.childNodes[0]?.textContent?.trim()||el.textContent.trim(),parts=raw.split(' '),icon=parts[0]||'📌',label=parts.slice(1).join(' ')||raw;
-    const badgeHtml=el.dataset.saOverview==='1'?`<span class="pc-hub-badge" id="hub-badge-SaApprovals" style="display:${al.pendingApprovals?'inline-block':'none'}">${al.pendingApprovals||''}</span>`:el.dataset.saSupport==='1'?`<span class="pc-hub-badge" id="hub-badge-SaSupport" style="display:${al.unreadSupport?'inline-block':'none'}">${al.unreadSupport||''}</span>`:'';
-    cardsHtml+=`<div class="pc-hub-card" onclick="window._saasOpenHubCard(${idx})">${badgeHtml}<div class="pc-hub-icon">${esc(icon)}</div><div class="pc-hub-title">${esc(label)}</div></div>`;
-  });
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🛡️ SuperAdmin Executive Command Hub</h2><small>Click any module card to manage Schools, Bought Plans, Data & Chats, Gateways & APKs</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="green btn-xs" onclick="saTab('SaasSearch')">🔍 Global Search</button><button type="button" class="btn-xs" onclick="saTab('SaasDataManager')">🗂️ School Data & Chats</button></div></div><div class="card"><div class="kpi-grid" id="sa-hub-kpis"><div class="kpi-card"><small>⏳ Pending Approvals</small><b>${al.pendingApprovals||0}</b></div><div class="kpi-card"><small>🤖 Unread Support</small><b>${al.unreadSupport||0}</b></div></div><h3 style="margin:6px 0 12px;">🧩 SuperAdmin Modules</h3><div class="pc-hub-grid">${cardsHtml}</div></div>`;
-  const ov=await call('GET','/saas/superadmin/overview',undefined,true).catch(()=>null),kp=document.getElementById('sa-hub-kpis');
-  if(ov&&kp){const pc=(ov.pendingSignups?.length||0)+(ov.renewalRequests?.length||0);kp.innerHTML=`<div class="kpi-card"><small>⏳ Pending Approvals</small><b style="color:#d97706;">${pc}</b><small>${ov.pendingSignups?.length||0} Signups / ${ov.renewalRequests?.length||0} Renewals</small></div><div class="kpi-card"><small>💎 Managed Schools</small><b style="color:#16a34a;">${ov.paidSchools?.length||0}</b><small>${ov.trialSchools?.length||0} Active Trials</small></div><div class="kpi-card"><small>📜 Purchase Records</small><b>${ov.allPayments?.length||0}</b><small>All-time SaaS Orders</small></div><div class="kpi-card"><small>🤖 Unread Support</small><b style="color:#dc2626;">${window._saasState.alerts.unreadSupport||0}</b><small>Live School & Visitor Chats</small></div>`;}
-}
-
-function enhanceSuperAdmin(){
-  if(!sess||sess.role!=='SuperAdmin')return;
-  const menu=document.querySelector('.sidebar-menu');if(!menu)return;
-  if(!menu.querySelector('[data-sa-dash-tab="1"]')){const h=document.createElement('div');h.className='sidebar-item';h.setAttribute('data-sa-dash-tab','1');h.innerHTML='🏠 SuperAdmin Hub';h.onclick=()=>saTab('SaasHub',h);menu.insertBefore(h,menu.firstChild);}
-  const addM=(attr,lbl,tab)=>{if(!menu.querySelector(`[${attr}="1"]`)){const b=document.createElement('div');b.className='sidebar-item';b.setAttribute(attr,'1');b.innerHTML=lbl;b.onclick=()=>saTab(tab,b);menu.insertBefore(b,menu.lastElementChild);}};
-  addM('data-sa-search','🔍 Global User & Pass Search','SaasSearch');
-  addM('data-sa-overview','🚀 Schools, Plans & Approvals <span class="chat-unread-pill" id="sa-approvals-badge" style="display:none;"></span>','SaasOverview');
-  addM('data-sa-data','🗂️ School Data & Chats','SaasDataManager');
-  addM('data-sa-support','🤖 Support Chats <span class="chat-unread-pill" id="sa-support-unread-badge" style="display:none;"></span>','SaasSupportChats');
-  addM('data-sa-paycfg','💳 Gateways & Country Modes','SaasPayments');
-  addM('data-sa-media','🎬 Landing Media (Video/Img)','SaasMedia');
-  addM('data-sa-boards','📚 Boards & Default Test','SaasBoards');
-  addSidebarNotifBtn(menu);
-  const main=document.querySelector('.main-content');
-  if(main&&!document.getElementById('sa-pc-topbar')){
-    const curT=localStorage.getItem(getThemeKey())||'emerald',curL=getActivePcLook(),tb=document.createElement('div');tb.id='sa-pc-topbar';tb.className='no-print';
-    tb.innerHTML=`<div style="display:flex;align-items:center;gap:12px;">🛡️<div><b style="font-size:16px;color:#F5DF98;">SchoolField SuperAdmin</b><div style="font-size:11.5px;opacity:.9;">👑 ${esc(getActorName())}</div></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;"><button type="button" class="btn-xs" data-saas-notif-btn="1" onclick="window._saasEnableNotifications()">${getNotifLabel()}</button><select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;" onchange="applyPcHubLook(this.value);">${PC_HUB_LOOKS.map(l=>`<option value="${l.id}" ${l.id===curL?'selected':''}>${l.name}</option>`).join('')}</select><button type="button" class="pc-theme-btn btn-xs" onclick="window._saasTogglePcTheme(event,'saPcThemeMenu')">🎨 Theme ▾</button><div class="pc-theme-menu" id="saPcThemeMenu">${(typeof THEME_LIST!=='undefined'?THEME_LIST:[]).map(t=>`<button type="button" class="theme-option ${curT===t.id?'active':''}" data-set-theme="${t.id}" onclick="applyTheme('${t.id}');document.getElementById('saPcThemeMenu').classList.remove('open');"><span class="theme-dot" style="background:${t.grad};"></span>${t.name}</button>`).join('')}</div><button class="green btn-xs" onclick="saTab('SaasHub',document.querySelector('[data-sa-dash-tab]'))">🏠 All Modules</button><button class="gray btn-xs" onclick="logout()">Logout</button></div>`;
-    main.insertBefore(tb,main.firstChild);
-  }
-  refreshNotifButtons();
-  if(!window._shSaPushDone){window._shSaPushDone=true;subscribePushInBackground(true);}
-  if(window.innerWidth>=993&&!window._saHubOpenedOnce){window._saHubOpenedOnce=true;setTimeout(()=>saTab('SaasHub',document.querySelector('[data-sa-dash-tab="1"]')),20);}
-  document.querySelectorAll('#sa-body table tr').forEach(tr=>{
-    const delBtn=tr.querySelector('button[onclick*="toggleSchoolStatus"]');
-    if(delBtn&&!tr.querySelector('[data-sa-apk-btn="1"]')){
-      const m=(delBtn.getAttribute('onclick')||'').match(/toggleSchoolStatus\((\d+)/);
-      if(m){
-        const mg=document.createElement('button');mg.className='green btn-xs';mg.dataset.saApkBtn='1';mg.textContent='⚙️ Plans';mg.onclick=()=>window._saManageSchoolModal(m[1]);delBtn.parentElement.appendChild(mg);
-        const dt=document.createElement('button');dt.className='btn-xs';dt.textContent='🗂️ Data';dt.onclick=()=>window._saOpenSchoolDataStats(m[1]);delBtn.parentElement.appendChild(dt);
-        const ub=document.createElement('button');ub.className='red btn-xs';ub.textContent='🚫 Unsub';ub.onclick=()=>window._saDirectUnsubscribe(m[1],tr.children[0]?.textContent?.trim()||'School');delBtn.parentElement.appendChild(ub);
-        const ab=document.createElement('button');ab.className='btn-xs';ab.textContent='📱 APK';ab.onclick=async()=>{toast('Starting APK...','info');try{toast((await call('POST',`/saas/superadmin/school/${m[1]}/build-apk`)).message);}catch(e){}};delBtn.parentElement.appendChild(ab);
+  async function applyTemplateToSchoolDb(db, systemKey, schoolName, overrides = {}) {
+    await ensureSchoolSaasMeta(db);
+    const tpl = SYSTEM_TEMPLATES[systemKey] || SYSTEM_TEMPLATES.PK_BOARDS;
+    await db.execute({
+      sql: `UPDATE school SET name=COALESCE(NULLIF(?,''),name), grading=?, country=?, system_type=?, currency=?, id_label=?, login_key_type=?, attendance_mode=?, exams=?, weekend_days=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`,
+      args: [schoolName || '', JSON.stringify(tpl.grading), overrides.country || tpl.country, systemKey, overrides.currency || tpl.currency, overrides.id_label || tpl.id_label, overrides.login_key_type || tpl.login_key_type || 'family_id', overrides.attendance_mode || tpl.attendance_mode || 'daily', JSON.stringify(tpl.exams), tpl.weekend_days]
+    });
+    await db.execute("DELETE FROM custom_subjects WHERE class IN ('__CLASS__','__DEL_CLASS__')").catch(() => {});
+    await db.execute("DELETE FROM deleted_default_subjects").catch(() => {});
+    await db.execute("DELETE FROM renamed_default_subjects").catch(() => {});
+    const PK_DEFAULTS = ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+    if (systemKey === 'PK_BOARDS') await db.execute(`DELETE FROM custom_subjects WHERE class NOT IN (${PK_DEFAULTS.map(() => '?').join(',')})`, PK_DEFAULTS).catch(() => {});
+    else {
+      await db.execute(`DELETE FROM custom_subjects WHERE class NOT IN (${tpl.classes.map(() => '?').join(',')})`, tpl.classes).catch(() => {});
+      for (const dc of PK_DEFAULTS) if (!tpl.classes.includes(dc)) await db.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__DEL_CLASS__',?)", args: [dc] });
+      for (const nc of tpl.classes) {
+        if (!PK_DEFAULTS.includes(nc)) await db.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__CLASS__',?)", args: [nc] });
+        const subs = typeof tpl.subjectsByClass === 'function' ? tpl.subjectsByClass(nc) : (tpl.subjectsByClass?.[nc] || ['English', 'Mathematics', 'Science']);
+        await db.execute({ sql: 'DELETE FROM custom_subjects WHERE class=?', args: [nc] });
+        for (const sub of subs) await db.execute({ sql: 'INSERT INTO custom_subjects(class,subject) VALUES(?,?)', args: [nc, sub] });
       }
     }
-  });
-}
-
-const _origSaTab=window.saTab;
-window.saTab=async function(name,el){
-  pushNav(()=>window.saTab(name));
-  if(name==='SaasHub'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderSuperAdminCardHub();}
-  const backBarHtml=`<div class="no-print sa-pc-back" style="margin-bottom:10px;"><button type="button" class="gray btn-xs" onclick="saTab('SaasHub',document.querySelector('[data-sa-dash-tab]'))">← Back to All SuperAdmin Modules</button></div>`;
-  if(['SaasSearch','SaasOverview','SaasDataManager','SaasSupportChats','SaasPayments','SaasMedia','SaasBoards'].includes(name)){
-    $$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');
-    if(name==='SaasSearch')await renderSaasGlobalSearch();
-    else if(name==='SaasOverview')await renderSaasOverview();
-    else if(name==='SaasDataManager')await renderSaasDataManager();
-    else if(name==='SaasSupportChats')await renderSaasSupportChats();
-    else if(name==='SaasPayments')await renderSaasPaymentsConfig();
-    else if(name==='SaasMedia')await renderSaasMediaManager();
-    else if(name==='SaasBoards')await renderSaasBoardsAndDemo();
-    if($('#sa-body')&&!$('#sa-body .sa-pc-back'))$('#sa-body').insertAdjacentHTML('afterbegin',backBarHtml);
-    return;
   }
-  const r=await _origSaTab(name,el);
-  if($('#sa-body')&&!$('#sa-body .sa-pc-back'))$('#sa-body').insertAdjacentHTML('afterbegin',backBarHtml);
-  setTimeout(enhanceSuperAdmin,60);return r;
-};
 
-function formatBytes(bytes){const b=Number(bytes)||0;if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(1)+' KB';return(b/1048576).toFixed(2)+' MB';}
-window._saOpenSchoolDataStats=async id=>{await saTab('SaasDataManager',document.querySelector('[data-sa-data="1"]'));const sel=document.getElementById('sa-dm-school');if(sel){sel.value=String(id);window._saLoadSchoolDataStats(id);}};
-async function renderSaasDataManager(preId=''){
-  const b=$('#sa-body');b.innerHTML='<div class="card">Loading School Data & Chat Sizes...</div>';
-  const d=await call('GET','/saas/superadmin/overview');window._saOverviewData=d;
-  const allSchools=[...(d.paidSchools||[]),...(d.trialSchools||[])],selId=preId||(allSchools[0]?.id?String(allSchools[0].id):'');
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🗂️ School-Wise Data, Bought Plans & Chat Size Manager</h2><small>Select any school to view bought plans, unsubscribe any individual plan, check chat sizes & clear chats</small></div></div><div class="card"><div class="row theme-filter-bar"><div><label>Select School</label><select id="sa-dm-school" class="custom-select" onchange="window._saLoadSchoolDataStats(this.value)">${allSchools.map((s,i)=>`<option value="${s.id}" ${String(s.id)===selId?'selected':''}>#${i+1} ${esc(s.name)} (${esc(s.slug)}) — ${esc(s.status)} / ${esc(s.plan_status||'active')}</option>`).join('')||'<option value="">No schools</option>'}</select></div></div><div id="sa-dm-body"></div></div>`;
-  if(selId)window._saLoadSchoolDataStats(selId);
-}
-window._saLoadSchoolDataStats=async sid=>{
-  const box=document.getElementById('sa-dm-body');if(!box||!sid)return;
-  box.innerHTML='<div class="msg info">Calculating school data, bought plans & chat sizes...</div>';
-  const d=await call('GET',`/saas/superadmin/school/${sid}/data-stats`),sc=d.school,c=d.chats,t=d.tables,bp=d.bought_plans||[],todayStr=today();
-  const totalChatBytes=c.parent_admin.b+c.teacher_admin.b+c.admin_superadmin.b;
-  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;"><div><h3 class="m0">🏫 ${esc(sc.name)} (${esc(sc.slug)})</h3><small>Status: <b>${esc(sc.status)}</b> • Plan: <b>${esc(sc.system_type||'PK_BOARDS')} • ${esc(sc.plan_status)} (${esc(sc.plan_cycle||'monthly')})</b> • Fee: <b>${esc(sc.currency||'')} ${sc.monthly_fee||0}</b> • Expiry: <b>${esc(sc.next_due_date||'-')}</b></small></div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button class="${sc.status==='active'?'red':'green'} btn-xs" onclick="toggleSchoolStatus(${sc.id},'${sc.status}').then(()=>window._saLoadSchoolDataStats(${sc.id}))">${sc.status==='active'?'🔒 Lock School':'🔓 Unlock School'}</button><button class="green btn-xs" onclick="window._saManageSchoolModal(${sc.id})">⚙️ Subscribe / Custom Date</button><button class="btn-xs" onclick="window._saInspectFullSchool(${sc.id})">📋 Full A-Z Data</button></div></div>
-  <div class="stat-summary-bar"><div class="stat-chip"><small>💬 Parent↔Admin Chat</small><b>${c.parent_admin.c} msgs (${formatBytes(c.parent_admin.b)})</b></div><div class="stat-chip"><small>👨‍🏫 Teacher↔Admin Chat</small><b>${c.teacher_admin.c} msgs (${formatBytes(c.teacher_admin.b)})</b></div><div class="stat-chip"><small>🤖 Admin↔SuperAdmin</small><b>${c.admin_superadmin.c} msgs (${formatBytes(c.admin_superadmin.b)})</b></div><div class="stat-chip"><small>📦 Total Chat Size</small><b>${formatBytes(totalChatBytes)}</b></div></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;">
-    <button class="red btn-xs" onclick="window._saClearSchoolChats(${sc.id},'parent_admin')">🗑️ Clear Parent↔Admin (${formatBytes(c.parent_admin.b)})</button>
-    <button class="red btn-xs" onclick="window._saClearSchoolChats(${sc.id},'teacher_admin')">🗑️ Clear Teacher↔Admin (${formatBytes(c.teacher_admin.b)})</button>
-    <button class="red btn-xs" onclick="window._saClearSchoolChats(${sc.id},'support')">🗑️ Clear Admin↔SuperAdmin (${formatBytes(c.admin_superadmin.b)})</button>
-    <button class="red btn-xs" style="background:#7f1d1d!important;" onclick="window._saClearSchoolChats(${sc.id},'school_all')">🧹 Clear All School Chats</button>
-    <button class="gray btn-xs" onclick="window._saClearSchoolChats(${sc.id},'notifications')">🗑️ Clear Audit Logs (${formatBytes(t.notifications.b)})</button>
-  </div>
-  <h3>💳 All Bought Plans by ${esc(sc.name)} (${bp.length})</h3>
-  <div class="table-wrap" style="margin-bottom:14px;"><table><tr><th>#</th><th>Paid Date</th><th>Plan Bought</th><th>Amount</th><th>Method</th><th>Ref / Note</th><th>Valid Until</th><th>Status</th><th>Action</th></tr>${bp.map((p,idx)=>`<tr><td>${idx+1}</td><td>${esc(p.paid_date)}</td><td><b>${esc(p.month)} ${esc(p.year)}</b></td><td><b>${esc(sc.currency||'')} ${p.amount}</b></td><td>${esc(p.method)}</td><td><small>${esc(p.note||'-')}</small></td><td><b>${esc(p.next_due_after||'-')}</b></td><td>${planStatusBadge(p,todayStr)}</td><td>${(p.status||'active')==='active'?`<button class="red btn-xs" onclick="window._saUnsubscribeSinglePlan(${sc.id},${p.id},'${esc(p.month)} ${esc(p.year)}')">🚫 Unsubscribe</button>`:'<small>Done</small>'}</td></tr>`).join('')||'<tr><td colspan="9">No bought plans recorded yet.</td></tr>'}</table></div>
-  <h3>📊 School Database Overview</h3>
-  <div class="table-wrap"><table><tr><th>Data Category</th><th>Records</th><th>Estimated Size</th></tr><tr><td>🎓 Students</td><td><b>${t.students.c}</b></td><td>${formatBytes(t.students.b)}</td></tr><tr><td>👨‍🏫 Teachers</td><td><b>${t.teachers.c}</b></td><td>${formatBytes(t.teachers.b)}</td></tr><tr><td>📝 Attendance / Diary / Exam Records</td><td><b>${t.records.c}</b></td><td>${formatBytes(t.records.b)}</td></tr><tr><td>💵 Student Fee Records</td><td><b>${t.fees.c}</b></td><td>${formatBytes(t.fees.b)}</td></tr><tr><td>💰 Teacher Salary Records</td><td><b>${t.salaries.c}</b></td><td>${formatBytes(t.salaries.b)}</td></tr><tr><td>📢 Complaints</td><td><b>${t.complaints.c}</b></td><td>${formatBytes(t.complaints.b)}</td></tr><tr><td>📄 Documents</td><td><b>${t.documents.c}</b></td><td>${formatBytes(t.documents.b)}</td></tr><tr><td>🔔 Audit Notifications</td><td><b>${t.notifications.c}</b></td><td>${formatBytes(t.notifications.b)}</td></tr></table></div>`;
-};
-window._saClearSchoolChats=async(sid,scope)=>{const r=await call('DELETE',`/saas/superadmin/school/${sid}/clear-chats?scope=${encodeURIComponent(scope)}`);toast(r.message||'Cleared!');window._saLoadSchoolDataStats(sid);};
-window._saCopyText=txt=>{navigator.clipboard?.writeText(String(txt||'')).then(()=>toast('📋 Copied!')).catch(()=>toast(String(txt||'')));};
+  function resolvePlatformUrl(req, cfg) {
+    if (cfg?.platform_url && cfg.platform_url.trim()) return cfg.platform_url.trim().replace(/\/+$/, '');
+    if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL.trim().replace(/\/+$/, '');
+    const proto = (req && req.headers['x-forwarded-proto']) || (req && req.protocol) || 'https', host = (req && req.get('host')) || '';
+    return host ? `${proto}://${host}` : '';
+  }
 
-window._saUnsubscribeSinglePlan=(schoolId,planId,label)=>{
-  confirmModal('Unsubscribe This Plan',`Unsubscribe "${label}"? (If this plan's date is currently running and no other active bought plan covers today, the school will lock & its expiry date will end immediately. Otherwise another active plan stays active!)`,async()=>{
-    const r=await call('POST',`/saas/superadmin/school/${schoolId}/plan/${planId}/unsubscribe`,{});
-    toast(r.message||'Plan unsubscribed!');
-    if($('#sa-ov-body'))await renderSaasOverview('paid');
-    if($('#sa-dm-body'))await window._saLoadSchoolDataStats(schoolId);
+  async function triggerGithubApkBuild(schoolRow, req) {
+    const ghToken = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_APK_REPO || 'Ashuu5/schoolhub-apk-builder', workflow = process.env.GITHUB_APK_WORKFLOW || 'build-apk.yml';
+    if (!ghToken) throw new Error('Set GITHUB_TOKEN in Vercel Environment Variables.');
+    const cfg = await getConfig(), portalUrl = resolvePlatformUrl(req, cfg);
+    if (!portalUrl) throw new Error('Set Platform URL in SuperAdmin.');
+    const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
+      method: 'POST', headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main', inputs: { portal_url: portalUrl, school_slug: String(schoolRow.slug), school_name: String(schoolRow.name || '').slice(0, 40) } })
+    });
+    if (!res.ok) throw new Error(`GitHub APK Trigger Failed (${res.status})`);
+    await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='building', last_apk_build_at=? WHERE id=?", args: [new Date().toISOString(), schoolRow.id] });
+    return { portalUrl };
+  }
+
+  async function checkApkReleaseReady(slug) {
+    const repo = process.env.GITHUB_APK_REPO || 'Ashuu5/schoolhub-apk-builder', headers = { 'User-Agent': 'SchoolHub-Server' };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    try { const r = await fetch(`https://api.github.com/repos/${repo}/releases/tags/school-${encodeURIComponent(slug)}`, { headers }); if (!r.ok) return null; const d = await r.json(), a = (d.assets || []).find(x => String(x.name).endsWith('.apk')); if (a) return { ready: true, apkUrl: a.browser_download_url }; } catch (e) {}
+    return null;
+  }
+
+  async function ensureApkIfMissingOnRenew(sc, req) {
+    if (sc.apk_status === 'ready' || sc.apk_status === 'building') return ' (Existing APK active)';
+    const rel = await checkApkReleaseReady(sc.slug);
+    if (rel) { await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='ready' WHERE id=?", args: [sc.id] }); return ' (Existing APK active)'; }
+    try { await triggerGithubApkBuild(sc, req); return ' & APK Build started!'; } catch (err) { return ` (${err.message})`; }
+  }
+
+  async function syncSchoolStateFromPlans(sid, fallbackDue = '') {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const rem = (await masterDb.execute({ sql: "SELECT id, next_due_after FROM school_payments WHERE school_id=? AND COALESCE(status,'active')='active' ORDER BY next_due_after DESC, id DESC", args: [sid] })).rows;
+    const maxRemDue = rem.find(r => r.next_due_after)?.next_due_after ? String(rem.find(r => r.next_due_after).next_due_after).slice(0, 10) : '';
+    if (maxRemDue && maxRemDue >= todayStr) {
+      await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', next_due_date=? WHERE id=?", args: [maxRemDue, sid] });
+      return { active: true, next_due_date: maxRemDue };
+    }
+    const endDue = maxRemDue || fallbackDue || '';
+    if (endDue) await masterDb.execute({ sql: "UPDATE super_schools SET next_due_date=? WHERE id=?", args: [endDue, sid] });
+    return { active: false, next_due_date: endDue };
+  }
+
+  async function provisionApprovedPendingSignup(ps, req) {
+    const cfg = await getConfig(), tpl = SYSTEM_TEMPLATES[ps.system_type] || SYSTEM_TEMPLATES.PK_BOARDS, todayStr = new Date().toISOString().slice(0, 10), cycle = ps.billing_cycle || 'monthly';
+    const existing = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?) LIMIT 1', args: [ps.slug] })).rows[0];
+    let scRow, apkMsg = '';
+    if (existing) {
+      const nextDue = calcNextDueDate(existing.next_due_date, existing.plan_status, cycle);
+      await masterDb.execute({ sql: "UPDATE super_schools SET name=?, phone=COALESCE(NULLIF(?,''),phone), email=COALESCE(NULLIF(?,''),email), ref_code=?, status='active', plan_status='paid', plan_cycle=?, monthly_fee=?, last_paid_date=?, next_due_date=? WHERE id=?", args: [ps.name, ps.phone || '', ps.email || '', ps.ref_code || existing.ref_code || '', cycle, ps.amount, todayStr, nextDue, existing.id] });
+      scRow = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [existing.id] })).rows[0];
+      try { const sdb = await getSchoolClient(scRow); if (ps.logo) await sdb.execute({ sql: 'UPDATE school SET logo=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)', args: [ps.logo] }); } catch (e) {}
+      apkMsg = await ensureApkIfMissingOnRenew(scRow, req);
+    } else {
+      const dbInfo = await provisionTursoDatabase(ps.slug), schoolDb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
+      await initSchool(schoolDb, ps.name); await ensureSchoolSaasMeta(schoolDb);
+      await schoolDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE user=?', args: [ps.admin_user, ps.admin_name || 'Head Admin', ps.admin_pass_hash, ps.admin_pass_enc || '', 'admin'] });
+      await schoolDb.execute({ sql: 'UPDATE school SET name=?, logo=?, phone=?, email=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)', args: [ps.name, ps.logo || '', ps.phone || '', ps.email || ''] });
+      await applyTemplateToSchoolDb(schoolDb, ps.system_type, ps.name, { currency: ps.currency || tpl.currency });
+      const nextDue = calcNextDueDate('', 'paid', cycle);
+      await masterDb.execute({ sql: `INSERT INTO super_schools(name,slug,ref_code,admin_user,admin_pass,db_name,db_url,db_token,status,phone,email,country,system_type,currency,monthly_fee,plan_status,plan_cycle,trial_ends_at,last_paid_date,next_due_date,apk_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [ps.name, ps.slug, ps.ref_code || '', `reg_${ps.slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', ps.phone || '', ps.email || '', tpl.country, ps.system_type, ps.currency || tpl.currency, ps.amount, 'paid', cycle, '', todayStr, nextDue, 'none', new Date().toISOString()] });
+      scRow = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE slug=?', args: [ps.slug] })).rows[0];
+      try { await triggerGithubApkBuild(scRow, req); apkMsg = ' & APK Build started!'; } catch (err) { apkMsg = ` (${err.message})`; }
+    }
+    await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", args: [scRow.id, scRow.name, cycleLabel(cycle), String(new Date().getFullYear()), ps.amount, todayStr, ps.pay_method, `Ref: ${ps.ref_code} | Trx: ${ps.trx_id}`, scRow.next_due_date, 'active', new Date().toISOString()] });
+    await masterDb.execute({ sql: "UPDATE pending_signups SET status='approved', reviewed_at=?, approved_school_id=? WHERE id=?", args: [new Date().toISOString(), scRow.id, ps.id] });
+    return { scRow, apkMsg, portalUrl: `${resolvePlatformUrl(req, cfg)}/?school=${encodeURIComponent(scRow.slug)}` };
+  }
+
+  async function resetDemoData(demoDb) {
+    await ensureSchoolSaasMeta(demoDb);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    await demoDb.batch(['DELETE FROM students', 'DELETE FROM teachers', 'DELETE FROM records', 'DELETE FROM fees', 'DELETE FROM salaries', 'DELETE FROM teacher_attendance', 'DELETE FROM notifications', 'DELETE FROM school_messages', 'DELETE FROM school_documents', 'DELETE FROM school_chats', 'DELETE FROM school_complaints', 'DELETE FROM custom_subjects', 'DELETE FROM deleted_default_subjects', 'DELETE FROM renamed_default_subjects'], 'write');
+    await demoDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE id=(SELECT id FROM admins ORDER BY id ASC LIMIT 1)', args: ['admin', 'Demo Principal', bcrypt.hashSync('demo123', 10), encPwd('demo123')] });
+    await applyTemplateToSchoolDb(demoDb, 'PK_BOARDS', 'SchoolField Live Demo Academy');
+    await demoDb.execute({ sql: 'INSERT INTO teachers(id,name,email,phone,joining_date,pass,pass_enc,active) VALUES(1,?,?,?,?,?,?,1)', args: ['Ayesha Khan (Demo)', 'teacher', '03001234567', todayStr, bcrypt.hashSync('demo123', 10), encPwd('demo123')] });
+    await demoDb.execute({ sql: 'INSERT INTO students(id,name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(1,?,?,?,?,?,?,?,1,0)', args: ['Zain Ali (Demo)', '5', '101', '3520112345671', 'Tariq Ali', '03009876543', todayStr] });
+    await demoDb.execute({ sql: 'INSERT INTO students(id,name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(2,?,?,?,?,?,?,?,0,0)', args: ['Hira Fatima (Demo)', '5', '102', '3520112345672', 'Salman Raza', '03011122334', todayStr] });
+    await demoDb.execute({ sql: 'INSERT INTO fees(student_id,month,year,amount,date,received_by,class) VALUES(1,?,?,?,?,?,?)', args: [MONTHS[new Date().getMonth()], String(new Date().getFullYear()), '4500', todayStr, 'Demo Principal', '5'] });
+    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,1,?,1,?,?)', args: ['attendance', todayStr, '5', null, 'Zain Ali (Demo)', JSON.stringify({ status: 'Present' }), new Date().toISOString()] });
+    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,null,?,1,?,?)', args: ['diary', todayStr, '5', 'English', 'All', JSON.stringify({ text: 'Read Chapter 3 & complete exercise A.' }), new Date().toISOString()] });
+    await demoDb.execute({ sql: 'INSERT INTO records(type,date,class,subject,student_id,student_name,teacher_id,data,updated_at) VALUES(?,?,?,?,1,?,1,?,?)', args: ['test', todayStr, '5', '1st Term', 'Zain Ali (Demo)', JSON.stringify({ testType: '1st Term', year: String(new Date().getFullYear()), remarks: 'Excellent!', marks: { English: { gained: 92, total: 100 }, Urdu: { gained: 85, total: 100 }, Maths: { gained: 96, total: 100 }, Science: { gained: 88, total: 100 } } }), new Date().toISOString()] });
+    await demoDb.execute({ sql: "INSERT INTO school_messages(title,message,target,posted_by,created_at) VALUES('Welcome to Live Demo!','Try creating students, chatting, filing complaints & testing all 3 portals!','All','Demo Principal',?)", args: [new Date().toISOString()] });
+    await demoDb.execute({ sql: `INSERT INTO school_chats(room_type,parent_cnic,parent_name,sender_role,sender_name,message,is_read,created_at) VALUES('admin_parent','3520112345671','Tariq Ali','Admin','Demo Principal','Welcome Tariq Ali! Feel free to message us anytime.',0,?)`, args: [new Date().toISOString()] });
+    await setKv('last_demo_reset_ts', String(Date.now()));
+  }
+
+  async function getOrCreateDemoSchool(forceResetCheck = true) {
+    await ensureSaasMaster();
+    let r = await masterDb.execute({ sql: "SELECT * FROM super_schools WHERE slug='demo' LIMIT 1" }), created = false;
+    if (!r.rows.length) {
+      const dbInfo = await provisionTursoDatabase('demo'), ddb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
+      await initSchool(ddb, 'SchoolField Live Demo Academy');
+      await masterDb.execute({ sql: "INSERT INTO super_schools(name,slug,admin_user,admin_pass,db_name,db_url,db_token,status,country,system_type,currency,plan_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", args: ['SchoolField Live Demo Academy', 'demo', `demo_sys_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', 'PK', 'PK_BOARDS', 'Rs.', 'demo', new Date().toISOString()] });
+      r = await masterDb.execute({ sql: "SELECT * FROM super_schools WHERE slug='demo' LIMIT 1" }); created = true;
+    }
+    const demoRow = r.rows[0], demoDb = await getSchoolClient(demoRow);
+    if (created) await resetDemoData(demoDb);
+    else if (forceResetCheck) {
+      const lastReset = Number(await getKv('last_demo_reset_ts', '0'));
+      const [stC, tcC, rcC] = await Promise.all([demoDb.execute('SELECT COUNT(*) c FROM students').catch(() => ({ rows: [{ c: 0 }] })), demoDb.execute('SELECT COUNT(*) c FROM teachers').catch(() => ({ rows: [{ c: 0 }] })), demoDb.execute('SELECT COUNT(*) c FROM records').catch(() => ({ rows: [{ c: 0 }] }))]);
+      if (Date.now() - lastReset > 60 * 60 * 1000 || Number(stC.rows[0]?.c || 0) > 60 || Number(tcC.rows[0]?.c || 0) > 25 || Number(rcC.rows[0]?.c || 0) > 300) await resetDemoData(demoDb);
+    }
+    return { demoRow, demoDb };
+  }
+
+  async function runSaasMaintenance(force = false) {
+    await ensureSaasMaster();
+    const lastRun = Number(await getKv('last_maintenance_ts', '0'));
+    if (!force && Date.now() - lastRun < 60 * 60 * 1000) return { skipped: true };
+    await setKv('last_maintenance_ts', String(Date.now()));
+    const cfg = await getConfig(), todayStr = new Date().toISOString().slice(0, 10), schools = await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC'), summary = [];
+    await masterDb.execute({ sql: 'DELETE FROM sessions WHERE created_at < ?', args: [Date.now() - 12 * 60 * 60 * 1000] }).catch(() => {});
+    await masterDb.execute({ sql: "DELETE FROM pending_signups WHERE status!='approved' AND created_at < ?", args: [new Date(Date.now() - 14 * 86400000).toISOString()] }).catch(() => {});
+    for (const s of schools.rows) {
+      if (s.slug === 'default' || s.admin_user === 'superadmin') continue;
+      if (s.slug === 'demo' || s.plan_status === 'demo') { try { if (Date.now() - Number(await getKv('last_demo_reset_ts', '0')) > 60 * 60 * 1000) { await resetDemoData(await getSchoolClient(s)); summary.push('Demo reset'); } } catch (e) {} continue; }
+      if (s.plan_status === 'trial' && s.trial_ends_at) {
+        const expMs = new Date(s.trial_ends_at).getTime();
+        if (!isNaN(expMs) && Date.now() > expMs) {
+          if (Date.now() > expMs + (Number(cfg.trial_delete_after_days) || 3) * 86400000) {
+            try { if (s.db_url && s.db_url.startsWith('libsql://') && s.db_name && !s.db_name.startsWith('manual-')) await deleteTursoDatabase(s.db_name); schoolClientCache.delete(`${s.db_url || ''}::${s.db_token || ''}`); await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] }); await masterDb.execute({ sql: 'DELETE FROM super_schools WHERE id=?', args: [s.id] }); summary.push(`Deleted expired trial: ${s.slug}`); continue; } catch (e) {}
+          } else if (cfg.auto_lock_expired && s.status !== 'locked') { await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] }); await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] }); summary.push(`Locked expired trial: ${s.slug}`); }
+        }
+      }
+      if ((s.plan_status === 'paid' || s.plan_status === 'unsubscribed') && s.next_due_date && s.next_due_date < todayStr && s.status !== 'locked' && (cfg.auto_lock_expired || s.plan_status === 'unsubscribed')) {
+        await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] });
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] });
+        summary.push(`Locked expired/unsubscribed: ${s.slug}`);
+      }
+      try { await (await getSchoolClient(s)).execute({ sql: 'DELETE FROM notifications WHERE date < ?', args: [new Date(Date.now() - Math.max(7, Number(cfg.log_retention_days) || 30) * 86400000).toISOString()] }); } catch (e) {}
+    }
+    return { ok: 1, summary };
+  }
+
+  app.get('/api/saas/apk-pending-alerts', async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      res.setHeader('Cache-Control', 'no-store');
+      const slug = String(req.query.school || 'default').trim().toLowerCase(), role = String(req.query.role || '').trim(), userKey = String(req.query.user_key || '').trim();
+      const sc = await resolveSchool({ query: { school: slug }, headers: req.headers });
+      if (!sc || !role) return res.json({ alerts: [] });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      const alerts = [];
+      if (role === 'Parent' && userKey) {
+        const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message, created_at FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [userKey] }).catch(() => ({ rows: [] }))).rows;
+        ch.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+      } else if (role === 'Teacher' && userKey) {
+        const tc = (await sdb.execute({ sql: 'SELECT id FROM teachers WHERE id=? OR LOWER(email)=LOWER(?) LIMIT 1', args: [Number(userKey) || 0, userKey] }).catch(() => ({ rows: [] }))).rows[0];
+        if (tc) {
+          const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [tc.id] }).catch(() => ({ rows: [] }))).rows;
+          ch.forEach(c => alerts.push({ id: `tc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+        }
+      } else if (role === 'Admin') {
+        const [ch, sup] = await Promise.all([
+          sdb.execute("SELECT id, sender_name, message FROM school_chats WHERE sender_role!='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] })),
+          masterDb.execute({ sql: "SELECT id, sender_name, message FROM saas_support_chats WHERE school_id=? AND sender_role='SuperAdmin' AND is_read=0 ORDER BY id DESC LIMIT 2", args: [sc.id] }).catch(() => ({ rows: [] }))
+        ]);
+        ch.rows.forEach(c => alerts.push({ id: `ac_${c.id}`, title: `💬 ${c.sender_name}`, body: c.message, url: `/?school=${sc.slug}` }));
+        sup.rows.forEach(s => alerts.push({ id: `as_${s.id}`, title: '🤖 SchoolField Support', body: s.message, url: `/?school=${sc.slug}` }));
+      }
+      res.json({ alerts });
+    } catch (e) { res.json({ alerts: [] }); }
   });
-};
-window._saDirectUnsubscribe=(id,name)=>{
-  confirmModal('Unsubscribe School Plan',`Permanently end active subscription & lock "${name}"? (They can re-subscribe anytime)`,async()=>{
-    const r=await call('POST',`/saas/superadmin/school/${id}/subscription`,{action:'unsubscribe_now'});
-    toast(r.message||'Unsubscribed!');
-    if($('#sa-ov-body'))await renderSaasOverview('paid');
-    if($('#sa-dm-body'))await window._saLoadSchoolDataStats(id);
+
+  app.get('/api/saas/push/vapid-key', async (req, res) => { try { await ensureSaasMaster(); const k = await getVapidKeys(); res.json({ publicKey: k.publicKey }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.post('/api/saas/push/subscribe', auth(['Admin', 'Teacher', 'Parent', 'SuperAdmin']), async (req, res) => {
+    try { await ensureSaasMaster(); const sub = req.body?.subscription; if (!sub || !sub.endpoint) return res.status(400).json({ error: 'Invalid subscription' }); const subKey = crypto.createHash('sha256').update(String(sub.endpoint)).digest('hex').slice(0, 32), uKey = String(req.sess.cnic || req.sess.user || req.sess.id || ''), uUrl = String(req.body?.portal_url || (req.school?.slug && req.school.slug !== 'default' ? `/?school=${req.school.slug}` : '/')); await masterDb.execute({ sql: `INSERT INTO saas_push_subs(sub_key,role,school_id,user_key,subscription,last_title,last_body,last_url,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(sub_key) DO UPDATE SET role=excluded.role, school_id=excluded.school_id, user_key=excluded.user_key, subscription=excluded.subscription, last_url=excluded.last_url`, args: [subKey, req.sess.role, Number(req.sess.school_id || 0), uKey, JSON.stringify(sub), 'SchoolField Alerts', 'Notifications active!', uUrl, new Date().toISOString()] }); res.json({ ok: 1, sub_key: subKey }); } catch (e) { res.status(500).json({ error: e.message }); }
   });
-};
-window._saShowBoughtPlansModal=async id=>{
-  const d=await call('GET',`/saas/superadmin/school/${id}/full-record`),s=d.school,bp=d.billingHistory||[],todayStr=today();
-  openModalBox(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 class="m0">📜 Bought Plans — ${esc(s.name)}</h3><button type="button" class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">✕</button></div><div class="stat-summary-bar"><div class="stat-chip"><small>Active Plan</small><b>${esc(s.system_type)} (${esc(s.plan_cycle||'monthly')})</b></div><div class="stat-chip"><small>Status</small><b>${esc(s.status)} / ${esc(s.plan_status)}</b></div><div class="stat-chip"><small>Expiry</small><b>${esc(s.next_due_date||'-')}</b></div></div><div class="table-wrap" style="max-height:300px;overflow-y:auto;"><table><tr><th>#</th><th>Paid Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>Valid Until</th><th>Status</th><th>Action</th></tr>${bp.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.paid_date)}</td><td><b>${esc(p.month)} ${esc(p.year)}</b></td><td><b>${esc(s.currency||'')} ${p.amount}</b></td><td>${esc(p.method)}</td><td><b>${esc(p.next_due_after||'-')}</b></td><td>${planStatusBadge(p,todayStr)}</td><td>${(p.status||'active')==='active'?`<button type="button" class="red btn-xs" onclick="this.closest('.modal-overlay').remove();window._saUnsubscribeSinglePlan(${s.id},${p.id},'${esc(p.month)} ${esc(p.year)}')">🚫 Unsub</button>`:'<small>-</small>'}</td></tr>`).join('')||'<tr><td colspan="8">No bought plans yet.</td></tr>'}</table></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button type="button" class="red btn-xs" onclick="this.closest('.modal-overlay').remove();window._saDirectUnsubscribe(${s.id},'${esc(s.name)}')">🚫 Unsubscribe All</button><button type="button" class="green btn-xs" onclick="this.closest('.modal-overlay').remove();window._saManageSchoolModal(${s.id})">⚙️ Subscribe / Custom Date</button><button type="button" class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`,'680px');
-};
+  app.post('/api/saas/push/unsubscribe', auth(['Admin', 'Teacher', 'Parent', 'SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const ep = req.body?.endpoint, uKey = String(req.sess.cnic || req.sess.user || req.sess.id || '');
+      if (ep) { const subKey = crypto.createHash('sha256').update(String(ep)).digest('hex').slice(0, 32); await masterDb.execute({ sql: 'DELETE FROM saas_push_subs WHERE sub_key=?', args: [subKey] }); }
+      else await masterDb.execute({ sql: 'DELETE FROM saas_push_subs WHERE role=? AND school_id=? AND user_key=?', args: [req.sess.role, Number(req.sess.school_id || 0), uKey] });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/saas/push/notify-portal', auth(['Admin', 'Teacher']), async (req, res) => {
+    try {
+      const { kind, target = 'All', title = '', body = '', student_id, items = [] } = req.body, sid = Number(req.sess.school_id || 0), url = req.school?.slug ? `/?school=${req.school.slug}` : '/';
+      if (kind === 'message') {
+        const msgTitle = `📣 ${String(title || 'School Notice').slice(0, 80)}`, msgBody = String(body || 'Check Messages & Documents').slice(0, 180);
+        if (target === 'All' || target === 'Teacher') sendWebPushToTargets("role='Teacher' AND school_id=?", [sid], msgTitle, msgBody, url).catch(() => {});
+        if (target === 'All' || target === 'Parent') sendWebPushToTargets("role='Parent' AND school_id=?", [sid], msgTitle, msgBody, url).catch(() => {});
+      } else if (kind === 'fee' && student_id) {
+        const st = (await req.db.execute({ sql: 'SELECT name, cnic FROM students WHERE id=?', args: [student_id] })).rows[0];
+        if (st?.cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [sid, String(st.cnic)], `💵 Fee Receipt: ${st.name}`, String(body || 'Fee payment recorded').slice(0, 180), url).catch(() => {});
+      } else if (kind === 'record' && Array.isArray(items) && items.length) {
+        const stIds = [...new Set(items.map(x => x.student_id).filter(Boolean))];
+        if (stIds.length) {
+          const ph = stIds.map(() => '?').join(','), sts = (await req.db.execute({ sql: `SELECT id, name, cnic FROM students WHERE id IN (${ph})`, args: stIds })).rows;
+          const byCnic = new Map();
+          for (const it of items) {
+            const st = sts.find(x => String(x.id) === String(it.student_id)); if (!st?.cnic) continue;
+            if (it.type === 'attendance' && it.data?.status === 'Absent') byCnic.set(String(st.cnic), { t: `❌ Absent Alert: ${st.name}`, b: `${it.date || ''} • Class ${it.class || ''} ${it.subject || ''}` });
+            else if (it.type === 'test') byCnic.set(String(st.cnic), { t: `📊 New Exam/Test Result: ${st.name}`, b: `${it.subject || it.data?.testType || 'Test'} (${it.date || ''})` });
+          }
+          for (const [cnic, info] of byCnic.entries()) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [sid, cnic], info.t, info.b, url).catch(() => {});
+        } else if (items[0]?.type === 'diary' && items[0]?.class) {
+          const sts = (await req.db.execute({ sql: 'SELECT DISTINCT cnic FROM students WHERE class=?', args: [items[0].class] })).rows;
+          for (const st of sts) if (st.cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [sid, String(st.cnic)], `📘 New Homework Diary (Class ${items[0].class})`, `${items[0].subject || ''}: ${String(items[0].data?.text || '').slice(0, 120)}`, url).catch(() => {});
+        }
+      }
+      res.json({ ok: 1 });
+    } catch (e) { res.json({ ok: 0 }); }
+  });
+  app.get('/api/saas/push-latest', async (req, res) => { try { await ensureSaasMaster(); res.setHeader('Cache-Control', 'no-store'); const k = String(req.query.k || '').trim(); if (!k) return res.json({ title: 'SchoolField Notification', body: 'New message received.', url: '/' }); const r = (await masterDb.execute({ sql: 'SELECT last_title, last_body, last_url FROM saas_push_subs WHERE sub_key=? LIMIT 1', args: [k] })).rows[0]; res.json({ title: r?.last_title || 'SchoolField Notification', body: r?.last_body || 'Open portal to view update.', url: r?.last_url || '/' }); } catch (e) { res.json({ title: 'SchoolField Notification', body: 'New update received.', url: '/' }); } });
+  app.get('/api/saas/push-sw.js', (req, res) => { res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Service-Worker-Allowed', '/api/saas/push/'); res.send(`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('push',e=>{e.waitUntil((async()=>{let d={title:'SchoolField Alert',body:'New notification received!',url:'/'};try{if(e.data)d=e.data.json();else{const sub=await self.registration.pushManager.getSubscription();if(sub){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));const k=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);const r=await fetch('/api/saas/push-latest?k='+k+'&_t='+Date.now(),{cache:'no-store'});if(r.ok)d=await r.json();}}}catch(err){}await self.registration.showNotification(d.title||'SchoolField',{body:d.body||'',icon:'/icon-192.png',badge:'/icon-192.png',vibrate:[200,100,200],tag:'sf-push-'+Date.now(),renotify:true,data:{url:d.url||'/'}});})());});self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus'in c){try{c.navigate(u);}catch(er){}return c.focus();}}if(clients.openWindow)return clients.openWindow(u);}));});`); });
 
-window._saManageSchoolModal=async id=>{
-  document.querySelectorAll('.modal-overlay').forEach(x=>x.remove());
-  openModalBox('<div id="sa-mg-inner" style="padding:20px;text-align:center;">Loading School Subscription...</div>','650px');
-  try{
-    const d=await call('GET',`/saas/superadmin/school/${id}/full-record`),s=d.school,pricing=d.pricing||window._saasState.bootstrap?.pricing||FALLBACK_BOOT.pricing,box=document.getElementById('sa-mg-inner');if(!box)return;
-    const curExp=(s.next_due_date||today()).slice(0,10);window._saCurrentPricingMap=pricing;
-    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><h3 class="m0">⚙️ Manage — ${esc(s.name)}</h3><button type="button" class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
-      <div class="stat-summary-bar"><div class="stat-chip"><small>Portal ID</small><b>${esc(s.slug)}</b></div><div class="stat-chip"><small>Plan & Package</small><b>${esc(s.system_type||'-')} • ${esc(s.plan_cycle||'monthly')} (${esc(s.currency||'')} ${s.monthly_fee||0})</b></div><div class="stat-chip"><small>Status</small><b>${esc(s.status)} (${esc(s.plan_status)})</b></div><div class="stat-chip"><small>Bought Plans</small><b>${(d.billingHistory||[]).length} • Exp: ${esc(s.next_due_date||'-')}</b></div></div>
-      <div class="doc-card" style="display:block;background:#EEF6F0;border-color:#16a34a;margin:10px 0;">
-        <b>💎 Subscribe / Change Plan (Auto or Custom Expiry Date)</b>
-        <div class="row" style="margin-top:8px;">
-          <div><label style="font-size:11px;">System Package</label><select id="sa-sub-sys" class="custom-select m0" onchange="window._saUpdateSubFeePreview()">${Object.entries(pricing).map(([k,p])=>`<option value="${k}" ${s.system_type===k?'selected':''}>${esc(p.label)} (${esc(p.currency)} ${p.price})</option>`).join('')}</select></div>
-          <div><label style="font-size:11px;">Billing Plan</label><select id="sa-sub-plan" class="custom-select m0" onchange="window._saUpdateSubFeePreview()"><option value="monthly" ${s.plan_cycle==='monthly'?'selected':''}>1 Month</option><option value="6months" ${s.plan_cycle==='6months'?'selected':''}>6 Months</option><option value="yearly" ${s.plan_cycle==='yearly'?'selected':''}>1 Year</option></select></div>
-          <div><label style="font-size:11px;">Amount</label><input id="sa-sub-amt" type="number" class="custom-input m0" value="${s.monthly_fee||0}"></div>
-        </div>
-        <div class="row" style="margin-top:8px;align-items:center;"><div><label style="font-size:11px;">Custom Expiry Date (optional)</label><input id="sa-sub-newexp" type="date" class="custom-input m0"></div><div><label style="font-size:11.5px;display:flex;align-items:center;gap:6px;margin-top:16px;cursor:pointer;"><input type="checkbox" id="sa-sub-rec" checked> <span>Record in Payment History</span></label></div></div>
-        <button type="button" class="green btn-xs" style="margin-top:10px;" onclick="window._saExecSubAction(${s.id},'subscribe')">✅ Subscribe / Activate Selected Plan</button>
-      </div>
-      <div class="doc-card" style="display:block;background:#FEF2F2;border-color:#FECACA;margin:10px 0;">
-        <b>🚫 Unsubscribe & Expiry Control</b><div style="font-size:11.5px;color:#7F1D1D;margin-top:2px;">End permanently now or up to a custom date (school can re-subscribe anytime).</div>
-        <div class="row" style="margin-top:8px;align-items:center;"><div><label style="font-size:11.5px;">Select Custom Expiry / End Date</label><input id="sa-sub-date" type="date" class="custom-input m0" value="${esc(curExp)}"></div><div><label style="font-size:11.5px;display:flex;align-items:center;gap:6px;margin-top:14px;cursor:pointer;"><input type="checkbox" id="sa-sub-locknow"> <span>Lock Immediately with Custom Date</span></label></div></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;"><button type="button" class="red btn-xs" onclick="window._saExecSubAction(${s.id},'unsubscribe_now')">🚫 End Permanently Now</button><button type="button" class="red btn-xs" style="background:#b91c1c!important;" onclick="window._saExecSubAction(${s.id},'unsubscribe')">📅 End on Custom Date</button><button type="button" class="btn-xs" onclick="window._saExecSubAction(${s.id},'set_date')">📅 Set Expiry Date Only</button><button type="button" class="green btn-xs" onclick="window._saExecSubAction(${s.id},'activate')">🔓 Re-Activate Only</button></div>
-      </div>
-      <div class="doc-card" style="display:block;background:#FAF6EC;border-color:#C8A24A;">
-        <b>✏️ Edit School Details</b>
-        <div class="row" style="margin-top:8px;"><input id="sa-ed-nm" class="custom-input" value="${esc(s.name)}" placeholder="Name"><input id="sa-ed-ph" class="custom-input" value="${esc(s.phone||'')}" placeholder="Phone"><input id="sa-ed-em" class="custom-input" value="${esc(s.email||'')}" placeholder="Email"><input id="sa-ed-fee" type="number" class="custom-input" value="${s.monthly_fee||0}" placeholder="Fee"></div>
-        <div class="row"><select id="sa-ed-cyc" class="custom-select"><option value="monthly" ${s.plan_cycle==='monthly'?'selected':''}>1 Month</option><option value="6months" ${s.plan_cycle==='6months'?'selected':''}>6 Months</option><option value="yearly" ${s.plan_cycle==='yearly'?'selected':''}>1 Year</option></select><button type="button" class="green btn-xs" onclick="window._saExecSubAction(${s.id},'update_details')">💾 Save Info</button></div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button type="button" class="btn-xs" onclick="this.closest('.modal-overlay').remove();window._saShowBoughtPlansModal(${s.id})">📜 All Bought Plans</button><button type="button" class="green btn-xs" onclick="this.closest('.modal-overlay').remove();window._saInspectFullSchool(${s.id})">📋 Full A-Z Record</button><button type="button" class="btn-xs" onclick="this.closest('.modal-overlay').remove();window._saOpenSchoolDataStats(${s.id})">🗂️ Data & Chat Sizes</button><button type="button" class="btn-xs" onclick="window._saBuildApkQuick(${s.id})">📱 Build APK</button><a href="/api/saas/qr/${esc(s.slug)}?download=1" download class="badge info" style="text-decoration:none;padding:8px 12px;">⬇️ QR PNG</a><button type="button" class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`;
-  }catch(e){document.querySelectorAll('.modal-overlay').forEach(x=>x.remove());}
-};
-window._saUpdateSubFeePreview=()=>{const sys=$('#sa-sub-sys')?.value,cyc=$('#sa-sub-plan')?.value,p=window._saCurrentPricingMap?.[sys];if(p&&$('#sa-sub-amt'))$('#sa-sub-amt').value=calcAmtClient(p,cyc);};
-window._saExecSubAction=async(id,action)=>{
-  const body={action,custom_date:$('#sa-sub-date')?.value||'',lock_now:!!$('#sa-sub-locknow')?.checked};
-  if(action==='subscribe'){body.system_type=$('#sa-sub-sys')?.value;body.plan_cycle=$('#sa-sub-plan')?.value;body.monthly_fee=$('#sa-sub-amt')?.value;body.custom_date=$('#sa-sub-newexp')?.value||'';body.record_payment=!!$('#sa-sub-rec')?.checked;}
-  if(action==='update_details'){body.name=$('#sa-ed-nm')?.value.trim();body.phone=$('#sa-ed-ph')?.value.trim();body.email=$('#sa-ed-em')?.value.trim();body.monthly_fee=$('#sa-ed-fee')?.value;body.plan_cycle=$('#sa-ed-cyc')?.value;}
-  const r=await call('POST',`/saas/superadmin/school/${id}/subscription`,body);
-  toast(r.message||'Done!');window._saManageSchoolModal(id);if($('#sa-ov-body'))renderSaasOverview('paid');
-};
+  app.post('/api/saas/vault-sync', auth(['Admin', 'Teacher']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const { target_role, target_user, plain_pass } = req.body; if (!plain_pass) return res.json({ ok: 0 });
+      const role = target_role === 'Teacher' ? 'Teacher' : (req.sess.role === 'Teacher' ? 'Teacher' : 'Admin');
+      if (req.sess.role === 'Teacher' && role !== 'Teacher') return res.status(403).json({ error: 'Forbidden' });
+      if (role === 'Admin') {
+        const u = String(target_user || req.sess.user || '').trim(), r = (await req.db.execute({ sql: 'SELECT id, pass FROM admins WHERE LOWER(user)=LOWER(?) LIMIT 1', args: [u] })).rows[0];
+        if (r && bcrypt.compareSync(String(plain_pass), r.pass)) await req.db.execute({ sql: 'UPDATE admins SET pass_enc=? WHERE id=?', args: [encPwd(String(plain_pass)), r.id] });
+      } else {
+        const u = String(target_user || req.sess.user || '').trim();
+        const r = req.sess.role === 'Teacher' ? (await req.db.execute({ sql: 'SELECT id, pass FROM teachers WHERE id=? LIMIT 1', args: [req.sess.id] })).rows[0] : (await req.db.execute({ sql: 'SELECT id, pass FROM teachers WHERE LOWER(email)=LOWER(?) OR LOWER(name)=LOWER(?) ORDER BY id DESC LIMIT 1', args: [u, u] })).rows[0];
+        if (r && bcrypt.compareSync(String(plain_pass), r.pass)) await req.db.execute({ sql: 'UPDATE teachers SET pass_enc=? WHERE id=?', args: [encPwd(String(plain_pass)), r.id] });
+      }
+      res.json({ ok: 1 });
+    } catch (e) { res.json({ ok: 0 }); }
+  });
 
-async function renderSaasGlobalSearch(){
-  const b=$('#sa-body');
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🔍 SuperAdmin Global Search & Full User Inspector</h2><small>Search any School, Admin, Teacher, Student or Password — click Manage to view full A-Z data</small></div><button class="green btn-xs" onclick="window._saRunGlobalSearch('all')">📋 Show All Users</button></div><div class="card"><div class="row theme-filter-bar"><input id="sa-glob-q" class="custom-input m0" placeholder="Type Name, Username, Password, Phone, Email, CNIC, Ref Code or School..." oninput="window._saRunGlobalSearch(this.value)" ${typeof NA!=='undefined'?NA:''}></div><div id="sa-glob-res"><div class="msg info">Type any query above or click <b>Show All Users</b>!</div></div></div>`;
-}
-window._saRunGlobalSearch=async q=>{
-  const box=$('#sa-glob-res');if(!box)return;
-  if(!q||(q.trim().length<2&&q.trim()!=='*')){box.innerHTML='<div class="msg info">Type at least 2 characters...</div>';return;}
-  const d=await call('GET','/saas/superadmin/global-search?q='+encodeURIComponent(q.trim()),undefined,true).catch(()=>null);if(!d)return;
-  box.innerHTML=`<h3>🏫 Schools (${d.schools.length})</h3><div class="table-wrap"><table><tr><th>School</th><th>Ref / Code</th><th>Plan & Contact</th><th>Status</th><th>Manage</th></tr>${d.schools.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.slug)} • ${esc(s.ref_code||'-')}</td><td>${esc(s.plan_cycle||'monthly')} (${esc(s.currency||'')} ${s.monthly_fee||0})<br><small>${esc(s.phone||'-')} • ${esc(s.email||'-')}</small></td><td>${esc(s.plan_status)} / ${esc(s.status)}</td><td style="display:flex;gap:4px;flex-wrap:wrap;"><button class="green btn-xs" onclick="window._saShowBoughtPlansModal(${s.id})">📜 Plans</button><button class="btn-xs" onclick="window._saManageSchoolModal(${s.id})">⚙️ Manage</button><button class="red btn-xs" onclick="window._saDirectUnsubscribe(${s.id},'${esc(s.name)}')">🚫 Unsub</button><button class="btn-xs" onclick="window._saOpenSchoolDataStats(${s.id})">🗂️ Data</button><button class="btn-xs" onclick="window._saInspectFullSchool(${s.id})">📋 A-Z</button></td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div>${(d.pending||[]).length?`<h3>⏳ Pending Signups (${d.pending.length})</h3><div class="table-wrap"><table><tr><th>Ref / School</th><th>Admin User</th><th>Saved Password</th><th>Contact</th></tr>${d.pending.map(p=>`<tr><td><b>${esc(p.name)}</b> (${esc(p.ref_code)})</td><td><code>${esc(p.admin_user)}</code></td><td>${p.pass_plain?`<code>${esc(p.pass_plain)}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(p.pass_plain)}')">📋</button>`:'<small>-</small>'}</td><td>${esc(p.phone||'-')} • ${esc(p.email||'-')}</td></tr>`).join('')}</table></div>`:''}<h3>👑 School Admins (${d.admins.length})</h3><div class="table-wrap"><table><tr><th>School</th><th>Name</th><th>Username</th><th>Used / Saved Password</th><th>Action</th></tr>${d.admins.map(a=>`<tr><td>${esc(a.school_name)}</td><td><b>${esc(a.name)}</b></td><td><code>${esc(a.user)}</code></td><td>${a.pass_plain?`<code>${esc(a.pass_plain)}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(a.pass_plain)}')">📋</button>`:'<small style="color:#64748b;">Captures on login</small>'}</td><td><button class="btn-xs" onclick="window._saQuickSetPass(${a.school_id},'Admin',${a.id},'${esc(a.user)}')">🔑 Set Pass</button></td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div><h3>👨‍🏫 Teachers (${d.teachers.length})</h3><div class="table-wrap"><table><tr><th>School</th><th>Teacher Name</th><th>Username</th><th>Phone / Joined</th><th>Saved Password</th><th>Manage</th></tr>${d.teachers.map(t=>`<tr><td>${esc(t.school_name)}</td><td><b>${esc(t.name)}</b> <span class="badge ${t.active?'ok':'lock'}">${t.active?'Active':'Off'}</span></td><td><code>${esc(t.user)}</code></td><td>${esc(t.phone||'-')}<br><small>${esc(t.joining_date||'-')}</small></td><td>${t.pass_plain?`<code>${esc(t.pass_plain)}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(t.pass_plain)}')">📋</button>`:'<small style="color:#64748b;">Captures on login</small>'}</td><td style="display:flex;gap:4px;"><button class="green btn-xs" onclick="window._saViewTeacherFull(${t.school_id},${t.id})">⚙️ Manage</button><button class="btn-xs" onclick="window._saQuickSetPass(${t.school_id},'Teacher',${t.id},'${esc(t.user)}')">🔑 Pass</button></td></tr>`).join('')||'<tr><td colspan="6">None</td></tr>'}</table></div><h3>🎓 Students & Parents (${d.students.length})</h3><div class="table-wrap"><table><tr><th>School</th><th>Student (Roll / Class)</th><th>Parent Name</th><th>Login Key & Phone</th><th>Status</th><th>Manage</th></tr>${d.students.map(s=>`<tr><td>${esc(s.school_name)}</td><td><b>${esc(s.name)}</b><br><small>Class ${esc(s.class)} • Roll ${esc(s.roll||'-')}</small></td><td><b>${esc(s.parent_name||'-')}</b></td><td><code>${esc(s.login_key||'-')}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(s.login_key||'')}')">📋</button><br><small>📞 ${esc(s.phone||'-')}</small></td><td><span class="badge ${s.portalLocked?'lock':'ok'}">${s.portalLocked?'Locked':'Active'}</span></td><td><button class="green btn-xs" onclick="window._saViewStudentFull(${s.school_id},${s.id})">⚙️ Manage</button></td></tr>`).join('')||'<tr><td colspan="6">None</td></tr>'}</table></div>`;
-};
-window._saViewStudentFull=async(schoolId,studentId)=>{
-  openModalBox('<div id="sa-st-full" style="padding:20px;text-align:center;">Loading Student Full Data...</div>','680px');
-  try{
-    const d=await call('GET',`/saas/superadmin/school/${schoolId}/student-full/${studentId}`),st=d.student,sc=d.school,box=document.getElementById('sa-st-full');if(!box)return;
-    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div><h3 class="m0">🎓 ${esc(st.name)} — Full Student Record</h3><small>${esc(sc.name)} • Class ${esc(st.class)} • Roll ${esc(st.roll||'-')}</small></div><button type="button" class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">✕</button></div><div class="stat-summary-bar"><div class="stat-chip"><small>Parent</small><b>${esc(st.parent_name||'-')}</b></div><div class="stat-chip"><small>Login Key</small><b><code>${esc(st.cnic||'-')}</code></b></div><div class="stat-chip"><small>Phone</small><b>${esc(st.phone||'-')}</b></div><div class="stat-chip"><small>Joined / Status</small><b>${esc(st.joining_date||'-')} (${st.portalLocked?'Locked':'Active'})</b></div></div><h4>💵 Fee History (${d.fees.length})</h4><div class="table-wrap" style="max-height:150px;overflow-y:auto;"><table><tr><th>Date</th><th>Month/Year</th><th>Amount</th><th>By</th></tr>${d.fees.map(f=>`<tr><td>${esc(f.date||'-')}</td><td>${esc(f.month)} ${esc(f.year)}</td><td><b>${esc(sc.currency)} ${f.amount}</b></td><td>${esc(f.received_by||'-')}</td></tr>`).join('')||'<tr><td colspan="4">No fees paid</td></tr>'}</table></div><h4>📊 Exams (${d.exams.length}) & 🗓️ Attendance (${d.attendance.length})</h4><div class="table-wrap" style="max-height:150px;overflow-y:auto;"><table><tr><th>Date</th><th>Exam / Subject</th><th>Score</th></tr>${d.exams.map(e=>{let dt={};try{dt=JSON.parse(e.data||'{}');}catch(x){}const mk=dt.marks||{};let g=0,t=0;Object.values(mk).forEach(v=>{g+=Number(v?.gained)||0;t+=Number(v?.total)||0;});return `<tr><td>${esc(e.date)}</td><td>${esc(dt.testType||e.subject||'-')}</td><td><b>${g}/${t}</b> (${t?Math.round((g/t)*100):0}%)</td></tr>`;}).join('')||'<tr><td colspan="3">No exam records</td></tr>'}</table></div>${d.complaints.length?`<h4>📢 Complaints (${d.complaints.length})</h4><div class="table-wrap" style="max-height:120px;overflow-y:auto;"><table><tr><th>Date</th><th>Subject</th><th>Status</th></tr>${d.complaints.map(c=>`<tr><td>${esc((c.created_at||'').slice(0,10))}</td><td>${esc(c.subject)}</td><td>${esc(c.status)}</td></tr>`).join('')}</table></div>`:''}<button class="gray w-100" style="margin-top:12px;" onclick="this.closest('.modal-overlay').remove()">Close</button>`;
-  }catch(e){document.querySelectorAll('.modal-overlay').forEach(x=>x.remove());}
-};
-window._saViewTeacherFull=async(schoolId,teacherId)=>{
-  openModalBox('<div id="sa-tc-full" style="padding:20px;text-align:center;">Loading Teacher Full Data...</div>','680px');
-  try{
-    const d=await call('GET',`/saas/superadmin/school/${schoolId}/teacher-full/${teacherId}`),t=d.teacher,sc=d.school,box=document.getElementById('sa-tc-full');if(!box)return;
-    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div><h3 class="m0">👨‍🏫 ${esc(t.name)} — Full Teacher Record</h3><small>${esc(sc.name)} • User: <code>${esc(t.email)}</code> • 📞 ${esc(t.phone||'-')}</small></div><button type="button" class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">✕</button></div><div class="stat-summary-bar"><div class="stat-chip"><small>Saved Password</small><b>${t.pass_plain?`<code>${esc(t.pass_plain)}</code>`:'On login'}</b></div><div class="stat-chip"><small>Joined</small><b>${esc(t.joining_date||'-')}</b></div><div class="stat-chip"><small>Salaries</small><b>${d.salaries.length}</b></div><div class="stat-chip"><small>Activity / Att</small><b>${d.activity.length} / ${d.attendance.length}</b></div></div><h4>💰 Salaries (${d.salaries.length})</h4><div class="table-wrap" style="max-height:140px;overflow-y:auto;"><table><tr><th>Date</th><th>Month/Year</th><th>Amount</th><th>Paid By</th></tr>${d.salaries.map(s=>`<tr><td>${esc(s.date||'-')}</td><td>${esc(s.month)} ${esc(s.year)}</td><td><b>${esc(sc.currency)} ${s.amount}</b></td><td>${esc(s.paid_by||'-')}</td></tr>`).join('')||'<tr><td colspan="4">None</td></tr>'}</table></div><h4>📊 Recent Activity (${d.activity.length})</h4><div class="table-wrap" style="max-height:140px;overflow-y:auto;"><table><tr><th>Date</th><th>Type</th><th>Class</th><th>Subject</th><th>Student</th></tr>${d.activity.map(a=>`<tr><td>${esc(a.date)}</td><td>${esc(a.type)}</td><td>${esc(a.class||'-')}</td><td>${esc(a.subject||'-')}</td><td>${esc(a.student_name||'-')}</td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div><button class="gray w-100" style="margin-top:12px;" onclick="this.closest('.modal-overlay').remove()">Close</button>`;
-  }catch(e){document.querySelectorAll('.modal-overlay').forEach(x=>x.remove());}
-};
-window._saQuickSetPass=(school_id,role,user_id,uname)=>{promptModal(`Set Password — ${uname}`,`Enter new password for ${role} (${uname}):`,async np=>{await call('POST','/saas/superadmin/set-user-password',{school_id,role,user_id,new_pass:np});toast(`✅ Updated! New password: ${np}`);window._saRunGlobalSearch($('#sa-glob-q')?.value||uname);},false);};
+  app.get('/api/saas/admin-exams-results', auth(['Admin']), async (req, res) => {
+    try {
+      const [stRes, recRes] = await Promise.all([req.db.execute('SELECT id, name, class, roll, parent_name FROM students ORDER BY class, name'), req.db.execute("SELECT id, date, class, subject, student_id, student_name, data FROM records WHERE type='test' ORDER BY date DESC, id DESC LIMIT 1000")]);
+      const stMap = new Map(stRes.rows.map(s => [String(s.id), s]));
+      const rows = recRes.rows.map(r => {
+        let d = {}; try { d = JSON.parse(r.data || '{}'); } catch (e) {}
+        const marks = d.marks || {}, subs = Object.keys(marks);
+        let got = 0, tot = 0; subs.forEach(s => { got += Number(marks[s]?.gained) || 0; tot += Number(marks[s]?.total) || 0; });
+        const st = stMap.get(String(r.student_id));
+        return { id: r.id, student_id: r.student_id, student_name: st?.name || r.student_name || '-', parent_name: st?.parent_name || '-', class: r.class || st?.class || '-', roll: st?.roll || '-', date: r.date, exam: d.testType || r.subject || '-', year: d.year || '', remarks: d.remarks || '', marks, gained: got, total: tot, pct: tot ? Math.round((got / tot) * 100) : 0 };
+      });
+      res.json({ rows, classes: [...new Set(rows.map(x => x.class))], exams: [...new Set(rows.map(x => x.exam))] });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 
-async function renderSaasMediaManager(){
-  const b=$('#sa-body');b.innerHTML='<div class="card">Loading Media...</div>';
-  const media=await call('GET','/saas/media');
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🎬 Landing Page Videos & Images Manager</h2><small>Upload images or add videos with Name & View Type (PC View or Mobile View)</small></div></div><div class="card"><div class="row theme-filter-bar"><div><label>Title / Name</label><input id="md-title" class="custom-input" placeholder="e.g. Admin Dashboard Tour"></div><div><label>Media Type</label><select id="md-type" class="custom-select"><option value="image">🖼️ Image</option><option value="video">🎥 Video (MP4 / YouTube)</option></select></div><div><label>Device View</label><select id="md-view" class="custom-select"><option value="pc">🖥️ PC / Desktop View</option><option value="mobile">📱 Mobile App View</option></select></div></div><div class="row theme-filter-bar"><div><label>Video / Image URL (YouTube / MP4 / Image)</label><input id="md-url" class="custom-input" placeholder="https://youtube.com/... or https://.../video.mp4"></div><div><label>OR Upload File (Max 4MB)</label><input id="md-file" type="file" accept="image/*,video/mp4,video/webm" class="custom-input" style="padding:7px;"></div></div><input id="md-desc" class="custom-input" placeholder="Short description (optional)"><button class="green" onclick="window._saUploadMedia()">⬆️ Add to Landing Page</button><h3 style="margin-top:20px;">Uploaded Landing Media (${media.length})</h3><div class="table-wrap"><table><tr><th>Title</th><th>Type</th><th>View</th><th>Preview</th><th>Del</th></tr>${media.map(m=>`<tr><td><b>${esc(m.title)}</b><br><small>${esc(m.description||'')}</small></td><td>${esc(m.media_type)}</td><td><span class="badge info">${m.view_type==='mobile'?'📱 Mobile':'🖥️ PC'}</span></td><td>${m.media_type==='image'?`<img src="${esc(m.media_data||m.media_url)}" style="height:44px;border-radius:6px;">`:`<small>${esc(m.media_url||'Uploaded Video')}</small>`}</td><td><button class="red btn-xs" onclick="window._saDelMedia(${m.id})">🗑️</button></td></tr>`).join('')||'<tr><td colspan="5">No media added yet.</td></tr>'}</table></div></div>`;
-}
-window._saUploadMedia=async()=>{const title=$('#md-title').value.trim(),media_type=$('#md-type').value,view_type=$('#md-view').value,media_url=$('#md-url').value.trim(),description=$('#md-desc').value.trim(),file=$('#md-file')?.files?.[0];if(!title)return toast('Enter Title','error');let media_data='';if(file){if(file.size>4*1024*1024)return toast('Max 4MB','error');media_data=await readLogoDataUrl(file);}if(!media_url&&!media_data)return toast('Provide URL or file','error');await call('POST','/saas/superadmin/media',{title,media_type,view_type,media_url,media_data,description});toast('✅ Added!');renderSaasMediaManager();};
-window._saDelMedia=async id=>{await call('DELETE','/saas/superadmin/media/'+id);toast('Deleted');renderSaasMediaManager();};
+  app.get('/api/saas/admin-teacher-full/:id', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const tid = Number(req.params.id), t = (await req.db.execute({ sql: 'SELECT * FROM teachers WHERE id=?', args: [tid] })).rows[0];
+      if (!t) return res.status(404).json({ error: 'Teacher not found' });
+      const [salaries, attendance, activity] = await Promise.all([
+        req.db.execute({ sql: 'SELECT * FROM salaries WHERE teacher_id=? ORDER BY id DESC LIMIT 50', args: [tid] }).catch(() => ({ rows: [] })),
+        req.db.execute({ sql: 'SELECT * FROM teacher_attendance WHERE teacher_id=? ORDER BY date DESC LIMIT 60', args: [tid] }).catch(() => ({ rows: [] })),
+        req.db.execute({ sql: 'SELECT id, type, date, class, subject, student_name, updated_at FROM records WHERE teacher_id=? ORDER BY id DESC LIMIT 120', args: [tid] }).catch(() => ({ rows: [] }))
+      ]);
+      const { pass, pass_enc, ...safeT } = t;
+      res.json({ teacher: { ...safeT, pass_plain: decPwd(pass_enc) }, salaries: salaries.rows, attendance: attendance.rows, activity: activity.rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.put('/api/saas/admin-teacher/:id', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const tid = Number(req.params.id), { name, email, phone, joining_date, active, new_pass } = req.body;
+      const t = (await req.db.execute({ sql: 'SELECT * FROM teachers WHERE id=?', args: [tid] })).rows[0];
+      if (!t) return res.status(404).json({ error: 'Teacher not found' });
+      await req.db.execute({ sql: 'UPDATE teachers SET name=COALESCE(?,name), email=COALESCE(?,email), phone=COALESCE(?,phone), joining_date=COALESCE(?,joining_date), active=COALESCE(?,active) WHERE id=?', args: [name !== undefined ? String(name).trim() : null, email !== undefined ? String(email).trim() : null, phone !== undefined ? String(phone).trim() : null, joining_date !== undefined ? String(joining_date).trim() : null, active !== undefined ? (active ? 1 : 0) : null, tid] });
+      if (new_pass && String(new_pass).length >= 4) await req.db.execute({ sql: 'UPDATE teachers SET pass=?, pass_enc=? WHERE id=?', args: [bcrypt.hashSync(String(new_pass), 10), encPwd(String(new_pass)), tid] });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/saas/admin-teacher/:id/pay-salary', auth(['Admin']), async (req, res) => {
+    try {
+      const tid = Number(req.params.id), { month, year, amount } = req.body;
+      if (!month || !year || !amount) return res.status(400).json({ error: 'Month, Year & Amount required' });
+      const t = (await req.db.execute({ sql: 'SELECT id, name FROM teachers WHERE id=?', args: [tid] })).rows[0]; if (!t) return res.status(404).json({ error: 'Teacher not found' });
+      const dt = new Date().toISOString().slice(0, 10), actor = req.sess.name || req.sess.user || 'Admin';
+      await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,teacher_name,month,year,amount,date,paid_by) VALUES(?,?,?,?,?,?,?)', args: [t.id, t.name, String(month), String(year), String(amount), dt, actor] }).catch(async () => { await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,month,year,amount,date,paid_by) VALUES(?,?,?,?,?,?)', args: [t.id, String(month), String(year), String(amount), dt, actor] }); });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/saas/admin-teacher/:id/attendance', auth(['Admin']), async (req, res) => {
+    try {
+      const tid = Number(req.params.id), { date, status = 'Present', note = '' } = req.body;
+      if (!date) return res.status(400).json({ error: 'Date required' });
+      const t = (await req.db.execute({ sql: 'SELECT id, name FROM teachers WHERE id=?', args: [tid] })).rows[0]; if (!t) return res.status(404).json({ error: 'Teacher not found' });
+      await req.db.execute({ sql: 'DELETE FROM teacher_attendance WHERE teacher_id=? AND date=?', args: [tid, date] }).catch(() => {});
+      await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,teacher_name,date,status,note) VALUES(?,?,?,?,?)', args: [t.id, t.name, date, status, String(note || '').trim()] }).catch(async () => { await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,date,status,note) VALUES(?,?,?,?)', args: [t.id, date, status, String(note || '').trim()] }); });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.delete('/api/saas/admin-teacher/:id', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'DELETE FROM teachers WHERE id=?', args: [Number(req.params.id)] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
-async function renderSaasSupportChats(){
-  const b=$('#sa-body');b.innerHTML='<div class="card">Loading Support Chats...</div>';
-  const d=await call('GET','/saas/support-chat'),threads=d.threads||[];window._saSupThreads=threads;
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🤖 Support Desk (Schools & Landing Visitors)</h2><small>Unread messages at the top</small></div></div><div class="card"><div class="chat-shell" id="sa-chat-shell"><div class="chat-sidebar" id="sa-sup-list">${threads.map(t=>`<div class="chat-contact" onclick="window._saOpenSupThread('${t.type}',${t.school_id||0},'${esc(t.visitor_key||'')}','${esc(t.name)}',this)"><div class="chat-avatar">${t.type==='visitor'?'🌐':esc(t.name[0].toUpperCase())}</div><div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#64748b;">${esc(t.lastMsg?t.lastMsg.slice(0,26):(t.slug||'No messages'))}</small></div>${t.unread?`<span class="chat-unread-pill">${t.unread}</span>`:''}</div>`).join('')||'<div class="msg info">No chats yet.</div>'}</div><div class="chat-window"><div class="chat-win-head" id="sa-chat-head"><span>Select a School or Visitor</span></div><div class="chat-messages" id="sa-chat-msgs"><div class="msg info">Select a thread on the left!</div></div><div class="chat-input-bar"><input id="sa-chat-inp" class="custom-input m0" placeholder="Reply..." onkeydown="if(event.key==='Enter')window._saSendSupportMsg()"><button class="green btn-xs" onclick="window._saSendSupportMsg()">Send ➤</button></div></div></div></div>`;
-  if(threads.length){const f=threads[0];window._saOpenSupThread(f.type,f.school_id||0,f.visitor_key||'',f.name);}
-}
-window._saSupTarget=null;
-window._saOpenSupThread=async(type,sid,vk,name,el)=>{
-  window._saSupTarget={type,sid,vk,name};
-  if(el){document.querySelectorAll('#sa-sup-list .chat-contact').forEach(c=>c.classList.remove('active'));el.classList.add('active');const p=el.querySelector('.chat-unread-pill');if(p)p.remove();}
-  const head=$('#sa-chat-head');if(head)head.innerHTML=`<span>${type==='visitor'?'🌐 ':'🏫 '}${esc(name)}</span><button class="red btn-xs" onclick="window._saDeleteSupportChat()">🗑️ Delete Chat</button>`;
-  const msgs=await call('GET',`/saas/support-chat?${type==='visitor'?`visitor_key=${encodeURIComponent(vk)}`:`school_id=${sid}`}`).catch(()=>[]),box=$('#sa-chat-msgs');
-  if(box){box.innerHTML=msgs.length?msgs.map(m=>{const mine=m.sender_role==='SuperAdmin';return `<div class="chat-bubble ${m.sender_role==='System'?'sys':(mine?'mine':'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:''}</div></div>`;}).join(''):'<div class="msg info">No messages yet.</div>';box.scrollTop=box.scrollHeight;}
-  pollPortalAlerts();
+  app.use('/api/ping', async (req, res, next) => { try { await runSaasMaintenance(false); } catch (e) {} next(); });
+  app.get('/api/saas/cron', async (req, res) => { const sec = process.env.CRON_SECRET; if (sec && req.headers.authorization !== `Bearer ${sec}` && req.query.secret !== sec) return res.status(401).json({ error: 'Unauthorized' }); try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
+
+  app.get('/api/saas/manifest.json', async (req, res) => {
+    try { const slug = req.query.school ? String(req.query.school).trim().toLowerCase() : '', schoolRow = slug ? await resolveSchool({ query: { school: slug }, headers: req.headers }) : await resolveSchool(req), appName = schoolRow ? schoolRow.name : 'SchoolField Portal', startUrl = schoolRow && schoolRow.slug && schoolRow.slug !== 'default' ? `/?school=${encodeURIComponent(schoolRow.slug)}` : '/'; res.setHeader('Content-Type', 'application/manifest+json'); res.json({ name: appName, short_name: String(appName).slice(0, 14), start_url: startUrl, scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F7F1E3', theme_color: '#19472F', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }); } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/qr/:slug', async (req, res) => {
+    try { const slug = String(req.params.slug || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, ''); if (!slug) return res.status(400).send('Invalid slug'); const target = `${resolvePlatformUrl(req, await getConfig())}/api/apk/${encodeURIComponent(slug)}`, qrRes = await fetch(`https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(target)}`); if (!qrRes.ok) return res.status(502).send('QR error'); res.setHeader('Content-Type', 'image/png'); if (req.query.download === '1') res.setHeader('Content-Disposition', `attachment; filename="${slug}-app-qr.png"`); res.send(Buffer.from(await qrRes.arrayBuffer())); } catch (e) { res.status(500).send(e.message); }
+  });
+
+  app.get('/api/saas/media', async (req, res) => { try { await ensureSaasMaster(); res.json((await masterDb.execute('SELECT * FROM saas_media ORDER BY id DESC LIMIT 40')).rows); } catch (e) { res.json([]); } });
+  app.post('/api/saas/superadmin/media', auth(['SuperAdmin']), async (req, res) => { try { await ensureSaasMaster(); const { title, media_type = 'image', view_type = 'pc', media_url = '', media_data = '', description = '' } = req.body; if (!title || (!media_url && !media_data)) return res.status(400).json({ error: 'Title and Image/Video required' }); if (media_data && String(media_data).length > 5 * 1024 * 1024) return res.status(400).json({ error: 'Max 4MB upload (use URL for large videos)' }); await masterDb.execute({ sql: 'INSERT INTO saas_media(title,media_type,view_type,media_url,media_data,description,created_at) VALUES(?,?,?,?,?,?,?)', args: [String(title).trim(), media_type, view_type === 'mobile' ? 'mobile' : 'pc', String(media_url).trim(), media_data || '', String(description).trim(), new Date().toISOString()] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.delete('/api/saas/superadmin/media/:id', auth(['SuperAdmin']), async (req, res) => { try { await masterDb.execute({ sql: 'DELETE FROM saas_media WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+
+  app.get('/api/saas/bootstrap', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const cfg = await getConfig(), requestedSlug = String(req.query.school || req.headers['x-school'] || '').trim().toLowerCase(), schoolRow = requestedSlug ? await resolveSchool({ query: { school: requestedSlug }, headers: req.headers }) : await resolveSchool(req), defaultRow = (await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1')).rows[0];
+      let brandLogo = ''; if (defaultRow) { try { brandLogo = (await (await getSchoolClient(defaultRow)).execute('SELECT logo FROM school ORDER BY id ASC LIMIT 1')).rows[0]?.logo || ''; } catch (e) {} }
+      let schoolMeta = null;
+      if (schoolRow) {
+        const sdb = await getSchoolClient(schoolRow); await ensureSchoolSaasMeta(sdb);
+        const row = (await sdb.execute('SELECT country, system_type, currency, id_label, login_key_type, attendance_mode, period_count, result_template, voucher_template, stamp_image, signature_image, pc_hub_look, exams, weekend_days FROM school ORDER BY id ASC LIMIT 1')).rows[0] || {};
+        let exams = []; try { exams = JSON.parse(row.exams || '[]'); } catch (e) {}
+        schoolMeta = { slug: schoolRow.slug, ref_code: schoolRow.ref_code || '', name: schoolRow.name, status: schoolRow.status, plan_status: schoolRow.plan_status || 'active', plan_cycle: schoolRow.plan_cycle || 'monthly', trial_ends_at: schoolRow.trial_ends_at || '', apk_status: schoolRow.apk_status || 'none', country: row.country || schoolRow.country || 'PK', system_type: row.system_type || schoolRow.system_type || 'PK_BOARDS', currency: row.currency || schoolRow.currency || 'Rs.', id_label: row.id_label || 'Parent CNIC', login_key_type: row.login_key_type || 'cnic', attendance_mode: row.attendance_mode || 'daily', period_count: Number(row.period_count) || 8, result_template: row.result_template || 'classic-royal', voucher_template: row.voucher_template || 'classic-official', stamp_image: row.stamp_image || '', signature_image: row.signature_image || '', pc_hub_look: row.pc_hub_look || 'real-glass', exams: exams.length ? exams : (SYSTEM_TEMPLATES[row.system_type || 'PK_BOARDS']?.exams || []), weekend_days: row.weekend_days || 'Sunday' };
+      }
+      const [mediaRows, activeCountRes] = await Promise.all([masterDb.execute('SELECT * FROM saas_media ORDER BY id DESC LIMIT 30').catch(() => ({ rows: [] })), masterDb.execute("SELECT COUNT(*) c FROM super_schools WHERE slug!='demo' AND status='active'").catch(() => ({ rows: [{ c: 1 }] }))]);
+      res.json({ app_version: APP_VERSION, brandLogo, platform_url: resolvePlatformUrl(req, cfg), free_trial_enabled: !!cfg.free_trial_enabled, trial_hours: cfg.trial_hours || 24, demo_minutes: cfg.demo_minutes || 60, pricing: cfg.pricing, activeSchoolsCount: Number(activeCountRes.rows[0]?.c || 1), media: mediaRows.rows, templates: Object.fromEntries(Object.entries(SYSTEM_TEMPLATES).map(([k, v]) => [k, { country: v.country, currency: v.currency, id_label: v.id_label, login_key_type: v.login_key_type, attendance_mode: v.attendance_mode, classes: v.classes, exams: v.exams, grading: v.grading }])), schoolMeta });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/checkout-methods', async (req, res) => { try { const cfg = await getConfig(); res.json(filterMethodsForPrice(cfg, String(req.query.system_type || 'PK_BOARDS'))); } catch (e) { res.status(500).json({ error: e.message }); } });
+
+  app.get('/api/saas/admin-quick-search', auth(['Admin']), async (req, res) => {
+    try { const q = String(req.query.q || '').trim().toLowerCase(), showAll = req.query.all === '1', [stRes, tcRes] = await Promise.all([req.db.execute('SELECT id, name, parent_name, class, roll, cnic, phone, joining_date, feePaid, portalLocked FROM students ORDER BY class, name'), req.db.execute('SELECT id, name, email, phone, joining_date, active FROM teachers ORDER BY name')]); const stF = q ? stRes.rows.filter(s => `${s.name} ${s.parent_name} ${s.class} ${s.roll} ${s.cnic} ${s.phone}`.toLowerCase().includes(q)) : stRes.rows, tcF = q ? tcRes.rows.filter(t => `${t.name} ${t.email} ${t.phone}`.toLowerCase().includes(q)) : tcRes.rows; res.json({ students: showAll ? stF : stF.slice(0, 80), teachers: showAll ? tcF : tcF.slice(0, 40) }); } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/admin-analytics', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const todayStr = new Date().toISOString().slice(0, 10), curMonth = MONTHS[new Date().getMonth()], curYear = String(new Date().getFullYear());
+      const [studentsRes, teachersRes, attRes, feesRes, salRes, compRes] = await Promise.all([req.db.execute('SELECT id, class, portalLocked FROM students'), req.db.execute('SELECT id FROM teachers WHERE active=1'), req.db.execute({ sql: "SELECT student_id, data FROM records WHERE type='attendance' AND date=?", args: [todayStr] }), req.db.execute({ sql: 'SELECT student_id, amount FROM fees WHERE month=? AND CAST(year AS TEXT)=?', args: [curMonth, curYear] }), req.db.execute({ sql: 'SELECT amount FROM salaries WHERE month=? AND CAST(year AS TEXT)=?', args: [curMonth, curYear] }), req.db.execute('SELECT status FROM school_complaints').catch(() => ({ rows: [] }))]);
+      const classCounts = {}; let lockedCount = 0; studentsRes.rows.forEach(s => { classCounts[s.class] = (classCounts[s.class] || 0) + 1; if (s.portalLocked) lockedCount++; });
+      const attMap = new Map(); attRes.rows.forEach(r => { try { const d = JSON.parse(r.data); if (!attMap.has(r.student_id)) attMap.set(r.student_id, d.status); } catch (e) {} });
+      let pCount = 0, aCount = 0, lCount = 0; attMap.forEach(st => { if (st === 'Present') pCount++; else if (st === 'Absent') aCount++; else if (st === 'Leave') lCount++; });
+      const paidIds = new Set(feesRes.rows.map(f => f.student_id));
+      res.json({ totalStudents: studentsRes.rows.length, totalTeachers: teachersRes.rows.length, lockedCount, openComplaints: compRes.rows.filter(c => c.status !== 'Resolved').length, attendanceToday: { present: pCount, absent: aCount, leave: lCount, totalMarked: attMap.size }, feesMonth: { month: curMonth, year: curYear, totalCollected: feesRes.rows.reduce((s, f) => s + (parseFloat(f.amount) || 0), 0), paidStudents: paidIds.size, unpaidStudents: Math.max(0, studentsRes.rows.length - paidIds.size), salariesPaid: salRes.rows.reduce((s, x) => s + (parseFloat(x.amount) || 0), 0) }, classBreakdown: Object.entries(classCounts).map(([cls, count]) => ({ class: cls, count })) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/portal-alerts', auth(['Admin', 'Teacher', 'Parent', 'SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const role = req.sess.role;
+      if (role === 'SuperAdmin') {
+        const [uRows, pend1, pend2] = await Promise.all([masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })), masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM pending_signups WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })), masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM payment_requests WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] }))]);
+        const latest = Number(uRows.rows[0]?.m || 0), latestSignupId = Number(pend1.rows[0]?.m || 0), latestRenewalId = Number(pend2.rows[0]?.m || 0);
+        let latestMsg = null, latestSignupText = '', latestRenewalText = '';
+        if (latest) latestMsg = (await masterDb.execute({ sql: 'SELECT sender_name, school_name, message FROM saas_support_chats WHERE id=?', args: [latest] })).rows[0] || null;
+        if (latestSignupId) { const ps = (await masterDb.execute({ sql: 'SELECT name, billing_cycle, currency, amount FROM pending_signups WHERE id=?', args: [latestSignupId] })).rows[0]; if (ps) latestSignupText = `${ps.name} (${ps.billing_cycle} • ${ps.currency} ${ps.amount})`; }
+        if (latestRenewalId) { const pr = (await masterDb.execute({ sql: 'SELECT school_name, billing_cycle, currency, amount FROM payment_requests WHERE id=?', args: [latestRenewalId] })).rows[0]; if (pr) latestRenewalText = `${pr.school_name} (${pr.billing_cycle} • ${pr.currency} ${pr.amount})`; }
+        const p1 = Number(pend1.rows[0]?.c || 0), p2 = Number(pend2.rows[0]?.c || 0);
+        return res.json({ unreadSupport: Number(uRows.rows[0]?.c || 0), latestSupportId: latest, latestMsg, pendingSignupsCount: p1, pendingRenewalsCount: p2, pendingApprovals: p1 + p2, latestSignupId, latestSignupText, latestRenewalId, latestRenewalText });
+      }
+      await ensureSchoolSaasMeta(req.db);
+      let unreadChats = 0, latestChatId = 0, latestCompId = 0, openCompCount = 0, unreadSupport = 0, latestSupportId = 0, latestBroadcastId = 0, latestAlertText = '', latestCompText = '';
+      if (role === 'Admin') {
+        const [c1, c2, s1] = await Promise.all([req.db.execute("SELECT COUNT(*) c, MAX(id) m FROM school_chats WHERE sender_role!='Admin' AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })), req.db.execute("SELECT MAX(id) m, SUM(CASE WHEN status!='Resolved' THEN 1 ELSE 0 END) o FROM school_complaints").catch(() => ({ rows: [{ m: 0, o: 0 }] })), masterDb.execute({ sql: "SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE school_id=? AND sender_role!='Admin' AND is_read=0", args: [req.sess.school_id] }).catch(() => ({ rows: [{ c: 0, m: 0 }] }))]);
+        unreadChats = Number(c1.rows[0]?.c || 0); latestChatId = Number(c1.rows[0]?.m || 0); latestCompId = Number(c2.rows[0]?.m || 0); openCompCount = Number(c2.rows[0]?.o || 0); unreadSupport = Number(s1.rows[0]?.c || 0); latestSupportId = Number(s1.rows[0]?.m || 0);
+        if (latestChatId) { const lm = (await req.db.execute({ sql: 'SELECT sender_name, message FROM school_chats WHERE id=?', args: [latestChatId] })).rows[0]; if (lm) latestAlertText = `${lm.sender_name}: ${lm.message}`; }
+        if (latestCompId) { const lc = (await req.db.execute({ sql: 'SELECT student_name, student_class, subject FROM school_complaints WHERE id=?', args: [latestCompId] })).rows[0]; if (lc) latestCompText = `${lc.student_name} (${lc.student_class}): ${lc.subject}`; }
+      } else if (role === 'Parent') {
+        const [c1, c2, m1] = await Promise.all([req.db.execute({ sql: "SELECT COUNT(*) c, MAX(id) m FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role='Admin' AND is_read=0", args: [String(req.sess.cnic)] }).catch(() => ({ rows: [{ c: 0, m: 0 }] })), req.db.execute({ sql: "SELECT MAX(id) m, SUM(CASE WHEN status!='Resolved' THEN 1 ELSE 0 END) o FROM school_complaints WHERE parent_cnic=?", args: [String(req.sess.cnic)] }).catch(() => ({ rows: [{ m: 0, o: 0 }] })), req.db.execute("SELECT MAX(id) m FROM school_messages WHERE target IN ('All','Parent')").catch(() => ({ rows: [{ m: 0 }] }))]);
+        unreadChats = Number(c1.rows[0]?.c || 0); latestChatId = Number(c1.rows[0]?.m || 0); latestCompId = Number(c2.rows[0]?.m || 0); openCompCount = Number(c2.rows[0]?.o || 0); latestBroadcastId = Number(m1.rows[0]?.m || 0);
+        if (latestChatId) { const lm = (await req.db.execute({ sql: 'SELECT sender_name, message FROM school_chats WHERE id=?', args: [latestChatId] })).rows[0]; if (lm) latestAlertText = `${lm.sender_name}: ${lm.message}`; }
+        if (latestCompId) { const lc = (await req.db.execute({ sql: 'SELECT student_name, subject, status FROM school_complaints WHERE id=?', args: [latestCompId] })).rows[0]; if (lc) latestCompText = `${lc.student_name}: ${lc.subject} [${lc.status}]`; }
+      } else {
+        const [c1, m1] = await Promise.all([req.db.execute({ sql: "SELECT COUNT(*) c, MAX(id) m FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin' AND is_read=0", args: [Number(req.sess.id)] }).catch(() => ({ rows: [{ c: 0, m: 0 }] })), req.db.execute("SELECT MAX(id) m FROM school_messages WHERE target IN ('All','Teacher')").catch(() => ({ rows: [{ m: 0 }] }))]);
+        unreadChats = Number(c1.rows[0]?.c || 0); latestChatId = Number(c1.rows[0]?.m || 0); latestBroadcastId = Number(m1.rows[0]?.m || 0);
+        if (latestChatId) { const lm = (await req.db.execute({ sql: 'SELECT sender_name, message FROM school_chats WHERE id=?', args: [latestChatId] })).rows[0]; if (lm) latestAlertText = `${lm.sender_name}: ${lm.message}`; }
+      }
+      res.json({ unreadChats, latestChatId, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, latestAlertText, latestCompText });
+    } catch (e) { res.json({ unreadChats: 0, latestChatId: 0, latestCompId: 0, openCompCount: 0, unreadSupport: 0, latestSupportId: 0, latestBroadcastId: 0 }); }
+  });
+
+  app.get('/api/saas/chat/contacts', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      if (req.sess.role === 'Admin') {
+        const [stRes, tcRes, chatsRes] = await Promise.all([req.db.execute('SELECT id, name, class, cnic, parent_name, phone FROM students ORDER BY parent_name, name'), req.db.execute('SELECT id, name, email FROM teachers WHERE active=1 ORDER BY name'), req.db.execute('SELECT room_type, parent_cnic, teacher_id, sender_role, message, is_read, created_at FROM school_chats ORDER BY id DESC LIMIT 500')]);
+        const pMeta = {}, tMeta = {};
+        for (const c of chatsRes.rows) {
+          if (c.room_type === 'admin_parent' && c.parent_cnic) { if (!pMeta[c.parent_cnic]) pMeta[c.parent_cnic] = { unread: 0, lastMsg: c.message, lastAt: c.created_at }; if (c.sender_role !== 'Admin' && !c.is_read) pMeta[c.parent_cnic].unread++; }
+          else if (c.room_type === 'admin_teacher' && c.teacher_id) { if (!tMeta[c.teacher_id]) tMeta[c.teacher_id] = { unread: 0, lastMsg: c.message, lastAt: c.created_at }; if (c.sender_role !== 'Admin' && !c.is_read) tMeta[c.teacher_id].unread++; }
+        }
+        const parentMap = new Map();
+        for (const s of stRes.rows) { const key = String(s.cnic || s.phone || s.id).trim(); if (!parentMap.has(key)) { const m = pMeta[key] || { unread: 0, lastMsg: '', lastAt: '' }; parentMap.set(key, { parent_cnic: key, parent_name: s.parent_name || s.name, phone: s.phone || '', children: [], unread: m.unread, lastMsg: m.lastMsg, lastAt: m.lastAt }); } parentMap.get(key).children.push(`${s.name} (${s.class})`); }
+        return res.json({ parents: Array.from(parentMap.values()).sort((a, b) => (b.unread - a.unread) || String(b.lastAt).localeCompare(String(a.lastAt))), teachers: tcRes.rows.map(t => ({ ...t, ...(tMeta[t.id] || { unread: 0, lastMsg: '', lastAt: '' }) })).sort((a, b) => (b.unread - a.unread) || String(b.lastAt).localeCompare(String(a.lastAt))) });
+      }
+      res.json({ parents: [], teachers: [] });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/chat/messages', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      let room_type = String(req.query.room_type || 'admin_parent'); if (req.sess.role === 'Parent') room_type = 'admin_parent'; if (req.sess.role === 'Teacher') room_type = 'admin_teacher';
+      const parent_cnic = req.sess.role === 'Parent' ? String(req.sess.cnic) : String(req.query.parent_cnic || '').trim(), teacher_id = req.sess.role === 'Teacher' ? Number(req.sess.id) : (req.query.teacher_id ? Number(req.query.teacher_id) : null);
+      let sql = 'SELECT * FROM school_chats WHERE room_type=?', args = [room_type];
+      if (room_type === 'admin_parent') { if (!parent_cnic) return res.json([]); sql += ' AND parent_cnic=?'; args.push(parent_cnic); await req.db.execute({ sql: "UPDATE school_chats SET is_read=1 WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role!=?", args: [parent_cnic, req.sess.role] }).catch(() => {}); }
+      else if (room_type === 'admin_teacher') { if (!teacher_id) return res.json([]); sql += ' AND teacher_id=?'; args.push(teacher_id); await req.db.execute({ sql: "UPDATE school_chats SET is_read=1 WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role!=?", args: [teacher_id, req.sess.role] }).catch(() => {}); }
+      else return res.json([]);
+      sql += ' ORDER BY id ASC LIMIT 120'; res.json((await req.db.execute({ sql, args })).rows);
+    } catch (e) { res.json([]); }
+  });
+
+  app.get('/api/saas/chat/export', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const scope = String(req.query.scope || 'thread'), room_type = String(req.query.room_type || ''), parent_cnic = String(req.query.parent_cnic || '').trim(), teacher_id = req.query.teacher_id ? Number(req.query.teacher_id) : null;
+      let rows = [];
+      if (scope === 'all') rows = (await req.db.execute('SELECT room_type, parent_cnic, parent_name, teacher_id, teacher_name, sender_role, sender_name, message, created_at FROM school_chats ORDER BY id ASC LIMIT 5000')).rows;
+      else if (room_type === 'admin_parent' && parent_cnic) rows = (await req.db.execute({ sql: "SELECT room_type, parent_cnic, parent_name, teacher_id, teacher_name, sender_role, sender_name, message, created_at FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? ORDER BY id ASC LIMIT 2000", args: [parent_cnic] })).rows;
+      else if (room_type === 'admin_teacher' && teacher_id) rows = (await req.db.execute({ sql: "SELECT room_type, parent_cnic, parent_name, teacher_id, teacher_name, sender_role, sender_name, message, created_at FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? ORDER BY id ASC LIMIT 2000", args: [teacher_id] })).rows;
+      res.json({ rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/chat/messages', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      let room_type = String(req.body.room_type || 'admin_parent'); if (req.sess.role === 'Parent') room_type = 'admin_parent'; if (req.sess.role === 'Teacher') room_type = 'admin_teacher';
+      if (!['admin_parent', 'admin_teacher'].includes(room_type)) return res.status(403).json({ error: 'Parent-Teacher chat is disabled.' });
+      const msg = String(req.body.message || '').trim(); if (!msg) return res.status(400).json({ error: 'Message empty' });
+      const parent_cnic = req.sess.role === 'Parent' ? String(req.sess.cnic) : String(req.body.parent_cnic || '').trim(), tid = req.sess.role === 'Teacher' ? Number(req.sess.id) : (req.body.teacher_id ? Number(req.body.teacher_id) : null), sName = req.sess.name || req.sess.user || req.sess.role, now = new Date().toISOString();
+      await req.db.execute({ sql: 'INSERT INTO school_chats(room_type,parent_cnic,parent_name,teacher_id,teacher_name,sender_role,sender_name,message,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,0,?)', args: [room_type, parent_cnic, req.sess.role === 'Parent' ? sName : (req.body.parent_name || ''), tid, req.sess.role === 'Teacher' ? sName : (req.body.teacher_name || ''), req.sess.role, sName, msg, now] });
+      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${sName} (${req.sess.role})`, `💬 Chat Message (${room_type === 'admin_parent' ? 'Parent' : 'Teacher'}): "${msg.slice(0, 80)}"`, now] }).catch(() => {});
+      if (req.sess.role === 'Admin') {
+        if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 Message from School Admin`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
+        if (room_type === 'admin_teacher' && tid) sendWebPushToTargets("role='Teacher' AND school_id=?", [req.sess.school_id], `💬 Message from School Admin`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
+      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 Chat from ${sName}`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/visitor-chat', async (req, res) => { try { await ensureSaasMaster(); const vk = String(req.query.visitor_key || '').trim(); if (!vk) return res.json([]); await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='SuperAdmin'", args: [vk] }).catch(() => {}); res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 80', args: [vk] })).rows); } catch (e) { res.json([]); } });
+  app.post('/api/saas/visitor-chat', async (req, res) => {
+    if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests.' });
+    try { await ensureSaasMaster(); const vk = String(req.body.visitor_key || '').trim().slice(0, 48), vname = String(req.body.visitor_name || 'Website Visitor').trim().slice(0, 40), msg = String(req.body.message || '').trim(); if (!vk || !msg) return res.status(400).json({ error: 'Message required' }); await masterDb.execute({ sql: "INSERT INTO saas_support_chats(school_id,visitor_key,school_name,school_slug,sender_role,sender_name,message,is_read,created_at) VALUES(0,?,?,'visitor','Visitor',?,?,0,?)", args: [vk, `Visitor: ${vname}`, vname, msg, new Date().toISOString()] }); if (sendOwnerEmail) sendOwnerEmail(`💬 New Landing Support Chat from ${vname}`, `<p><b>${vname}</b> (${vk}):<br>${msg}</p>`).catch(() => {}); sendWebPushToTargets("role='SuperAdmin'", [], `🤖 Visitor Support: ${vname}`, msg, '/').catch(() => {}); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/support-chat', auth(['Admin', 'SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      if (req.sess.role === 'Admin') { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE school_id=? AND sender_role='SuperAdmin'", args: [req.sess.school_id] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [req.sess.school_id] })).rows); }
+      const sid = Number(req.query.school_id || 0), vk = String(req.query.visitor_key || '').trim();
+      if (sid) { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE school_id=? AND sender_role='Admin'", args: [sid] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [sid] })).rows); }
+      if (vk) { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='Visitor'", args: [vk] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 120', args: [vk] })).rows); }
+      const [schools, allChats] = await Promise.all([masterDb.execute("SELECT id, name, slug FROM super_schools WHERE slug!='demo' ORDER BY id ASC"), masterDb.execute('SELECT school_id, visitor_key, school_name, sender_role, message, is_read, created_at FROM saas_support_chats ORDER BY id DESC LIMIT 600')]);
+      const scMeta = {}, visMap = new Map();
+      for (const c of allChats.rows) {
+        if (c.school_id && c.school_id > 0) { if (!scMeta[c.school_id]) scMeta[c.school_id] = { total: 0, unread: 0, lastMsg: c.message, lastAt: c.created_at }; scMeta[c.school_id].total++; if (c.sender_role === 'Admin' && !c.is_read) scMeta[c.school_id].unread++; }
+        else if (c.visitor_key) { if (!visMap.has(c.visitor_key)) visMap.set(c.visitor_key, { visitor_key: c.visitor_key, name: c.school_name || 'Visitor', total: 0, unread: 0, lastMsg: c.message, lastAt: c.created_at }); const v = visMap.get(c.visitor_key); v.total++; if (c.sender_role === 'Visitor' && !c.is_read) v.unread++; }
+      }
+      res.json({ threads: [...schools.rows.map(s => ({ type: 'school', school_id: s.id, name: s.name, slug: s.slug, ...(scMeta[s.id] || { total: 0, unread: 0, lastMsg: '', lastAt: '' }) })), ...Array.from(visMap.values()).map(v => ({ type: 'visitor', ...v }))].sort((a, b) => (b.unread - a.unread) || String(b.lastAt).localeCompare(String(a.lastAt))) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/support-chat', auth(['Admin', 'SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const msg = String(req.body.message || '').trim(); if (!msg) return res.status(400).json({ error: 'Message required' });
+      let sid = req.sess.school_id || 0, vk = '', sname = req.school?.name || 'School', sslug = req.school?.slug || '';
+      if (req.sess.role === 'SuperAdmin') {
+        if (req.body.visitor_key) { sid = 0; vk = String(req.body.visitor_key).trim(); sname = 'Website Visitor'; sslug = 'visitor'; }
+        else { sid = Number(req.body.school_id); const sc = (await masterDb.execute({ sql: 'SELECT id, name, slug FROM super_schools WHERE id=?', args: [sid] })).rows[0]; if (!sc) return res.status(404).json({ error: 'School not found' }); sname = sc.name; sslug = sc.slug; }
+      }
+      await masterDb.execute({ sql: 'INSERT INTO saas_support_chats(school_id,visitor_key,school_name,school_slug,sender_role,sender_name,message,is_read,created_at) VALUES(?,?,?,?,?,?,?,0,?)', args: [sid, vk, sname, sslug, req.sess.role, req.sess.name || req.sess.user || req.sess.role, msg, new Date().toISOString()] });
+      if (req.sess.role === 'Admin') { if (sendOwnerEmail) sendOwnerEmail(`💬 Support Chat from ${sname} (${sslug})`, `<p><b>${req.sess.name || 'Admin'}</b>:<br>${msg}</p>`).catch(() => {}); sendWebPushToTargets("role='SuperAdmin'", [], `🤖 Support Chat: ${sname}`, msg, '/').catch(() => {}); }
+      else if (sid > 0) sendWebPushToTargets("role='Admin' AND school_id=?", [sid], `🤖 Support Reply`, msg, `/?school=${sslug}`).catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.delete('/api/saas/superadmin/support-chat', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.query.school_id || 0), vk = String(req.query.visitor_key || '').trim();
+      if (vk) { await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE visitor_key=?', args: [vk] }); return res.json({ ok: 1, message: 'Visitor chat deleted!' }); }
+      const sc = (await masterDb.execute({ sql: 'SELECT id FROM super_schools WHERE id=?', args: [sid] })).rows[0]; if (!sc) return res.status(404).json({ error: 'Not found' });
+      await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE school_id=?', args: [sid] });
+      res.json({ ok: 1, message: 'Chat deleted!' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/complaints', auth(['Admin', 'Parent']), async (req, res) => { try { await ensureSchoolSaasMeta(req.db); if (req.sess.role === 'Parent') return res.json((await req.db.execute({ sql: 'SELECT * FROM school_complaints WHERE parent_cnic=? ORDER BY id DESC LIMIT 100', args: [String(req.sess.cnic)] })).rows); res.json((await req.db.execute('SELECT * FROM school_complaints ORDER BY id DESC LIMIT 200')).rows); } catch (e) { res.json([]); } });
+  app.post('/api/saas/complaints', auth(['Admin', 'Parent']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const { student_id, category = 'Other', priority = 'Normal', subject, description } = req.body;
+      if (!student_id || !subject || !description) return res.status(400).json({ error: 'Student, Subject & Details required' });
+      const st = (await req.db.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [student_id] })).rows[0]; if (!st) return res.status(404).json({ error: 'Student not found' });
+      if (req.sess.role === 'Parent' && String(st.cnic) !== String(req.sess.cnic)) return res.status(403).json({ error: 'Unauthorized' });
+      const now = new Date().toISOString(), actor = req.sess.name || req.sess.user || req.sess.role;
+      await req.db.execute({ sql: `INSERT INTO school_complaints(student_id,student_name,student_class,student_roll,parent_cnic,parent_name,filed_by_role,filed_by_name,category,priority,subject,description,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [st.id, st.name, st.class, st.roll || '', st.cnic || '', st.parent_name || '', req.sess.role, actor, category, priority, String(subject).trim(), String(description).trim(), 'Open', now, now] });
+      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${actor} (${req.sess.role})`, `📢 Complaint (${priority}) for ${st.name} (Class ${st.class}): "${String(subject).trim()}"`, now] }).catch(() => {});
+      if (req.sess.role === 'Parent') sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `📢 Complaint: ${st.name}`, String(subject).trim(), `/?school=${req.school?.slug || ''}`).catch(() => {});
+      else if (st.cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, String(st.cnic)], `📢 School Report: ${st.name}`, String(subject).trim(), `/?school=${req.school?.slug || ''}`).catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.put('/api/saas/complaints/:id', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const comp = (await req.db.execute({ sql: 'SELECT student_name, parent_cnic, subject FROM school_complaints WHERE id=?', args: [req.params.id] })).rows[0];
+      const stVal = req.body.status || 'Resolved', respTxt = String(req.body.response || '').trim();
+      await req.db.execute({ sql: 'UPDATE school_complaints SET status=?, response=?, responded_by=?, updated_at=? WHERE id=?', args: [stVal, respTxt, req.sess.name || req.sess.user || 'Admin', new Date().toISOString(), req.params.id] });
+      if (comp?.parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, String(comp.parent_cnic)], `📢 Complaint ${stVal}: ${comp.student_name}`, respTxt || comp.subject, `/?school=${req.school?.slug || ''}`).catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.delete('/api/saas/complaints/:id', auth(['Admin']), async (req, res) => { try { await ensureSchoolSaasMeta(req.db); await req.db.execute({ sql: 'DELETE FROM school_complaints WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+
+  app.get('/api/saas/superadmin/global-search', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const rawQ = String(req.query.q || '').trim().toLowerCase(); if (!rawQ) return res.json({ schools: [], admins: [], teachers: [], students: [], pending: [] });
+      const showAll = rawQ === 'all' || rawQ === '*';
+      const [allSchoolsRes, pendRes] = await Promise.all([masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC'), masterDb.execute('SELECT id, ref_code, name, slug, phone, email, admin_name, admin_user, admin_pass_enc, status FROM pending_signups ORDER BY id DESC LIMIT 60')]);
+      const allSchools = allSchoolsRes.rows;
+      const schools = allSchools.filter(s => showAll || `${s.name} ${s.slug} ${s.phone} ${s.email} ${s.ref_code}`.toLowerCase().includes(rawQ)).map(s => ({ id: s.id, name: s.name, slug: s.slug, status: s.status, plan_status: s.plan_status, plan_cycle: s.plan_cycle, monthly_fee: s.monthly_fee, currency: s.currency, phone: s.phone, email: s.email, ref_code: s.ref_code }));
+      const pending = pendRes.rows.map(p => ({ ...p, pass_plain: decPwd(p.admin_pass_enc) })).filter(p => showAll || `${p.name} ${p.slug} ${p.ref_code} ${p.admin_user} ${p.admin_name} ${p.phone} ${p.email} ${p.pass_plain}`.toLowerCase().includes(rawQ)).map(({ admin_pass_enc, ...rest }) => rest);
+      const admins = [], teachers = [], students = [];
+      await Promise.all(allSchools.map(async sc => {
+        try {
+          const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+          const [ad, tc, st] = await Promise.all([sdb.execute('SELECT id, user, name, status, pass_enc FROM admins'), sdb.execute('SELECT id, name, email, phone, joining_date, active, pass_enc FROM teachers'), sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, joining_date, feePaid, portalLocked FROM students')]);
+          ad.rows.forEach(a => { const pp = decPwd(a.pass_enc); if (showAll || `${a.name} ${a.user} ${sc.name} ${sc.slug} ${pp}`.toLowerCase().includes(rawQ)) admins.push({ school_id: sc.id, school_name: sc.name, school_slug: sc.slug, id: a.id, name: a.name, user: a.user, status: a.status, pass_plain: pp }); });
+          tc.rows.forEach(t => { const pp = decPwd(t.pass_enc); if (showAll || `${t.name} ${t.email} ${t.phone} ${sc.name} ${sc.slug} ${pp}`.toLowerCase().includes(rawQ)) teachers.push({ school_id: sc.id, school_name: sc.name, school_slug: sc.slug, id: t.id, name: t.name, user: t.email, phone: t.phone, joining_date: t.joining_date, active: t.active, pass_plain: pp }); });
+          st.rows.forEach(s => { if (showAll || `${s.name} ${s.parent_name} ${s.cnic} ${s.phone} ${s.class} ${s.roll} ${sc.name} ${sc.slug}`.toLowerCase().includes(rawQ)) students.push({ school_id: sc.id, school_name: sc.name, school_slug: sc.slug, id: s.id, name: s.name, parent_name: s.parent_name, class: s.class, roll: s.roll, login_key: s.cnic, phone: s.phone, joining_date: s.joining_date, feePaid: s.feePaid, portalLocked: s.portalLocked }); });
+        } catch (e) {}
+      }));
+      res.json({ schools: schools.slice(0, 40), admins: admins.slice(0, 60), teachers: teachers.slice(0, 60), students: students.slice(0, 60), pending: pending.slice(0, 30) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/superadmin/school/:id/student-full/:sid', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sc = (await masterDb.execute({ sql: 'SELECT id, name, slug, currency, db_url, db_token FROM super_schools WHERE id=?', args: [req.params.id] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      const sid = Number(req.params.sid), student = (await sdb.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [sid] })).rows[0];
+      if (!student) return res.status(404).json({ error: 'Student not found' });
+      const [fees, recs, complaints] = await Promise.all([
+        sdb.execute({ sql: 'SELECT * FROM fees WHERE student_id=? ORDER BY id DESC LIMIT 50', args: [sid] }).catch(() => ({ rows: [] })),
+        sdb.execute({ sql: 'SELECT id, type, date, class, subject, data FROM records WHERE student_id=? ORDER BY date DESC, id DESC LIMIT 120', args: [sid] }).catch(() => ({ rows: [] })),
+        sdb.execute({ sql: 'SELECT * FROM school_complaints WHERE student_id=? ORDER BY id DESC LIMIT 30', args: [sid] }).catch(() => ({ rows: [] }))
+      ]);
+      res.json({ school: { id: sc.id, name: sc.name, slug: sc.slug, currency: sc.currency || 'Rs.' }, student, fees: fees.rows, attendance: recs.rows.filter(r => r.type === 'attendance'), exams: recs.rows.filter(r => r.type === 'test'), complaints: complaints.rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/superadmin/school/:id/teacher-full/:tid', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sc = (await masterDb.execute({ sql: 'SELECT id, name, slug, currency, db_url, db_token FROM super_schools WHERE id=?', args: [req.params.id] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      const tid = Number(req.params.tid), t = (await sdb.execute({ sql: 'SELECT * FROM teachers WHERE id=?', args: [tid] })).rows[0];
+      if (!t) return res.status(404).json({ error: 'Teacher not found' });
+      const [salaries, attendance, activity] = await Promise.all([
+        sdb.execute({ sql: 'SELECT * FROM salaries WHERE teacher_id=? ORDER BY id DESC LIMIT 50', args: [tid] }).catch(() => ({ rows: [] })),
+        sdb.execute({ sql: 'SELECT * FROM teacher_attendance WHERE teacher_id=? ORDER BY date DESC LIMIT 60', args: [tid] }).catch(() => ({ rows: [] })),
+        sdb.execute({ sql: 'SELECT id, type, date, class, subject, student_name FROM records WHERE teacher_id=? ORDER BY id DESC LIMIT 100', args: [tid] }).catch(() => ({ rows: [] }))
+      ]);
+      const { pass, pass_enc, ...safeT } = t;
+      res.json({ school: { id: sc.id, name: sc.name, slug: sc.slug, currency: sc.currency || 'Rs.' }, teacher: { ...safeT, pass_plain: decPwd(pass_enc) }, salaries: salaries.rows, attendance: attendance.rows, activity: activity.rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/set-user-password', auth(['SuperAdmin']), async (req, res) => {
+    try { const { school_id, role, user_id, new_pass } = req.body; if (!new_pass || String(new_pass).length < 4) return res.status(400).json({ error: 'Min 4 chars' }); const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [school_id] })).rows[0]; if (!sc) return res.status(404).json({ error: 'School not found' }); const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb); const hash = bcrypt.hashSync(String(new_pass), 10), enc = encPwd(String(new_pass)); if (role === 'Admin') await sdb.execute({ sql: 'UPDATE admins SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] }); else if (role === 'Teacher') await sdb.execute({ sql: 'UPDATE teachers SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] }); res.json({ ok: 1, pass_plain: new_pass }); } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/school/:id/plan/:planId/unsubscribe', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), pid = Number(req.params.planId), todayStr = new Date().toISOString().slice(0, 10);
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const plan = (await masterDb.execute({ sql: "SELECT *, COALESCE(status,'active') AS pstatus FROM school_payments WHERE id=? AND school_id=?", args: [pid, sid] })).rows[0];
+      if (!plan) return res.status(404).json({ error: 'Bought plan not found' });
+      if (plan.pstatus === 'unsubscribed') return res.json({ ok: 1, message: 'Plan already unsubscribed.' });
+      await masterDb.execute({ sql: "UPDATE school_payments SET status='unsubscribed' WHERE id=?", args: [pid] });
+      const synced = await syncSchoolStateFromPlans(sid, todayStr);
+      const planDue = String(plan.next_due_after || '').slice(0, 10);
+      const wasPlanRunning = !!(planDue && planDue >= todayStr) || (!planDue && sc.plan_status === 'paid');
+      if (synced.active) {
+        sendWebPushToTargets("role='Admin' AND school_id=?", [sid], '📋 Plan Updated by SchoolField', `One plan was unsubscribed. Another bought plan remains active until ${synced.next_due_date}.`, `/?school=${sc.slug}`).catch(() => {});
+        return res.json({ ok: 1, locked: false, next_due_date: synced.next_due_date, message: `🚫 Plan #${pid} unsubscribed! Another bought plan is active until ${synced.next_due_date}.` });
+      }
+      if (wasPlanRunning) {
+        const endedDue = synced.next_due_date || todayStr;
+        await masterDb.execute({ sql: "UPDATE super_schools SET status='locked', plan_status='unsubscribed', next_due_date=? WHERE id=?", args: [endedDue, sid] });
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [sid] }).catch(() => {});
+        return res.json({ ok: 1, locked: true, next_due_date: endedDue, message: `🚫 Active plan #${pid} unsubscribed & school locked! (Date ended on ${endedDue})` });
+      }
+      await masterDb.execute({ sql: "UPDATE super_schools SET plan_status='unsubscribed' WHERE id=?", args: [sid] });
+      return res.json({ ok: 1, locked: false, message: `🚫 Past plan #${pid} unsubscribed (school lock status kept as-is).` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/school/:id/plan/:planId/reactivate', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), pid = Number(req.params.planId);
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const plan = (await masterDb.execute({ sql: 'SELECT * FROM school_payments WHERE id=? AND school_id=?', args: [pid, sid] })).rows[0];
+      if (!plan) return res.status(404).json({ error: 'Bought plan not found' });
+      await masterDb.execute({ sql: "UPDATE school_payments SET status='active' WHERE id=?", args: [pid] });
+      const synced = await syncSchoolStateFromPlans(sid, String(plan.next_due_after || '').slice(0, 10));
+      if (synced.active) {
+        sendWebPushToTargets("role='Admin' AND school_id=?", [sid], '✅ Plan Reactivated by SchoolField', `Your plan is active again until ${synced.next_due_date}.`, `/?school=${sc.slug}`).catch(() => {});
+        return res.json({ ok: 1, active: true, message: `✅ Plan #${pid} reactivated! School active until ${synced.next_due_date}.` });
+      }
+      return res.json({ ok: 1, active: false, message: `✅ Plan #${pid} marked active (End date ${synced.next_due_date || '-'} is in the past; edit dates if needed).` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.put('/api/saas/superadmin/school/:id/plan/:planId/dates', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), pid = Number(req.params.planId);
+      const paid_date = String(req.body?.paid_date || '').trim(), next_due_after = String(req.body?.next_due_after || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(paid_date) || !/^\d{4}-\d{2}-\d{2}$/.test(next_due_after)) return res.status(400).json({ error: 'Valid YYYY-MM-DD Start & End dates required' });
+      const plan = (await masterDb.execute({ sql: 'SELECT * FROM school_payments WHERE id=? AND school_id=?', args: [pid, sid] })).rows[0];
+      if (!plan) return res.status(404).json({ error: 'Bought plan not found' });
+      await masterDb.execute({ sql: 'UPDATE school_payments SET paid_date=?, next_due_after=? WHERE id=?', args: [paid_date, next_due_after, pid] });
+      const synced = await syncSchoolStateFromPlans(sid, next_due_after);
+      res.json({ ok: 1, message: `📅 Plan #${pid} dates updated (${paid_date} → ${next_due_after})${synced.active ? ` • School active until ${synced.next_due_date}` : ''}` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/school/:id/subscription', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const { action, custom_date, lock_now, name, phone, email, monthly_fee, plan_cycle, system_type, record_payment } = req.body, todayStr = new Date().toISOString().slice(0, 10);
+      if (action === 'unsubscribe_now') {
+        await masterDb.execute({ sql: "UPDATE school_payments SET status='unsubscribed' WHERE school_id=? AND COALESCE(status,'active')='active' AND (next_due_after>=? OR COALESCE(next_due_after,'')='')", args: [sid, todayStr] }).catch(() => {});
+        await masterDb.execute({ sql: `UPDATE super_schools SET plan_status='unsubscribed', status='locked', next_due_date=? WHERE id=?`, args: [todayStr, sid] });
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [sid] }).catch(() => {});
+        return res.json({ ok: 1, message: '🚫 All active plans unsubscribed & school locked (can re-subscribe anytime)!' });
+      }
+      if (action === 'unsubscribe') {
+        const expDate = (custom_date && /^\d{4}-\d{2}-\d{2}$/.test(custom_date)) ? custom_date : todayStr;
+        const shouldLock = !!lock_now || expDate < todayStr;
+        if (shouldLock) await masterDb.execute({ sql: "UPDATE school_payments SET status='unsubscribed' WHERE school_id=? AND COALESCE(status,'active')='active' AND next_due_after>=?", args: [sid, todayStr] }).catch(() => {});
+        await masterDb.execute({ sql: `UPDATE super_schools SET plan_status='unsubscribed', status=?, next_due_date=? WHERE id=?`, args: [shouldLock ? 'locked' : 'active', expDate, sid] });
+        if (shouldLock) await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [sid] }).catch(() => {});
+        return res.json({ ok: 1, message: shouldLock ? `🚫 Unsubscribed & Locked (${expDate})` : `📅 Active until ${expDate}, then auto-unsubscribes & locks` });
+      }
+      if (action === 'subscribe') {
+        const cfg = await getConfig(), sys = system_type || sc.system_type || 'PK_BOARDS', cyc = ['monthly', '6months', 'yearly'].includes(plan_cycle) ? plan_cycle : (sc.plan_cycle || 'monthly'), pInfo = cfg.pricing[sys] || cfg.pricing.CUSTOM, fee = monthly_fee !== undefined && monthly_fee !== '' ? Number(monthly_fee) : (sc.monthly_fee || calcPriceForCycle(pInfo, cyc)), cur = pInfo?.currency || sc.currency || 'Rs.', ctry = pInfo?.country || sc.country || 'PK';
+        const expDate = (custom_date && /^\d{4}-\d{2}-\d{2}$/.test(custom_date)) ? custom_date : calcNextDueDate(sc.next_due_date, sc.plan_status, cyc);
+        await masterDb.execute({ sql: `UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, system_type=?, country=?, currency=?, monthly_fee=?, last_paid_date=?, next_due_date=? WHERE id=?`, args: [cyc, sys, ctry, cur, fee, todayStr, expDate, sid] });
+        if (record_payment !== false) await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, cycleLabel(cyc), String(new Date().getFullYear()), fee, todayStr, 'SuperAdmin Assign', `Plan: ${sys} (${cyc})`, expDate, 'active', new Date().toISOString()] });
+        const freshSc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+        const apkMsg = await ensureApkIfMissingOnRenew(freshSc, req);
+        return res.json({ ok: 1, message: `✅ Subscribed (${cyc}) until ${expDate}${apkMsg}` });
+      }
+      if (action === 'set_date') {
+        if (!custom_date || !/^\d{4}-\d{2}-\d{2}$/.test(custom_date)) return res.status(400).json({ error: 'Valid YYYY-MM-DD date required' });
+        await masterDb.execute({ sql: `UPDATE super_schools SET next_due_date=? WHERE id=?`, args: [custom_date, sid] });
+        return res.json({ ok: 1, message: `📅 Expiry date set to ${custom_date}` });
+      }
+      if (action === 'activate') {
+        const expDate = (custom_date && /^\d{4}-\d{2}-\d{2}$/.test(custom_date)) ? custom_date : calcNextDueDate(sc.next_due_date, 'paid', plan_cycle || sc.plan_cycle || 'monthly');
+        await masterDb.execute({ sql: `UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, next_due_date=? WHERE id=?`, args: [plan_cycle || sc.plan_cycle || 'monthly', expDate, sid] });
+        return res.json({ ok: 1, message: `✅ Activated until ${expDate}` });
+      }
+      if (action === 'update_details') {
+        await masterDb.execute({ sql: `UPDATE super_schools SET name=COALESCE(NULLIF(?,''),name), phone=COALESCE(?,phone), email=COALESCE(?,email), monthly_fee=COALESCE(?,monthly_fee), plan_cycle=COALESCE(?,plan_cycle) WHERE id=?`, args: [name || '', phone !== undefined ? phone : null, email !== undefined ? email : null, monthly_fee !== undefined ? Number(monthly_fee) : null, plan_cycle || null, sid] });
+        return res.json({ ok: 1, message: '✅ School details updated!' });
+      }
+      res.status(400).json({ error: 'Invalid action' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/superadmin/school/:id/data-stats', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      const qCount = async (db, sql, args = []) => { try { const r = await db.execute({ sql, args }); return { c: Number(r.rows[0]?.c || 0), b: Number(r.rows[0]?.b || 0) }; } catch (e) { return { c: 0, b: 0 }; } };
+      const [paChat, taChat, supChat, st, tc, rc, fe, sa, cp, dc, nt, boughtPlans] = await Promise.all([
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(message,''))+LENGTH(COALESCE(sender_name,''))+64),0) b FROM school_chats WHERE room_type='admin_parent'"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(message,''))+LENGTH(COALESCE(sender_name,''))+64),0) b FROM school_chats WHERE room_type='admin_teacher'"),
+        qCount(masterDb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(message,''))+LENGTH(COALESCE(sender_name,''))+64),0) b FROM saas_support_chats WHERE school_id=?", [sid]),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(name,''))+LENGTH(COALESCE(parent_name,''))+128),0) b FROM students"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(name,''))+LENGTH(COALESCE(email,''))+128),0) b FROM teachers"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(data,''))+64),0) b FROM records"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(64),0) b FROM fees"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(64),0) b FROM salaries"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(description,''))+LENGTH(COALESCE(response,''))+64),0) b FROM school_complaints"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(file_data,''))+64),0) b FROM school_documents"),
+        qCount(sdb, "SELECT COUNT(*) c, COALESCE(SUM(LENGTH(COALESCE(message,''))+48),0) b FROM notifications"),
+        masterDb.execute({ sql: "SELECT *, COALESCE(status,'active') AS status FROM school_payments WHERE school_id=? ORDER BY id DESC LIMIT 80", args: [sid] }).catch(() => ({ rows: [] }))
+      ]);
+      res.json({ school: { id: sc.id, name: sc.name, slug: sc.slug, status: sc.status, plan_status: sc.plan_status, plan_cycle: sc.plan_cycle, system_type: sc.system_type, monthly_fee: sc.monthly_fee, currency: sc.currency, next_due_date: sc.next_due_date }, bought_plans: boughtPlans.rows, chats: { parent_admin: paChat, teacher_admin: taChat, admin_superadmin: supChat }, tables: { students: st, teachers: tc, records: rc, fees: fe, salaries: sa, complaints: cp, documents: dc, notifications: nt } });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.delete('/api/saas/superadmin/school/:id/clear-chats', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), scope = String(req.query.scope || ''), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      if (scope === 'support') { await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE school_id=?', args: [sid] }); return res.json({ ok: 1, message: 'Admin ↔ SuperAdmin chat cleared!' }); }
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      if (scope === 'parent_admin') await sdb.execute("DELETE FROM school_chats WHERE room_type='admin_parent'");
+      else if (scope === 'teacher_admin') await sdb.execute("DELETE FROM school_chats WHERE room_type='admin_teacher'");
+      else if (scope === 'school_all') await sdb.execute('DELETE FROM school_chats');
+      else if (scope === 'notifications') await sdb.execute('DELETE FROM notifications');
+      else return res.status(400).json({ error: 'Invalid scope' });
+      res.json({ ok: 1, message: 'Cleared cleanly!' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/rebuild-all-apks', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const rows = (await masterDb.execute("SELECT * FROM super_schools WHERE slug NOT IN ('demo','default') AND (apk_status IN ('ready','building') OR plan_status='paid')")).rows;
+      let count = 0; for (const s of rows) { try { await triggerGithubApkBuild(s, req); count++; } catch (e) {} }
+      res.json({ ok: 1, message: `Started APK rebuild for ${count} school(s)!` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/demo-login', async (req, res) => {
+    if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests.' });
+    try {
+      const cfg = await getConfig(), role = ['Admin', 'Teacher', 'Parent'].includes(req.body?.role) ? req.body.role : 'Admin', { demoRow, demoDb } = await getOrCreateDemoSchool(true), demoExpiresAt = Date.now() + (Number(cfg.demo_minutes) || 60) * 60 * 1000;
+      if (role === 'Admin') { const a = (await demoDb.execute('SELECT * FROM admins ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Admin', school_id: demoRow.id, school_slug: 'demo', user_id: a.id, user_key: a.user, name: a.name || 'Demo Principal' }), role: 'Admin', name: a.name || 'Demo Principal', id: a.id, school: 'demo', demoExpiresAt }); }
+      if (role === 'Teacher') { const tc = (await demoDb.execute('SELECT * FROM teachers ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Teacher', school_id: demoRow.id, school_slug: 'demo', user_id: tc.id, user_key: tc.email, name: tc.name }), role: 'Teacher', name: tc.name, id: tc.id, school: 'demo', demoExpiresAt }); }
+      const st = (await demoDb.execute('SELECT * FROM students WHERE portalLocked=0 ORDER BY id ASC LIMIT 1')).rows[0];
+      return res.json({ token: await createSession({ role: 'Parent', school_id: demoRow.id, school_slug: 'demo', user_key: st.cnic, name: st.parent_name || st.name }), role: 'Parent', name: st.parent_name || st.name, school: 'demo', demoExpiresAt });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/test-default-portal', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const system_type = String(req.body?.system_type || 'PK_BOARDS'), role = ['Admin', 'Teacher', 'Parent'].includes(req.body?.role) ? req.body.role : 'Admin', defRow = (await masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1')).rows[0];
+      if (!defRow) return res.status(404).json({ error: 'Default school not found' });
+      const defDb = await getSchoolClient(defRow), todayStr = new Date().toISOString().slice(0, 10), tpl = SYSTEM_TEMPLATES[system_type] || SYSTEM_TEMPLATES.PK_BOARDS;
+      await applyTemplateToSchoolDb(defDb, system_type, '');
+      await masterDb.execute({ sql: 'UPDATE super_schools SET country=?, system_type=?, currency=? WHERE id=?', args: [tpl.country, system_type, tpl.currency, defRow.id] }).catch(() => {});
+      if (role === 'Admin') { const a = (await defDb.execute('SELECT * FROM admins ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Admin', school_id: defRow.id, school_slug: defRow.slug, user_id: a.id, user_key: a.user, name: a.name || 'Admin' }), role: 'Admin', name: a.name || 'Admin', id: a.id, school: defRow.slug }); }
+      if (role === 'Teacher') { let tc = await defDb.execute('SELECT * FROM teachers WHERE active=1 ORDER BY id ASC LIMIT 1'); if (!tc.rows.length) { await defDb.execute({ sql: 'INSERT INTO teachers(name,email,phone,joining_date,pass,pass_enc,active) VALUES(?,?,?,?,?,?,1)', args: ['Test Teacher', 'testteacher', '03000000000', todayStr, bcrypt.hashSync('test123', 10), encPwd('test123')] }); tc = await defDb.execute('SELECT * FROM teachers WHERE active=1 ORDER BY id ASC LIMIT 1'); } return res.json({ token: await createSession({ role: 'Teacher', school_id: defRow.id, school_slug: defRow.slug, user_id: tc.rows[0].id, user_key: tc.rows[0].email, name: tc.rows[0].name }), role: 'Teacher', name: tc.rows[0].name, id: tc.rows[0].id, school: defRow.slug }); }
+      let st = await defDb.execute('SELECT * FROM students WHERE portalLocked=0 ORDER BY id ASC LIMIT 1'); if (!st.rows.length) { await defDb.execute({ sql: 'INSERT INTO students(name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(?,?,?,?,?,?,?,1,0)', args: ['Test Student', tpl.classes[0] || '1', '101', '1000000000001', 'Test Parent', '03000000000', todayStr] }); st = await defDb.execute('SELECT * FROM students WHERE portalLocked=0 ORDER BY id ASC LIMIT 1'); }
+      return res.json({ token: await createSession({ role: 'Parent', school_id: defRow.id, school_slug: defRow.slug, user_key: st.rows[0].cnic, name: st.rows[0].parent_name || st.rows[0].name }), role: 'Parent', name: st.rows[0].parent_name || st.rows[0].name, school: defRow.slug });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/register-school', async (req, res) => {
+    if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests. Wait 15 minutes.' });
+    try {
+      await ensureSaasMaster();
+      const cfg = await getConfig(), { name, slug: rawSlug, system_type = 'PK_BOARDS', phone, email, logo = '', proof_image = '', admin_name, admin_user, admin_pass, mode = 'direct_buy', billing_cycle = 'monthly', pay_method = '', trx_id = '' } = req.body;
+      if (mode === 'trial' && !cfg.free_trial_enabled) return res.status(403).json({ error: 'Free trial is disabled.' });
+      if (!isSafeImageDataUrl(logo) || !isSafeImageDataUrl(proof_image)) return res.status(400).json({ error: 'Invalid image (PNG/JPG/WEBP under 3MB).' });
+      const slug = String(rawSlug || name || '').trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+      if (!name || !slug || !admin_user || !admin_pass || String(admin_pass).length < 6) return res.status(400).json({ error: 'Fill School Name, Portal ID, Username & 6+ char Password!' });
+      if (['default', 'demo', 'admin', 'api', 'superadmin'].includes(slug)) return res.status(400).json({ error: `Portal ID "${slug}" is reserved!` });
+      const dupSchool = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?)', args: [slug] }), dupPending = await masterDb.execute({ sql: "SELECT id FROM pending_signups WHERE LOWER(slug)=LOWER(?) AND status='pending'", args: [slug] });
+      if (dupPending.rows.length) return res.status(400).json({ error: `Portal ID "${slug}" already has a pending request!` });
+      let isResubscribe = false;
+      if (dupSchool.rows.length) {
+        const exSc = dupSchool.rows[0];
+        if ((exSc.plan_status === 'unsubscribed' || exSc.status === 'locked') && mode === 'direct_buy') {
+          let verifiedOwner = false;
+          try { const sdb = await getSchoolClient(exSc), adm = (await sdb.execute({ sql: 'SELECT pass FROM admins WHERE LOWER(user)=LOWER(?) LIMIT 1', args: [admin_user.trim()] })).rows[0]; if (adm && bcrypt.compareSync(String(admin_pass), adm.pass)) verifiedOwner = true; } catch (e) {}
+          if (!verifiedOwner) return res.status(400).json({ error: `Portal ID "${slug}" exists! Enter your existing Admin Username & Password to re-subscribe.` });
+          isResubscribe = true;
+        } else return res.status(400).json({ error: `Portal ID "${slug}" is already taken!` });
+      }
+      const tpl = SYSTEM_TEMPLATES[system_type] || SYSTEM_TEMPLATES.PK_BOARDS, priceInfo = cfg.pricing[system_type] || cfg.pricing.CUSTOM, cycle = ['monthly', '6months', 'yearly'].includes(billing_cycle) ? billing_cycle : 'monthly', serverAmount = calcPriceForCycle(priceInfo, cycle), currency = priceInfo?.currency || tpl.currency;
+
+      if (mode === 'direct_buy') {
+        const cleanTrx = String(trx_id || '').trim(), pmLow = String(pay_method || '').toLowerCase(), isAutoGateway = pmLow.includes('polar') || pmLow.includes('paddle') || pmLow.includes('card');
+        if (!isAutoGateway) { if (!cleanTrx) return res.status(400).json({ error: 'Enter Transaction ID / Reference!' }); if (!proof_image) return res.status(400).json({ error: 'Payment Screenshot is required!' }); }
+        if (cleanTrx) {
+          const [d1, d2] = await Promise.all([masterDb.execute({ sql: "SELECT id FROM pending_signups WHERE LOWER(trx_id)=LOWER(?) AND trx_id!=''", args: [cleanTrx] }), masterDb.execute({ sql: 'SELECT id FROM payment_requests WHERE LOWER(trx_id)=LOWER(?)', args: [cleanTrx] })]);
+          if (d1.rows.length || d2.rows.length) return res.status(400).json({ error: 'Transaction ID already used!' });
+        }
+        const refCode = 'SF-' + crypto.randomBytes(3).toString('hex').toUpperCase(), passHash = bcrypt.hashSync(String(admin_pass), 10), passEnc = encPwd(String(admin_pass));
+        await masterDb.execute({ sql: `INSERT INTO pending_signups(ref_code,name,slug,system_type,country,currency,billing_cycle,amount,phone,email,logo,admin_name,admin_user,admin_pass_hash,admin_pass_enc,pay_method,trx_id,proof_image,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [refCode, name.trim(), slug, system_type, tpl.country, currency, cycle, serverAmount, (phone || '').trim(), (email || '').trim(), logo || '', (admin_name || 'Head Admin').trim(), admin_user.trim(), passHash, passEnc, pay_method || 'Manual Transfer', cleanTrx, proof_image || '', 'pending', new Date().toISOString()] });
+        if (sendOwnerEmail) sendOwnerEmail(`💳 ${isResubscribe ? 'Re-Subscribe' : 'Pending Subscription'} (${refCode}): ${name.trim()}`, `<p>Ref: <b>${refCode}</b><br>School: <b>${name.trim()}</b> (${slug})<br>Plan: ${cycle} (${currency} ${serverAmount})<br>Method: ${pay_method}<br>Trx: <b>${cleanTrx || 'Auto'}</b></p>`).catch(() => {});
+        sendWebPushToTargets("role='SuperAdmin'", [], `🆕 ${isResubscribe ? 'Re-Subscribe' : 'Approval Needed'}: ${name.trim()}`, `${cycle} • ${currency} ${serverAmount} (${pay_method})`, '/').catch(() => {});
+        const matchedPay = (cfg.custom_payments || []).find(m => m.enabled && m.title === pay_method && m.checkout_url);
+        let autoUrl = matchedPay?.checkout_url || '';
+        if (!autoUrl && pmLow.includes('polar')) autoUrl = (cycle === 'yearly' ? priceInfo.polar_yearly_url : cycle === '6months' ? priceInfo.polar_6m_url : priceInfo.polar_url) || '';
+        if (!autoUrl && pmLow.includes('paddle')) autoUrl = (cycle === 'yearly' ? priceInfo.paddle_yearly_url : cycle === '6months' ? priceInfo.paddle_6m_url : priceInfo.paddle_url) || '';
+        return res.json({ ok: 1, pendingVerification: true, ref_code: refCode, slug, amount: serverAmount, currency, billing_cycle: cycle, admin_user: admin_user.trim(), admin_pass, portal_url: `${resolvePlatformUrl(req, cfg)}/?school=${encodeURIComponent(slug)}`, checkout_url: autoUrl });
+      }
+
+      const dbInfo = await provisionTursoDatabase(slug), schoolDb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
+      await initSchool(schoolDb, name.trim()); await ensureSchoolSaasMeta(schoolDb);
+      await schoolDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE user=?', args: [admin_user.trim(), (admin_name || 'Head Admin').trim(), bcrypt.hashSync(admin_pass, 10), encPwd(admin_pass), 'admin'] });
+      await schoolDb.execute({ sql: 'UPDATE school SET logo=?, phone=?, email=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)', args: [logo || '', (phone || '').trim(), (email || '').trim()] });
+      await applyTemplateToSchoolDb(schoolDb, system_type, name.trim(), { currency });
+      const trialEndsAt = new Date(Date.now() + Math.max(1, Number(cfg.trial_hours) || 24) * 3600 * 1000).toISOString(), refCode = 'TR-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+      await masterDb.execute({ sql: `INSERT INTO super_schools(name,slug,ref_code,admin_user,admin_pass,db_name,db_url,db_token,status,phone,email,country,system_type,currency,monthly_fee,plan_status,plan_cycle,trial_ends_at,next_due_date,apk_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [name.trim(), slug, refCode, `reg_${slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', (phone || '').trim(), (email || '').trim(), tpl.country, system_type, currency, serverAmount, 'trial', 'monthly', trialEndsAt, trialEndsAt.slice(0, 10), 'none', new Date().toISOString()] });
+      const scRow = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE slug=?', args: [slug] })).rows[0], admRow = (await schoolDb.execute('SELECT id FROM admins LIMIT 1')).rows[0];
+      res.json({ ok: 1, pendingVerification: false, token: await createSession({ role: 'Admin', school_id: scRow.id, school_slug: slug, user_id: admRow.id, user_key: admin_user.trim(), name: (admin_name || 'Head Admin').trim() }), role: 'Admin', name: (admin_name || 'Head Admin').trim(), id: admRow.id, school: slug, ref_code: refCode, plan_status: 'trial', trial_ends_at: trialEndsAt, portal_url: `${resolvePlatformUrl(req, cfg)}/?school=${encodeURIComponent(slug)}` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/check-signup-status', async (req, res) => {
+    const ip = getClientIp(req); if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many attempts.' });
+    try {
+      await ensureSaasMaster();
+      const { ref_or_slug, admin_pass } = req.body, key = String(ref_or_slug || '').trim();
+      if (!key || !admin_pass) return res.status(400).json({ error: 'Reference/Portal ID & Password required' });
+      const r = await masterDb.execute({ sql: 'SELECT * FROM pending_signups WHERE UPPER(ref_code)=UPPER(?) OR LOWER(slug)=LOWER(?) ORDER BY id DESC LIMIT 1', args: [key, key] });
+      if (!r.rows.length) return res.status(404).json({ error: 'Record not found' });
+      const ps = r.rows[0];
+      if (!bcrypt.compareSync(String(admin_pass), ps.admin_pass_hash)) { await recordFailedLogin(ip); return res.status(401).json({ error: 'Invalid Password' }); }
+      if (ps.status === 'rejected') return res.json({ status: 'rejected', ref_code: ps.ref_code });
+      if (ps.status !== 'approved') return res.json({ status: 'pending', ref_code: ps.ref_code, slug: ps.slug, name: ps.name });
+      const cfg = await getConfig(), portalBase = resolvePlatformUrl(req, cfg), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [ps.approved_school_id] })).rows[0];
+      let apkReady = false, loginToken = '', admId = 1, admName = ps.admin_name || 'Head Admin';
+      if (sc) {
+        const rel = await checkApkReleaseReady(sc.slug); if (rel) { apkReady = true; if (sc.apk_status !== 'ready') await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='ready' WHERE id=?", args: [sc.id] }); }
+        try { const sdb = await getSchoolClient(sc), adm = (await sdb.execute('SELECT id, user, name FROM admins ORDER BY id ASC LIMIT 1')).rows[0]; if (adm) { admId = adm.id; admName = adm.name || admName; loginToken = await createSession({ role: 'Admin', school_id: sc.id, school_slug: sc.slug, user_id: adm.id, user_key: adm.user, name: admName }); } } catch (e) {}
+      }
+      res.json({ status: 'approved', ref_code: ps.ref_code, slug: ps.slug, name: ps.name, admin_user: ps.admin_user, plan_cycle: ps.billing_cycle, token: loginToken, role: 'Admin', admin_name: admName, id: admId, school: ps.slug, portal_url: `${portalBase}/?school=${encodeURIComponent(ps.slug)}`, apk_url: `${portalBase}/api/apk/${encodeURIComponent(ps.slug)}`, apk_ready: apkReady, qr_url: `${portalBase}/api/saas/qr/${encodeURIComponent(ps.slug)}` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.put('/api/saas/school-appearance', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const { system_type, currency, id_label, login_key_type, attendance_mode, period_count, result_template, voucher_template, stamp_image, signature_image, pc_hub_look, exams, apply_curriculum } = req.body;
+      if ((stamp_image !== undefined && !isSafeImageDataUrl(stamp_image)) || (signature_image !== undefined && !isSafeImageDataUrl(signature_image))) return res.status(400).json({ error: 'Invalid image (PNG/JPG/WEBP under 3MB)' });
+      if (apply_curriculum && system_type && SYSTEM_TEMPLATES[system_type]) {
+        const tpl = SYSTEM_TEMPLATES[system_type];
+        await applyTemplateToSchoolDb(req.db, system_type, '', { currency, id_label, login_key_type, attendance_mode });
+        if (req.sess.school_id) await masterDb.execute({ sql: 'UPDATE super_schools SET country=?, system_type=?, currency=? WHERE id=?', args: [tpl.country, system_type, currency || tpl.currency, req.sess.school_id] }).catch(() => {});
+      } else await req.db.execute({ sql: `UPDATE school SET currency=COALESCE(?,currency), id_label=COALESCE(?,id_label), login_key_type=COALESCE(?,login_key_type), attendance_mode=COALESCE(?,attendance_mode), period_count=COALESCE(?,period_count), result_template=COALESCE(?,result_template), voucher_template=COALESCE(?,voucher_template), stamp_image=COALESCE(?,stamp_image), signature_image=COALESCE(?,signature_image), pc_hub_look=COALESCE(?,pc_hub_look), exams=COALESCE(?,exams) WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`, args: [currency || null, id_label || null, login_key_type || null, attendance_mode || null, period_count ? Number(period_count) : null, result_template || null, voucher_template || null, stamp_image !== undefined ? stamp_image : null, signature_image !== undefined ? signature_image : null, pc_hub_look || null, Array.isArray(exams) ? JSON.stringify(exams) : null] });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/school-billing-apk', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const cfg = await getConfig(), sc = req.school, todayStr = new Date().toISOString().slice(0, 10);
+      let apkStatus = sc.apk_status || 'none', apkUrl = '', qrUrl = `/api/saas/qr/${encodeURIComponent(sc.slug)}`;
+      if (sc.plan_status === 'paid' || sc.slug === 'default' || apkStatus === 'building' || apkStatus === 'ready') { const rel = await checkApkReleaseReady(sc.slug); if (rel) { apkStatus = 'ready'; apkUrl = `/api/apk/${sc.slug}`; if (sc.apk_status !== 'ready') await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='ready' WHERE id=?", args: [sc.id] }); } }
+      const [reqs, officialPayments, defRow] = await Promise.all([masterDb.execute({ sql: 'SELECT id, billing_cycle, amount, currency, method, trx_id, status, created_at FROM payment_requests WHERE school_id=? ORDER BY id DESC LIMIT 20', args: [sc.id] }), masterDb.execute({ sql: "SELECT id, month, year, amount, paid_date, method, note, next_due_after, COALESCE(status,'active') AS status FROM school_payments WHERE school_id=? ORDER BY id DESC LIMIT 60", args: [sc.id] }), masterDb.execute('SELECT * FROM super_schools ORDER BY id ASC LIMIT 1')]);
+      let brandLogo = ''; if (defRow.rows[0]) { try { brandLogo = (await (await getSchoolClient(defRow.rows[0])).execute('SELECT logo FROM school ORDER BY id ASC LIMIT 1')).rows[0]?.logo || ''; } catch (e) {} }
+      const sysKey = sc.system_type || 'PK_BOARDS', filtered = filterMethodsForPrice(cfg, sysKey);
+      const activePlans = officialPayments.rows.filter(p => (p.status || 'active') === 'active' && String(p.next_due_after || '') >= todayStr);
+      res.json({ brandLogo, school: { id: sc.id, name: sc.name, slug: sc.slug, status: sc.status || 'active', ref_code: sc.ref_code || '', plan_status: sc.plan_status || 'active', plan_cycle: sc.plan_cycle || 'monthly', trial_ends_at: sc.trial_ends_at || '', next_due_date: sc.next_due_date || '', monthly_fee: sc.monthly_fee || filtered.priceInfo.price, currency: sc.currency || filtered.priceInfo.currency, country: sc.country || 'PK', system_type: sysKey }, apk: { status: apkStatus, downloadUrl: apkUrl, qrDownloadUrl: `${qrUrl}?download=1`, qrPreviewUrl: qrUrl }, pricing: filtered.priceInfo, mode: filtered.mode, methods: filtered.methods, requests: reqs.rows, paidHistory: officialPayments.rows, activePlans });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/payment-submit', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const cfg = await getConfig(), { method, trx_id, note, proof_image = '', billing_cycle = 'monthly' } = req.body, cleanTrx = String(trx_id || '').trim(), pmLow = String(method || '').toLowerCase(), isAuto = pmLow.includes('polar') || pmLow.includes('paddle') || pmLow.includes('card');
+      if (!isAuto && !cleanTrx) return res.status(400).json({ error: 'Transaction ID required!' });
+      if (!isAuto && !proof_image) return res.status(400).json({ error: 'Transaction Screenshot is required!' });
+      if (!isSafeImageDataUrl(proof_image)) return res.status(400).json({ error: 'Invalid screenshot (max 3MB)' });
+      if (cleanTrx && (await masterDb.execute({ sql: 'SELECT id FROM payment_requests WHERE LOWER(trx_id)=LOWER(?)', args: [cleanTrx] })).rows.length) return res.status(400).json({ error: 'Transaction ID already used!' });
+      const sc = req.school, priceInfo = cfg.pricing[sc.system_type || 'PK_BOARDS'] || cfg.pricing.CUSTOM, cycle = ['monthly', '6months', 'yearly'].includes(billing_cycle) ? billing_cycle : 'monthly', serverAmt = calcPriceForCycle(priceInfo, cycle);
+      await masterDb.execute({ sql: 'INSERT INTO payment_requests(school_id,school_name,school_slug,country,system_type,billing_cycle,amount,currency,method,trx_id,proof_image,note,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [sc.id, sc.name, sc.slug, sc.country || 'PK', sc.system_type || 'PK_BOARDS', cycle, serverAmt, priceInfo.currency || sc.currency || 'Rs.', method || 'Payment', cleanTrx, proof_image || '', String(note || '').trim(), 'pending', new Date().toISOString()] });
+      if (sendOwnerEmail) sendOwnerEmail(`💳 Renewal Payment (${cycle}): ${sc.name}`, `<p>School: <b>${sc.name}</b><br>Plan: ${cycle}<br>Method: ${method}<br>Trx: <b>${cleanTrx}</b></p>`).catch(() => {});
+      sendWebPushToTargets("role='SuperAdmin'", [], `💳 Renewal Approval: ${sc.name}`, `${cycle} • ${priceInfo.currency || sc.currency} ${serverAmt}`, '/').catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => { try { const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim(); let sql = 'SELECT * FROM notifications WHERE 1=1', args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset); res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 }); } catch (e) { res.json({ rows: [], retentionDays: 30 }); } });
+
+  async function activateAutoGatewayOrder(slug, refCode, cycle, methodLabel, orderId, paidAmt, req) {
+    if (!refCode && !slug) return;
+    const pend = await masterDb.execute({ sql: "SELECT * FROM pending_signups WHERE (ref_code=? OR LOWER(slug)=LOWER(?)) AND status='pending' LIMIT 1", args: [refCode, slug] });
+    if (pend.rows.length) { await provisionApprovedPendingSignup(pend.rows[0], req); return; }
+    const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE LOWER(slug)=LOWER(?)', args: [slug] });
+    if (r.rows.length) {
+      const sc = r.rows[0], todayStr = new Date().toISOString().slice(0, 10), nextDue = calcNextDueDate(sc.next_due_date, sc.plan_status, cycle), amt = paidAmt || sc.monthly_fee || 0;
+      await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, last_paid_date=?, next_due_date=? WHERE id=?", args: [cycle, todayStr, nextDue, sc.id] });
+      await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, cycleLabel(cycle), String(new Date().getFullYear()), amt, todayStr, methodLabel, `Order ${orderId || ''}`, nextDue, 'active', new Date().toISOString()] });
+      await ensureApkIfMissingOnRenew(sc, req);
+    }
+  }
+
+  app.post('/api/saas/webhook/polar', async (req, res) => { try { await ensureSaasMaster(); const cfg = await getConfig(), secret = cfg.polar_webhook_secret || process.env.POLAR_WEBHOOK_SECRET; if (secret) { const sig = req.headers['webhook-signature'] || '', id = req.headers['webhook-id'] || '', ts = req.headers['webhook-timestamp'] || ''; if (!sig) return res.status(401).json({ error: 'Missing sig' }); const expected = crypto.createHmac('sha256', secret.startsWith('whsec_') ? Buffer.from(secret.slice(6), 'base64') : Buffer.from(secret)).update(`${id}.${ts}.${JSON.stringify(req.body)}`).digest('base64'); if (!sig.includes(expected)) return res.status(401).json({ error: 'Invalid sig' }); } const evt = req.body || {}; if (['order.paid', 'subscription.active', 'subscription.created'].includes(evt.type || '')) { const meta = evt.data?.metadata || evt.data?.customer?.metadata || {}; await activateAutoGatewayOrder(String(meta.school_slug || '').trim().toLowerCase(), String(meta.ref_code || '').trim().toUpperCase(), meta.billing_cycle || 'monthly', 'Polar.sh Card', evt.data?.id, evt.data?.amount ? (Number(evt.data.amount) / 100) : 0, req); } res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.post('/api/saas/webhook/paddle', async (req, res) => { try { await ensureSaasMaster(); const cfg = await getConfig(), secret = cfg.paddle_webhook_secret || process.env.PADDLE_WEBHOOK_SECRET; if (secret && !req.headers['paddle-signature']) return res.status(401).json({ error: 'Missing Paddle sig' }); const evt = req.body || {}; if (['transaction.completed', 'subscription.activated', 'subscription.created'].includes(evt.event_type || '')) { const cd = evt.data?.custom_data || {}; await activateAutoGatewayOrder(String(cd.school_slug || '').trim().toLowerCase(), String(cd.ref_code || '').trim().toUpperCase(), cd.billing_cycle || 'monthly', 'Paddle Card/PayPal', evt.data?.id, 0, req); } res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+
+  app.get('/api/saas/superadmin/overview', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const cfg = await getConfig();
+      const schools = (await masterDb.execute('SELECT id, name, slug, ref_code, status, phone, email, country, system_type, currency, monthly_fee, plan_status, plan_cycle, trial_ends_at, next_due_date, last_paid_date, apk_status, created_at FROM super_schools ORDER BY id ASC')).rows;
+      const pendingSignups = (await masterDb.execute("SELECT id, ref_code, name, slug, system_type, country, currency, billing_cycle, amount, phone, email, logo, proof_image, admin_user, pay_method, trx_id, status, created_at FROM pending_signups WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows;
+      const renewalRequests = (await masterDb.execute("SELECT * FROM payment_requests WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows;
+      const allPayments = (await masterDb.execute("SELECT *, COALESCE(status,'active') AS status FROM school_payments ORDER BY id DESC LIMIT 500")).rows;
+      const payBySchool = {};
+      for (const p of allPayments) { if (!payBySchool[p.school_id]) payBySchool[p.school_id] = []; payBySchool[p.school_id].push(p); }
+      const enrichedSchools = schools.map(s => ({ ...s, bought_plans: payBySchool[s.id] || [] }));
+      let demoStats = { students: 0, teachers: 0, records: 0, lastReset: await getKv('last_demo_reset_ts', '0') };
+      const demoRow = enrichedSchools.find(s => s.slug === 'demo');
+      if (demoRow) { try { const ddb = await getSchoolClient((await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [demoRow.id] })).rows[0]); const [sc, tc, rc] = await Promise.all([ddb.execute('SELECT COUNT(*) c FROM students'), ddb.execute('SELECT COUNT(*) c FROM teachers'), ddb.execute('SELECT COUNT(*) c FROM records')]); demoStats = { students: Number(sc.rows[0]?.c || 0), teachers: Number(tc.rows[0]?.c || 0), records: Number(rc.rows[0]?.c || 0), lastReset: demoStats.lastReset }; } catch (e) {} }
+      const paidSchools = enrichedSchools.filter(s => s.slug !== 'demo' && s.slug !== 'default'), trialSchools = enrichedSchools.filter(s => s.plan_status === 'trial');
+      const boards = Object.entries(SYSTEM_TEMPLATES).map(([k, v]) => ({ key: k, label: cfg.pricing[k]?.label || k, country: v.country, currency: v.currency, id_label: v.id_label, weekend_days: v.weekend_days, classes: v.classes, exams: v.exams, grading: v.grading }));
+      res.json({ pendingSignups, renewalRequests, paidSchools, trialSchools, allPayments, demoRow, demoStats, boards, pricing: cfg.pricing });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/pending-signup/:id/approve', auth(['SuperAdmin']), async (req, res) => { try { await ensureSaasMaster(); const r = await masterDb.execute({ sql: "SELECT * FROM pending_signups WHERE id=? AND status='pending'", args: [req.params.id] }); if (!r.rows.length) return res.status(404).json({ error: 'Not found' }); const resInfo = await provisionApprovedPendingSignup(r.rows[0], req); res.json({ ok: 1, message: `✅ School Activated${resInfo.apkMsg}`, portal_url: resInfo.portalUrl }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.post('/api/saas/superadmin/pending-signup/:id/reject', auth(['SuperAdmin']), async (req, res) => { try { await masterDb.execute({ sql: "UPDATE pending_signups SET status='rejected', reviewed_at=? WHERE id=?", args: [new Date().toISOString(), req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+
+  app.get('/api/saas/superadmin/school/:id/full-record', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const cfg = await getConfig(), scRes = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [req.params.id] }); if (!scRes.rows.length) return res.status(404).json({ error: 'Not found' });
+      const school = scRes.rows[0], sdb = await getSchoolClient(school); await ensureSchoolSaasMeta(sdb);
+      const [admins, teachers, students, fees, payHistory] = await Promise.all([sdb.execute('SELECT id, user, name, status, pass_enc FROM admins'), sdb.execute('SELECT id, name, email, phone, joining_date, active, pass_enc FROM teachers ORDER BY name'), sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, joining_date, feePaid, portalLocked FROM students ORDER BY class, name'), sdb.execute('SELECT * FROM fees ORDER BY id DESC LIMIT 100'), masterDb.execute({ sql: "SELECT *, COALESCE(status,'active') AS status FROM school_payments WHERE school_id=? ORDER BY id DESC", args: [school.id] })]);
+      res.json({ pricing: cfg.pricing, school: { id: school.id, name: school.name, slug: school.slug, ref_code: school.ref_code || '', status: school.status, phone: school.phone, email: school.email, country: school.country, system_type: school.system_type, currency: school.currency, monthly_fee: school.monthly_fee, plan_status: school.plan_status, plan_cycle: school.plan_cycle, trial_ends_at: school.trial_ends_at, next_due_date: school.next_due_date, last_paid_date: school.last_paid_date, apk_status: school.apk_status }, admins: admins.rows.map(a => ({ ...a, pass_plain: decPwd(a.pass_enc) })), teachers: teachers.rows.map(t => ({ ...t, pass_plain: decPwd(t.pass_enc) })), students: students.rows, fees: fees.rows, billingHistory: payHistory.rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/demo-reset', auth(['SuperAdmin']), async (req, res) => { try { await resetDemoData((await getOrCreateDemoSchool(false)).demoDb); res.json({ ok: 1, message: 'Demo Reset!' }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.get('/api/saas/superadmin/config', auth(['SuperAdmin']), async (req, res) => { try { res.json(await getConfig()); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.put('/api/saas/superadmin/config', auth(['SuperAdmin']), async (req, res) => { try { const updated = { ...(await getConfig()), ...req.body }; await saveConfig(updated); res.json({ ok: 1, config: updated }); } catch (e) { res.status(500).json({ error: e.message }); } });
+
+  app.post('/api/saas/superadmin/payments/:id/approve', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const r = await masterDb.execute({ sql: 'SELECT * FROM payment_requests WHERE id=?', args: [req.params.id] }); if (!r.rows.length) return res.status(404).json({ error: 'Not found' });
+      const pr = r.rows[0], sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [pr.school_id] })).rows[0]; if (!sc) return res.status(404).json({ error: 'School not found' });
+      const todayStr = new Date().toISOString().slice(0, 10), cycle = pr.billing_cycle || 'monthly', nextDue = calcNextDueDate(sc.next_due_date, sc.plan_status, cycle);
+      await masterDb.execute({ sql: "UPDATE payment_requests SET status='approved', reviewed_at=? WHERE id=?", args: [new Date().toISOString(), pr.id] });
+      await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, last_paid_date=?, next_due_date=? WHERE id=?", args: [cycle, todayStr, nextDue, sc.id] });
+      await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, cycleLabel(cycle), String(new Date().getFullYear()), pr.amount || sc.monthly_fee || 0, todayStr, pr.method, `Trx: ${pr.trx_id}`, nextDue, 'active', new Date().toISOString()] });
+      sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], `✅ Plan Approved (${cycle})`, `Valid until ${nextDue}`, `/?school=${sc.slug}`).catch(() => {});
+      const apkMsg = await ensureApkIfMissingOnRenew(sc, req);
+      res.json({ ok: 1, message: `Approved (${cycle}) — Valid until ${nextDue}${apkMsg}` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/saas/superadmin/payments/:id/reject', auth(['SuperAdmin']), async (req, res) => { try { await masterDb.execute({ sql: "UPDATE payment_requests SET status='rejected', reviewed_at=? WHERE id=?", args: [new Date().toISOString(), req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.post('/api/saas/superadmin/school/:id/build-apk', auth(['SuperAdmin']), async (req, res) => { try { const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [req.params.id] }); if (!r.rows.length) return res.status(404).json({ error: 'Not found' }); const info = await triggerGithubApkBuild(r.rows[0], req); res.json({ ok: 1, message: `APK Build started for "${r.rows[0].slug}" (${info.portalUrl})!` }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.post('/api/saas/superadmin/run-cleanup', auth(['SuperAdmin']), async (req, res) => { try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
 };
-window._saSendSupportMsg=async()=>{const inp=$('#sa-chat-inp'),t=window._saSupTarget;if(!inp||!t)return;const message=inp.value.trim();if(!message)return;inp.value='';await call('POST','/saas/support-chat',t.type==='visitor'?{visitor_key:t.vk,message}:{school_id:t.sid,message});window._saOpenSupThread(t.type,t.sid,t.vk,t.name);};
-window._saDeleteSupportChat=()=>{const t=window._saSupTarget;if(!t)return;confirmModal('Delete Chat',`Delete chat for "${t.name}"?`,async()=>{toast((await call('DELETE',`/saas/superadmin/support-chat?${t.type==='visitor'?`visitor_key=${encodeURIComponent(t.vk)}`:`school_id=${t.sid}`}`)).message);window._saOpenSupThread(t.type,t.sid,t.vk,t.name);});};
-
-async function renderSaasOverview(defaultTab=''){
-  const b=$('#sa-body');b.innerHTML='<div class="card">Loading SuperAdmin Control...</div>';
-  const d=await call('GET','/saas/superadmin/overview');window._saOverviewData=d;const pendCount=d.pendingSignups.length+d.renewalRequests.length;
-  if(!window._saasState.saSelectedSchoolId&&d.paidSchools?.length)window._saasState.saSelectedSchoolId=d.paidSchools[0].id;
-  const openTab=defaultTab||(pendCount?'pending':'paid');
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🛡️ SchoolField Executive Control</h2><small>Sequential School List, Per-Plan Unsubscribe, Approvals & Branded APKs</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="green btn-xs" onclick="saTab('SaasSearch')">🔍 Global Search</button><button class="btn-xs" onclick="saTab('SaasDataManager')">🗂️ Data & Chats</button><button class="gray btn-xs" onclick="saTab('SaasPayments')">💳 Gateways</button></div></div><div class="card"><div class="stat-summary-bar"><div class="stat-chip"><small>⏳ Pending Approvals</small><b style="color:#d97706;">${pendCount}</b></div><div class="stat-chip"><small>💎 Managed Schools</small><b>${d.paidSchools.length}</b></div><div class="stat-chip"><small>📜 Total Bought Plans</small><b>${(d.allPayments||[]).length}</b></div><div class="stat-chip"><small>🕐 Trials</small><b>${d.trialSchools.length}</b></div></div><div class="tabs" id="sa-ov-tabs"><div class="tab ${openTab==='pending'?'active':''}" onclick="window._saSwitchOv('pending',this)">⏳ Pending Approvals (${pendCount})</div><div class="tab ${openTab==='paid'?'active':''}" onclick="window._saSwitchOv('paid',this)">🏫 School List & Bought Plans (${d.paidSchools.length})</div><div class="tab ${openTab==='records'?'active':''}" onclick="window._saSwitchOv('records',this)">📜 All Purchase Records (${(d.allPayments||[]).length})</div><div class="tab ${openTab==='trial'?'active':''}" onclick="window._saSwitchOv('trial',this)">🕐 Trials (${d.trialSchools.length})</div></div><div id="sa-ov-body"></div></div>`;
+Per-Plan Unsubscribe, Reactivate, Date Editor & Branded APKs</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="green btn-xs" onclick="saTab('SaasSearch')">🔍 Global Search</button><button class="btn-xs" onclick="saTab('SaasDataManager')">🗂️ Data & Chats</button><button class="gray btn-xs" onclick="saTab('SaasPayments')">💳 Gateways</button></div></div><div class="card"><div class="stat-summary-bar"><div class="stat-chip"><small>⏳ Pending Approvals</small><b style="color:#d97706;">${pendCount}</b></div><div class="stat-chip"><small>💎 Managed Schools</small><b>${d.paidSchools.length}</b></div><div class="stat-chip"><small>📜 Total Bought Plans</small><b>${(d.allPayments||[]).length}</b></div><div class="stat-chip"><small>🕐 Trials</small><b>${d.trialSchools.length}</b></div></div><div class="tabs" id="sa-ov-tabs"><div class="tab ${openTab==='pending'?'active':''}" onclick="window._saSwitchOv('pending',this)">⏳ Pending Approvals (${pendCount})</div><div class="tab ${openTab==='paid'?'active':''}" onclick="window._saSwitchOv('paid',this)">🏫 School List & Bought Plans (${d.paidSchools.length})</div><div class="tab ${openTab==='records'?'active':''}" onclick="window._saSwitchOv('records',this)">📜 All Purchase Records (${(d.allPayments||[]).length})</div><div class="tab ${openTab==='trial'?'active':''}" onclick="window._saSwitchOv('trial',this)">🕐 Trials (${d.trialSchools.length})</div></div><div id="sa-ov-body"></div></div>`;
   window._saSwitchOv(openTab,document.querySelector(`#sa-ov-tabs .tab${openTab==='paid'?':nth-child(2)':openTab==='records'?':nth-child(3)':openTab==='trial'?':nth-child(4)':':first-child'}`));
 }
 window._saViewProofImg=(imgData,title)=>openModalBox(`<h3 style="margin-top:0;">🖼️ Payment Screenshot — ${esc(title)}</h3><div style="text-align:center;"><img src="${imgData}" style="max-width:100%;max-height:70vh;border-radius:10px;border:1px solid #ddd;"></div><button class="gray w-100" onclick="this.closest('.modal-overlay').remove()" style="margin-top:12px;">Close</button>`,'620px');
@@ -909,7 +1133,7 @@ window._saRenderSelectedSchoolPanel=()=>{
     </div>
   </div>
   <h3 style="margin:10px 0 8px;">📜 Bought Plans for ${esc(s.name)} (${bps.length})</h3>
-  <div class="table-wrap"><table><tr><th>#</th><th>Paid Date</th><th>Plan Bought</th><th>Amount</th><th>Method</th><th>Ref / Note</th><th>Valid Until</th><th>Status</th><th>Action</th></tr>${bps.map((b,i)=>`<tr><td>${i+1}</td><td>${esc(b.paid_date)}</td><td><b>${esc(b.month)} ${esc(b.year)}</b></td><td><b>${esc(s.currency||'')} ${b.amount}</b></td><td>${esc(b.method)}</td><td><small>${esc(b.note||'-')}</small></td><td><b>${esc(b.next_due_after||'-')}</b></td><td>${planStatusBadge(b,todayStr)}</td><td>${(b.status||'active')==='active'?`<button class="red btn-xs" onclick="window._saUnsubscribeSinglePlan(${s.id},${b.id},'${esc(b.month)} ${esc(b.year)}')">🚫 Unsubscribe</button>`:'<small>Done</small>'}</td></tr>`).join('')||'<tr><td colspan="9">No bought plans recorded yet.</td></tr>'}</table></div>`;
+  <div class="table-wrap"><table><tr><th>#</th><th>Start Date</th><th>Plan Bought</th><th>Amount</th><th>Method</th><th>Ref / Note</th><th>End Date</th><th>Status</th><th>Action</th></tr>${bps.map((b,i)=>`<tr><td>${i+1}</td><td>${esc(b.paid_date)}</td><td><b>${esc(b.month)} ${esc(b.year)}</b></td><td><b>${esc(s.currency||'')} ${b.amount}</b></td><td>${esc(b.method)}</td><td><small>${esc(b.note||'-')}</small></td><td><b>${esc(b.next_due_after||'-')}</b></td><td>${planStatusBadge(b,todayStr)}</td><td>${renderPlanRowActions(s.id,b,`${b.month} ${b.year}`)}</td></tr>`).join('')||'<tr><td colspan="9">No bought plans recorded yet.</td></tr>'}</table></div>`;
 };
 
 window._saSwitchOv=function(tab,el){
@@ -923,7 +1147,7 @@ window._saSwitchOv=function(tab,el){
     window._saRenderSelectedSchoolPanel();
   }else if(tab==='records'){
     const todayStr=today();
-    box.innerHTML=`<div class="table-wrap"><table><tr><th>#</th><th>Paid Date</th><th>School</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref / Trx</th><th>Valid Until</th><th>Status</th><th>Action</th></tr>${(d.allPayments||[]).map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.paid_date)}</td><td><b>${esc(p.school_name)}</b></td><td>${esc(p.month)} ${esc(p.year)}</td><td><b>${p.amount}</b></td><td>${esc(p.method)}</td><td><small>${esc(p.note||'-')}</small></td><td><b>${esc(p.next_due_after||'-')}</b></td><td>${planStatusBadge(p,todayStr)}</td><td style="display:flex;gap:4px;flex-wrap:wrap;">${(p.status||'active')==='active'?`<button class="red btn-xs" onclick="window._saUnsubscribeSinglePlan(${p.school_id},${p.id},'${esc(p.school_name)} - ${esc(p.month)}')">🚫 Unsubscribe</button>`:''}<button class="btn-xs" onclick="window._saasPrintSubInvoice(${i},true)">🧾 Receipt</button></td></tr>`).join('')||'<tr><td colspan="10">No records yet.</td></tr>'}</table></div>`;
+    box.innerHTML=`<div class="table-wrap"><table><tr><th>#</th><th>Start Date</th><th>School</th><th>Plan</th><th>Amount</th><th>Method</th><th>Ref / Trx</th><th>End Date</th><th>Status</th><th>Action</th></tr>${(d.allPayments||[]).map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.paid_date)}</td><td><b>${esc(p.school_name)}</b></td><td>${esc(p.month)} ${esc(p.year)}</td><td><b>${p.amount}</b></td><td>${esc(p.method)}</td><td><small>${esc(p.note||'-')}</small></td><td><b>${esc(p.next_due_after||'-')}</b></td><td>${planStatusBadge(p,todayStr)}</td><td style="display:flex;gap:4px;flex-wrap:wrap;">${renderPlanRowActions(p.school_id,p,`${p.school_name} - ${p.month}`)}<button class="btn-xs" onclick="window._saasPrintSubInvoice(${i},true)">🧾</button></td></tr>`).join('')||'<tr><td colspan="10">No records yet.</td></tr>'}</table></div>`;
   }else{
     box.innerHTML=`<div class="table-wrap"><table><tr><th>#</th><th>School</th><th>Plan Taken</th><th>Trial Expires</th><th>Status</th><th>Actions</th></tr>${d.trialSchools.map((s,i)=>`<tr><td>${i+1}</td><td><b>${esc(s.name)}</b> (${esc(s.slug)})<br><small>📞 ${esc(s.phone||'-')} • ✉️ ${esc(s.email||'-')}</small></td><td><span class="badge info">${esc(s.system_type||'PK_BOARDS')}</span><br><small>${esc(s.currency||'Rs.')} ${s.monthly_fee||0}</small></td><td>${esc((s.trial_ends_at||'-').replace('T',' ').slice(0,16))}</td><td><span class="badge ${s.status==='active'?'leave':'lock'}">${esc(s.status)}</span></td><td style="display:flex;gap:4px;"><button class="green btn-xs" onclick="window._saManageSchoolModal(${s.id})">⚙️ Subscribe</button><button class="red btn-xs" onclick="window._saDirectUnsubscribe(${s.id},'${esc(s.name)}')">🚫 Unsub</button><button class="btn-xs" onclick="window._saOpenSchoolDataStats(${s.id})">🗂️ Data</button><button class="btn-xs" onclick="window._saInspectFullSchool(${s.id})">📋 A-Z</button><button class="red btn-xs" onclick="deleteSchoolFromSuperAdmin(${s.id},'${esc(s.name)}','')">🗑️</button></td></tr>`).join('')||'<tr><td colspan="6">None</td></tr>'}</table></div>`;
   }
@@ -938,7 +1162,7 @@ window._saBuildApkQuick=async id=>{toast('Starting APK...','info');try{toast((aw
 window._saInspectFullSchool=async id=>{
   const b=$('#sa-body');b.innerHTML='<div class="card">Loading A-Z Record...</div>';
   const d=await call('GET',`/saas/superadmin/school/${id}/full-record`),s=d.school,todayStr=today();
-  b.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><div><h2 class="m0">📋 ${esc(s.name)}</h2><small>${esc(s.slug)} • Ref: ${esc(s.ref_code||'-')} • ${esc(s.system_type)} (${esc(s.plan_cycle||'monthly')}) • 📞 ${esc(s.phone||'-')} • ✉️ ${esc(s.email||'-')}</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="${s.status==='active'?'red':'green'} btn-xs" onclick="toggleSchoolStatus(${s.id},'${s.status}').then(()=>window._saInspectFullSchool(${s.id}))">${s.status==='active'?'🔒 Lock':'🔓 Unlock'}</button><button class="green btn-xs" onclick="window._saManageSchoolModal(${s.id})">⚙️ Subscribe / Date</button><button class="btn-xs" onclick="window._saOpenSchoolDataStats(${s.id})">🗂️ Data & Chats</button><button class="btn-xs" onclick="downloadSchoolFullData(${s.id},'${esc(s.name)}')">📥 Full Backup</button><button class="btn-xs" onclick="window._saBuildApkQuick(${s.id})">📱 Build APK</button><a href="/api/saas/qr/${esc(s.slug)}?download=1" download class="badge info" style="text-decoration:none;padding:8px 12px;">⬇️ QR</a><button class="gray btn-xs" onclick="renderSaasOverview('paid')">← Back</button></div></div><div class="stat-summary-bar"><div class="stat-chip"><small>Admins</small><b>${d.admins.length}</b></div><div class="stat-chip"><small>Teachers</small><b>${d.teachers.length}</b></div><div class="stat-chip"><small>Students</small><b>${d.students.length}</b></div><div class="stat-chip"><small>Bought Plans</small><b>${d.billingHistory.length}</b></div></div><h3>📜 Bought Plans (${d.billingHistory.length})</h3><div class="table-wrap"><table><tr><th>#</th><th>Paid Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>Valid Until</th><th>Status</th><th>Action</th></tr>${d.billingHistory.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.paid_date)}</td><td><b>${esc(p.month)} ${esc(p.year)}</b></td><td><b>${esc(s.currency||'')} ${p.amount}</b></td><td>${esc(p.method)}</td><td><b>${esc(p.next_due_after||'-')}</b></td><td>${planStatusBadge(p,todayStr)}</td><td>${(p.status||'active')==='active'?`<button class="red btn-xs" onclick="window._saUnsubscribeSinglePlan(${s.id},${p.id},'${esc(p.month)} ${esc(p.year)}')">🚫 Unsubscribe</button>`:'<small>Done</small>'}</td></tr>`).join('')||'<tr><td colspan="8">None</td></tr>'}</table></div><h3>👑 Admins</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Saved Password</th><th>Action</th></tr>${d.admins.map(a=>`<tr><td>${esc(a.name)}</td><td><code>${esc(a.user)}</code></td><td>${a.pass_plain?`<code>${esc(a.pass_plain)}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(a.pass_plain)}')">📋</button>`:'<small>Captures on login</small>'}</td><td><button class="btn-xs" onclick="window._saQuickSetPass(${s.id},'Admin',${a.id},'${esc(a.user)}')">🔑 Set Pass</button></td></tr>`).join('')||'<tr><td colspan="4">None</td></tr>'}</table></div><h3>👨‍🏫 Teachers</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Phone</th><th>Saved Password</th><th>Manage</th></tr>${d.teachers.map(t=>`<tr><td>${esc(t.name)}</td><td><code>${esc(t.email)}</code></td><td>${esc(t.phone||'-')}</td><td>${t.pass_plain?`<code>${esc(t.pass_plain)}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(t.pass_plain)}')">📋</button>`:'<small>Captures on login</small>'}</td><td style="display:flex;gap:4px;"><button class="green btn-xs" onclick="window._saViewTeacherFull(${s.id},${t.id})">⚙️ Manage</button><button class="btn-xs" onclick="window._saQuickSetPass(${s.id},'Teacher',${t.id},'${esc(t.email)}')">🔑 Pass</button></td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div><h3>🎓 Students</h3><div class="table-wrap"><table><tr><th>Name</th><th>Parent</th><th>Class / Roll</th><th>Login Key</th><th>Manage</th></tr>${d.students.map(st=>`<tr><td>${esc(st.name)}</td><td>${esc(st.parent_name||'-')}</td><td>${esc(st.class)} / ${esc(st.roll||'-')}</td><td><code>${esc(st.cnic||'-')}</code></td><td><button class="green btn-xs" onclick="window._saViewStudentFull(${s.id},${st.id})">⚙️ Manage</button></td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div></div>`;
+  b.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;"><div><h2 class="m0">📋 ${esc(s.name)}</h2><small>${esc(s.slug)} • Ref: ${esc(s.ref_code||'-')} • ${esc(s.system_type)} (${esc(s.plan_cycle||'monthly')}) • 📞 ${esc(s.phone||'-')} • ✉️ ${esc(s.email||'-')}</small></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="${s.status==='active'?'red':'green'} btn-xs" onclick="toggleSchoolStatus(${s.id},'${s.status}').then(()=>window._saInspectFullSchool(${s.id}))">${s.status==='active'?'🔒 Lock':'🔓 Unlock'}</button><button class="green btn-xs" onclick="window._saManageSchoolModal(${s.id})">⚙️ Subscribe / Date</button><button class="btn-xs" onclick="window._saOpenSchoolDataStats(${s.id})">🗂️ Data & Chats</button><button class="btn-xs" onclick="downloadSchoolFullData(${s.id},'${esc(s.name)}')">📥 Full Backup</button><button class="btn-xs" onclick="window._saBuildApkQuick(${s.id})">📱 Build APK</button><a href="/api/saas/qr/${esc(s.slug)}?download=1" download class="badge info" style="text-decoration:none;padding:8px 12px;">⬇️ QR</a><button class="gray btn-xs" onclick="renderSaasOverview('paid')">← Back</button></div></div><div class="stat-summary-bar"><div class="stat-chip"><small>Admins</small><b>${d.admins.length}</b></div><div class="stat-chip"><small>Teachers</small><b>${d.teachers.length}</b></div><div class="stat-chip"><small>Students</small><b>${d.students.length}</b></div><div class="stat-chip"><small>Bought Plans</small><b>${d.billingHistory.length}</b></div></div><h3>📜 Bought Plans (${d.billingHistory.length})</h3><div class="table-wrap"><table><tr><th>#</th><th>Start Date</th><th>Plan</th><th>Amount</th><th>Method</th><th>End Date</th><th>Status</th><th>Action</th></tr>${d.billingHistory.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.paid_date)}</td><td><b>${esc(p.month)} ${esc(p.year)}</b></td><td><b>${esc(s.currency||'')} ${p.amount}</b></td><td>${esc(p.method)}</td><td><b>${esc(p.next_due_after||'-')}</b></td><td>${planStatusBadge(p,todayStr)}</td><td>${renderPlanRowActions(s.id,p,`${p.month} ${p.year}`)}</td></tr>`).join('')||'<tr><td colspan="8">None</td></tr>'}</table></div><h3>👑 Admins</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Saved Password</th><th>Action</th></tr>${d.admins.map(a=>`<tr><td>${esc(a.name)}</td><td><code>${esc(a.user)}</code></td><td>${a.pass_plain?`<code>${esc(a.pass_plain)}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(a.pass_plain)}')">📋</button>`:'<small>Captures on login</small>'}</td><td><button class="btn-xs" onclick="window._saQuickSetPass(${s.id},'Admin',${a.id},'${esc(a.user)}')">🔑 Set Pass</button></td></tr>`).join('')||'<tr><td colspan="4">None</td></tr>'}</table></div><h3>👨‍🏫 Teachers</h3><div class="table-wrap"><table><tr><th>Name</th><th>User</th><th>Phone</th><th>Saved Password</th><th>Manage</th></tr>${d.teachers.map(t=>`<tr><td>${esc(t.name)}</td><td><code>${esc(t.email)}</code></td><td>${esc(t.phone||'-')}</td><td>${t.pass_plain?`<code>${esc(t.pass_plain)}</code> <button class="btn-xs" onclick="window._saCopyText('${esc(t.pass_plain)}')">📋</button>`:'<small>Captures on login</small>'}</td><td style="display:flex;gap:4px;"><button class="green btn-xs" onclick="window._saViewTeacherFull(${s.id},${t.id})">⚙️ Manage</button><button class="btn-xs" onclick="window._saQuickSetPass(${s.id},'Teacher',${t.id},'${esc(t.email)}')">🔑 Pass</button></td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div><h3>🎓 Students</h3><div class="table-wrap"><table><tr><th>Name</th><th>Parent</th><th>Class / Roll</th><th>Login Key</th><th>Manage</th></tr>${d.students.map(st=>`<tr><td>${esc(st.name)}</td><td>${esc(st.parent_name||'-')}</td><td>${esc(st.class)} / ${esc(st.roll||'-')}</td><td><code>${esc(st.cnic||'-')}</code></td><td><button class="green btn-xs" onclick="window._saViewStudentFull(${s.id},${st.id})">⚙️ Manage</button></td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div></div>`;
 };
 
 async function renderSaasPaymentsConfig(){
@@ -1000,7 +1224,7 @@ function paintSaasLanding(boot){
   const devMedia=media.filter(m=>m.view_type===vDev);window._saasMediaList=devMedia;
   const mediaHtml=devMedia.length?`<div class="media-grid">${devMedia.map((m,idx)=>`<div class="media-item">${renderMediaEmbed(m,idx)}<b style="display:block;margin-top:8px;font-size:13.5px;color:#153324;">${esc(m.title)}</b>${m.description?`<small style="color:#64748b;">${esc(m.description)}</small>`:''}</div>`).join('')}</div>`:`<div style="padding:28px;text-align:center;background:#F8FAFC;color:#153324;"><b>${vDev==='pc'?'🖥️ PC & Laptop Real-Glass Card Hub':'📱 Dedicated School Android .APK & Mobile View'}</b><p style="font-size:13px;color:#64748b;margin:6px 0 0;">Upload showcase screenshots & tour videos from SuperAdmin → Landing Media Manager!</p></div>`;
 
-  appEl.innerHTML=`<div class="saas-page" id="saas-landing-page"><div class="saas-nav-wrap"><div class="saas-nav-inner"><div style="display:flex;align-items:center;gap:12px;"><div class="saas-logo-box"><img src="${esc(logoSrc)}" alt="SchoolField"></div><div><h2 class="m0" style="font-size:19px;color:#153324;">SchoolField Cloud</h2><small style="color:#68766B;font-weight:600;">Official Global School ERP + Branded Android App</small></div></div><div class="saas-nav-links"><a onclick="document.getElementById('sec-demo')?.scrollIntoView({behavior:'smooth'})">Live Demo</a><a onclick="document.getElementById('sec-packages')?.scrollIntoView({behavior:'smooth'})">Packages</a><a onclick="document.getElementById('sec-showcase')?.scrollIntoView({behavior:'smooth'})">PC & Mobile</a><a onclick="document.getElementById('sec-portals')?.scrollIntoView({behavior:'smooth'})">All Portals</a><a onclick="document.getElementById('sec-contact')?.scrollIntoView({behavior:'smooth'})">Contact Us</a></div><div class="saas-2040-dock"><select id="landing-country-sel" class="saas-2040-sel" onchange="window._saasSwitchCountry(this.value)">${COUNTRY_PRESETS_UI.map(c=>`<option value="${c.code}" ${c.code===curCountry?'selected':''}>${c.label}</option>`).join('')}</select><button type="button" class="saas-2040-btn" onclick="window._saasDemoLogin('Admin')">🧪 Live Demo</button><button type="button" class="saas-2040-btn" onclick="window._saasOpenCheckStatusModal()">🔍 Order Status</button><button type="button" class="saas-2040-btn" onclick="window._saasOpenClientSignIn()">🔐 Client Login</button><button type="button" class="saas-2040-btn prime" onclick="window._saasOpenRegisterModal('direct_buy')">💎 Subscribe Now</button></div></div></div><div class="saas-wrap"><div class="saas-hero" id="sec-demo"><div class="saas-panel"><div class="saas-tag">✨ ${boot?.activeSchoolsCount||1}+ Active Schools • Add Unlimited Classes, Subjects, Exams & Grading!</div><div class="saas-h1">All-in-One School ERP & Branded Android App — Built for Every Country</div><p style="color:#5B6B60;font-size:14.5px;margin-bottom:14px;">Dedicated cloud database per school, custom logo Android APK & QR Code, flexible Daily/Period/Subject attendance, 5 result & voucher templates with Principal Signature & School Stamp, live support & complete accounting ledger.</p><div style="font-size:12px;font-weight:800;color:#19472F;">🧪 TRY 1-HOUR INTERACTIVE DEMO (CREATE STUDENTS, CHAT & TEST ALL 3 PORTALS):</div><div class="saas-demo-row"><button class="saas-demo-btn" onclick="window._saasDemoLogin('Admin')"><span style="font-size:22px;">👑</span><span>Admin Demo</span></button><button class="saas-demo-btn" onclick="window._saasDemoLogin('Teacher')"><span style="font-size:22px;">👨‍🏫</span><span>Teacher Demo</span></button><button class="saas-demo-btn" onclick="window._saasDemoLogin('Parent')"><span style="font-size:22px;">👨‍👩‍👧</span><span>Parent Demo</span></button></div><div><b style="font-size:13px;color:#153324;">🌐 Preview Any Country / Board Curriculum:</b><div class="saas-chip-list" id="saas-board-chips"></div><div class="saas-spec-box" id="saas-preset-preview"></div></div></div><div class="saas-plan-box" id="sec-pricing"><div><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><span style="font-size:12px;font-weight:700;color:#E5C878;text-transform:uppercase;">Selected Country Plan</span><div class="saas-cycle-toggle"><button type="button" class="saas-cycle-btn ${cycle==='monthly'?'active':''}" onclick="window._saasSetCycle('monthly',this)">1 Mo</button><button type="button" class="saas-cycle-btn ${cycle==='6months'?'active':''}" onclick="window._saasSetCycle('6months',this)">6 Mo</button><button type="button" class="saas-cycle-btn ${cycle==='yearly'?'active':''}" onclick="window._saasSetCycle('yearly',this)">1 Yr</button></div></div><div id="saas-price-display" style="font-size:34px;font-weight:800;color:#fff;margin:6px 0;"></div><div id="saas-plan-region-label" style="font-size:13px;color:#D2DDD6;margin-bottom:10px;"></div><div id="saas-plan-details" class="saas-plan-details"></div><div class="saas-wa-notice">💬 <b>Package Payment Support:</b> Whenever you complete a package payment, please make sure to chat with our company WhatsApp at <a href="https://wa.me/923360905180" target="_blank" rel="noopener">+923360905180</a> for instant verification & app setup!</div></div><div><button type="button" class="w-100" onclick="window._saasOpenRegisterModal('direct_buy')" style="background:linear-gradient(135deg,#E5C878,#C8A24A)!important;color:#133423!important;font-weight:800!important;margin-bottom:10px;">💎 Subscribe & Get Your App Now</button>${trialOn?`<button type="button" class="gray w-100" onclick="window._saasOpenRegisterModal('trial')" style="margin-bottom:10px;">⏳ Start ${boot?.trial_hours||24}-Hour Free Trial</button>`:''}<div style="text-align:center;font-size:11.5px;color:#CBD5E1;">⚡ Instant Verification Auto-Login & Reference Slip</div></div></div></div><h2 style="text-align:center;margin:28px 0 14px;" id="sec-packages">🌍 All Countries & Boards Packages (${cycle==='yearly'?'1 Year':cycle==='6months'?'6 Months':'1 Month'})</h2><div class="pkg-grid">${Object.entries(pricing).map(([k,p])=>{const amt=calcAmtClient(p,cycle);return `<div class="pkg-card"><div><span class="badge info">${esc(p.country)} • ${esc((p.checkout_mode||'both').toUpperCase())}</span><h3 style="margin:8px 0 4px;">${esc(p.label)}</h3><div style="font-size:26px;font-weight:800;color:#19472F;margin:8px 0;">${esc(p.currency)} ${Number(amt).toLocaleString()} <small style="font-size:12px;color:#64748b;">/${cycle==='yearly'?'yr':cycle==='6months'?'6mo':'mo'}</small></div><div style="font-size:12px;color:#64748b;margin-bottom:12px;">Cloud DB • Android .APK • QR Code • All 3 Portals</div></div><button class="green w-100" onclick="window._saasState.selectedPreset='${k}';window._saasOpenRegisterModal('direct_buy')">Subscribe ${esc(p.country)} →</button></div>`;}).join('')}</div><div class="showcase-box" id="sec-showcase"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;"><div><h2 class="m0">🖥️ PC & 📱 Mobile Interactive Showcase</h2><small style="color:#64748b;">Click any image to zoom in • Switch between Desktop Web Portal & Mobile App views</small></div><div style="display:flex;gap:8px;"><button class="${vDev==='pc'?'green':'gray'} btn-xs" onclick="window._saasState.viewDevice='pc';window._saasRepaintLanding()">🖥️ PC View</button><button class="${vDev==='mobile'?'green':'gray'} btn-xs" onclick="window._saasState.viewDevice='mobile';window._saasRepaintLanding()">📱 Mobile View</button></div></div>${vDev==='pc'?`<div class="frame-pc"><div class="frame-pc-bar"><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><small style="color:#94A3B8;margin-left:8px;">SchoolField Cloud — Desktop View</small></div>${mediaHtml}</div>`:`<div class="frame-mobile"><div class="frame-mobile-notch"></div>${mediaHtml}</div>`}</div><h2 style="text-align:center;margin:28px 0 14px;" id="sec-portals">🧩 Complete A-to-Z Functions of All 3 Portals</h2><div class="portal-funcs-grid"><div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👑 Admin Portal Functions</h3><ul><li><b>PC Glass Card Hub & Analytics:</b> Live attendance donut, class bars, fee progress & yearly income/expense charts.</li><li><b>Students & Admissions:</b> All Students view, Add & Country-Wise Bulk CSV Add, Promotion History, Portal Lock/Unlock.</li><li><b>3 Attendance Modes:</b> 1-Time Daily, Period-Wise (1..N), or Subject-Wise + Teacher Attendance.</li><li><b>Complete Finance & Payroll:</b> Fee Paid/Unpaid, 12-Month Grid, Teacher Salaries, Expenses, Extra Collections & Net Profit/Loss.</li><li><b>5 Result & 5 Voucher Designs:</b> Live preview, Principal Signature & School Stamp lines, A4/A5/80mm/58mm Print + WhatsApp Share.</li><li><b>Full Control:</b> Custom Classes, Subjects, Exams, Grading Criteria, Live Parent/Teacher Chat + CSV Export, Complaints, Broadcast Messages & PDF/Word Docs, Audit Notifications, Excel/Word/TXT Exports & Branded Android .APK + QR.</li></ul></div><div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👨‍🏫 Teacher Portal Functions</h3><ul><li><b>Smart Attendance:</b> Mark Daily, Period-Wise, or Subject-Wise attendance matching school policy (past-date Admin password lock).</li><li><b>Daily Diary & Assignments:</b> Write class diaries, give marked or unmarked assignments, and print Daily Diary Vouchers.</li><li><b>Daily Tests & Term Exams:</b> Enter subject marks with live auto Total & Percentage calculation + Admin lock protection on saved marks.</li><li><b>My Activity & Exports:</b> Full filterable history by date, class, student, or type + 1-click Excel/Word/TXT export & Test Vouchers.</li><li><b>Communication:</b> View Admin announcements/documents & live chat directly with School Admin.</li></ul></div><div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👨‍👩‍👧 Parent Portal Functions</h3><ul><li><b>Multi-Child Family Login:</b> Single login key (CNIC, Emirates ID, Email, Phone, or Family ID) to manage all children in one account.</li><li><b>Fees & Receipts:</b> Full fee history, 12-month Paid/Pending grid, and printable official fee receipts.</li><li><b>Attendance & Diary:</b> Daily/Period attendance breakdown, daily homework diaries & assignments.</li><li><b>Exam Results & Vouchers:</b> Daily Test vouchers & official Term Result cards with grading criteria + WhatsApp/Facebook Share.</li><li><b>Communication & Complaints:</b> Live chat with School Admin, file & track Student Complaints with full details, & view notices/documents.</li></ul></div></div><div class="contact-band" id="sec-contact"><div><h2>📞 Contact Us & Priority Support</h2><p style="margin:0;font-size:13.5px;color:#E2ECE6;">Need custom onboarding, payment verification, or technical assistance? Reach us directly:</p><div style="margin-top:10px;font-size:13.5px;"><b>📱 WhatsApp:</b> <a href="https://wa.me/923360905180" target="_blank" style="color:#86EFAC;font-weight:800;">+923360905180</a> &nbsp;•&nbsp; <b>✉️ Email:</b> syedali55582@gmail.com</div></div><div style="display:flex;gap:10px;flex-wrap:wrap;"><a href="https://wa.me/923360905180" target="_blank" class="share-btn wa" style="text-decoration:none;">💬 WhatsApp (+923360905180)</a><button class="green btn-xs" onclick="window._saasToggleRobotChat()">🤖 Live Support Chat</button></div></div><div class="saas-footer"><div><b>SchoolField Cloud ERP</b> &copy; 2026 — Official Multi-Tenant SaaS Platform</div><div style="display:flex;gap:16px;flex-wrap:wrap;"><a onclick="window._saasOpenLegalModal('terms')">Terms of Service</a><a onclick="window._saasOpenLegalModal('privacy')">Privacy Policy</a><a onclick="window._saasOpenLegalModal('sla')">99.9% Cloud SLA</a></div></div></div></div><span onclick="showSuperAdminLogin()" style="position:fixed;bottom:8px;right:10px;opacity:.08;cursor:pointer;z-index:9999;">•</span>`;
+  appEl.innerHTML=`<div class="saas-page" id="saas-landing-page"><div class="saas-nav-wrap"><div class="saas-nav-inner"><div style="display:flex;align-items:center;gap:12px;"><div class="saas-logo-box"><img src="${esc(logoSrc)}" alt="SchoolField"></div><div><h2 class="m0" style="font-size:19px;color:#153324;">SchoolField Cloud</h2><small style="color:#68766B;font-weight:600;">Official Global School ERP + Branded Android App</small></div></div><div class="saas-nav-links"><a class="saas-simple-cap" onclick="document.getElementById('sec-demo')?.scrollIntoView({behavior:'smooth'})">Live Demo</a><a class="saas-simple-cap" onclick="document.getElementById('sec-packages')?.scrollIntoView({behavior:'smooth'})">Packages</a><a class="saas-simple-cap" onclick="document.getElementById('sec-showcase')?.scrollIntoView({behavior:'smooth'})">PC & Mobile</a><a class="saas-simple-cap" onclick="document.getElementById('sec-portals')?.scrollIntoView({behavior:'smooth'})">All Portals</a><a class="saas-simple-cap" onclick="document.getElementById('sec-contact')?.scrollIntoView({behavior:'smooth'})">Contact Us</a></div><div class="saas-nav-right"><select id="landing-country-sel" class="custom-select m0 saas-simple-cap" onchange="window._saasSwitchCountry(this.value)">${COUNTRY_PRESETS_UI.map(c=>`<option value="${c.code}" ${c.code===curCountry?'selected':''}>${c.label}</option>`).join('')}</select><button type="button" class="gray btn-xs saas-simple-cap" onclick="window._saasDemoLogin('Admin')">🧪 Live Demo</button><button type="button" class="gray btn-xs saas-simple-cap" onclick="window._saasOpenCheckStatusModal()">🔍 Order Status</button><button type="button" class="gray btn-xs saas-simple-cap" onclick="window._saasOpenClientSignIn()">🔐 Client Login</button><button type="button" class="gray btn-xs saas-simple-cap" onclick="window._saasOpenRegisterModal('direct_buy')">💎 Subscribe Now</button></div></div></div><div class="saas-wrap"><div class="saas-hero" id="sec-demo"><div class="saas-panel"><div class="saas-tag">✨ ${boot?.activeSchoolsCount||1}+ Active Schools • Add Unlimited Classes, Subjects, Exams & Grading!</div><div class="saas-h1">All-in-One School ERP & Branded Android App — Built for Every Country</div><p style="color:#5B6B60;font-size:14.5px;margin-bottom:14px;">Dedicated cloud database per school, custom logo Android APK & QR Code, flexible Daily/Period/Subject attendance, 5 result & voucher templates with Principal Signature & School Stamp, live support & complete accounting ledger.</p><div style="font-size:12px;font-weight:800;color:#19472F;">🧪 TRY 1-HOUR INTERACTIVE DEMO (CREATE STUDENTS, CHAT & TEST ALL 3 PORTALS):</div><div class="saas-demo-row"><button class="saas-demo-btn" onclick="window._saasDemoLogin('Admin')"><span style="font-size:22px;">👑</span><span>Admin Demo</span></button><button class="saas-demo-btn" onclick="window._saasDemoLogin('Teacher')"><span style="font-size:22px;">👨‍🏫</span><span>Teacher Demo</span></button><button class="saas-demo-btn" onclick="window._saasDemoLogin('Parent')"><span style="font-size:22px;">👨‍👩‍👧</span><span>Parent Demo</span></button></div><div><b style="font-size:13px;color:#153324;">🌐 Preview Any Country / Board Curriculum:</b><div class="saas-chip-list" id="saas-board-chips"></div><div class="saas-spec-box" id="saas-preset-preview"></div></div></div><div class="saas-plan-box" id="sec-pricing"><div><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><span style="font-size:12px;font-weight:700;color:#E5C878;text-transform:uppercase;">Selected Country Plan</span><div class="saas-cycle-toggle"><button type="button" class="saas-cycle-btn ${cycle==='monthly'?'active':''}" onclick="window._saasSetCycle('monthly',this)">1 Mo</button><button type="button" class="saas-cycle-btn ${cycle==='6months'?'active':''}" onclick="window._saasSetCycle('6months',this)">6 Mo</button><button type="button" class="saas-cycle-btn ${cycle==='yearly'?'active':''}" onclick="window._saasSetCycle('yearly',this)">1 Yr</button></div></div><div id="saas-price-display" style="font-size:34px;font-weight:800;color:#fff;margin:6px 0;"></div><div id="saas-plan-region-label" style="font-size:13px;color:#D2DDD6;margin-bottom:10px;"></div><div id="saas-plan-details" class="saas-plan-details"></div><div class="saas-wa-notice">💬 <b>Package Payment Support:</b> Whenever you complete a package payment, please make sure to chat with our company WhatsApp at <a href="https://wa.me/923360905180" target="_blank" rel="noopener">+923360905180</a> for instant verification & app setup!</div></div><div><button type="button" class="w-100" onclick="window._saasOpenRegisterModal('direct_buy')" style="background:linear-gradient(135deg,#E5C878,#C8A24A)!important;color:#133423!important;font-weight:800!important;margin-bottom:10px;">💎 Subscribe & Get Your App Now</button>${trialOn?`<button type="button" class="gray w-100" onclick="window._saasOpenRegisterModal('trial')" style="margin-bottom:10px;">⏳ Start ${boot?.trial_hours||24}-Hour Free Trial</button>`:''}<div style="text-align:center;font-size:11.5px;color:#CBD5E1;">⚡ Instant Verification Auto-Login & Reference Slip</div></div></div></div><h2 style="text-align:center;margin:28px 0 14px;" id="sec-packages">🌍 All Countries & Boards Packages (${cycle==='yearly'?'1 Year':cycle==='6months'?'6 Months':'1 Month'})</h2><div class="pkg-grid">${Object.entries(pricing).map(([k,p])=>{const amt=calcAmtClient(p,cycle);return `<div class="pkg-card"><div><span class="badge info">${esc(p.country)} • ${esc((p.checkout_mode||'both').toUpperCase())}</span><h3 style="margin:8px 0 4px;">${esc(p.label)}</h3><div style="font-size:26px;font-weight:800;color:#19472F;margin:8px 0;">${esc(p.currency)} ${Number(amt).toLocaleString()} <small style="font-size:12px;color:#64748b;">/${cycle==='yearly'?'yr':cycle==='6months'?'6mo':'mo'}</small></div><div style="font-size:12px;color:#64748b;margin-bottom:12px;">Cloud DB • Android .APK • QR Code • All 3 Portals</div></div><button class="green w-100" onclick="window._saasState.selectedPreset='${k}';window._saasOpenRegisterModal('direct_buy')">Subscribe ${esc(p.country)} →</button></div>`;}).join('')}</div><div class="showcase-box" id="sec-showcase"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;"><div><h2 class="m0">🖥️ PC & 📱 Mobile Interactive Showcase</h2><small style="color:#64748b;">Click any image to zoom in • Switch between Desktop Web Portal & Mobile App views</small></div><div style="display:flex;gap:8px;"><button class="${vDev==='pc'?'green':'gray'} btn-xs" onclick="window._saasState.viewDevice='pc';window._saasRepaintLanding()">🖥️ PC View</button><button class="${vDev==='mobile'?'green':'gray'} btn-xs" onclick="window._saasState.viewDevice='mobile';window._saasRepaintLanding()">📱 Mobile View</button></div></div>${vDev==='pc'?`<div class="frame-pc"><div class="frame-pc-bar"><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><span class="frame-pc-dot"></span><small style="color:#94A3B8;margin-left:8px;">SchoolField Cloud — Desktop View</small></div>${mediaHtml}</div>`:`<div class="frame-mobile"><div class="frame-mobile-notch"></div>${mediaHtml}</div>`}</div><h2 style="text-align:center;margin:28px 0 14px;" id="sec-portals">🧩 Complete A-to-Z Functions of All 3 Portals</h2><div class="portal-funcs-grid"><div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👑 Admin Portal Functions</h3><ul><li><b>PC Glass Card Hub & Analytics:</b> Live attendance donut, class bars, fee progress & yearly income/expense charts.</li><li><b>Students & Admissions:</b> All Students view, Add & Country-Wise Bulk CSV Add, Promotion History, Portal Lock/Unlock.</li><li><b>3 Attendance Modes:</b> 1-Time Daily, Period-Wise (1..N), or Subject-Wise + Teacher Attendance.</li><li><b>Complete Finance & Payroll:</b> Fee Paid/Unpaid, 12-Month Grid, Teacher Salaries, Expenses, Extra Collections & Net Profit/Loss.</li><li><b>5 Result & 5 Voucher Designs:</b> Live preview, Principal Signature & School Stamp lines, A4/A5/80mm/58mm Print + WhatsApp Share.</li><li><b>Full Control:</b> Custom Classes, Subjects, Exams, Grading Criteria, Live Parent/Teacher Chat (Excel/Word/Notepad Export), Complaints, Broadcast Messages & PDF/Word Docs, Audit Notifications & Branded Android .APK + QR.</li></ul></div><div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👨‍🏫 Teacher Portal Functions</h3><ul><li><b>Smart Attendance:</b> Mark Daily, Period-Wise, or Subject-Wise attendance matching school policy (past-date Admin password lock).</li><li><b>Daily Diary & Assignments:</b> Write class diaries, give marked or unmarked assignments, and print Daily Diary Vouchers.</li><li><b>Daily Tests & Term Exams:</b> Enter subject marks with live auto Total & Percentage calculation + Admin lock protection on saved marks.</li><li><b>My Activity & Exports:</b> Full filterable history by date, class, student, or type + 1-click Excel/Word/TXT export & Test Vouchers.</li><li><b>Communication:</b> View Admin announcements/documents & live chat directly with School Admin.</li></ul></div><div class="portal-func-col"><h3 style="margin:0;color:#19472F;">👨‍👩‍👧 Parent Portal Functions</h3><ul><li><b>Multi-Child Family Login:</b> Single login key (CNIC, Emirates ID, Email, Phone, or Family ID) to manage all children in one account.</li><li><b>Fees & Receipts:</b> Full fee history, 12-month Paid/Pending grid, and printable official fee receipts.</li><li><b>Attendance & Diary:</b> Daily/Period attendance breakdown, daily homework diaries & assignments.</li><li><b>Exam Results & Vouchers:</b> Daily Test vouchers & official Term Result cards with grading criteria + WhatsApp/Facebook Share.</li><li><b>Communication & Complaints:</b> Live chat with School Admin, file & track Student Complaints with full details, & view notices/documents.</li></ul></div></div><div class="contact-band" id="sec-contact"><div><h2>📞 Contact Us & Priority Support</h2><p style="margin:0;font-size:13.5px;color:#E2ECE6;">Need custom onboarding, payment verification, or technical assistance? Reach us directly:</p><div style="margin-top:10px;font-size:13.5px;"><b>📱 WhatsApp:</b> <a href="https://wa.me/923360905180" target="_blank" style="color:#86EFAC;font-weight:800;">+923360905180</a> &nbsp;•&nbsp; <b>✉️ Email:</b> syedali55582@gmail.com</div></div><div style="display:flex;gap:10px;flex-wrap:wrap;"><a href="https://wa.me/923360905180" target="_blank" class="share-btn wa" style="text-decoration:none;">💬 WhatsApp (+923360905180)</a><button class="green btn-xs" onclick="window._saasToggleRobotChat()">🤖 Live Support Chat</button></div></div><div class="saas-footer"><div><b>SchoolField Cloud ERP</b> &copy; 2026 — Official Multi-Tenant SaaS Platform</div><div style="display:flex;gap:16px;flex-wrap:wrap;"><a onclick="window._saasOpenLegalModal('terms')">Terms of Service</a><a onclick="window._saasOpenLegalModal('privacy')">Privacy Policy</a><a onclick="window._saasOpenLegalModal('sla')">99.9% Cloud SLA</a></div></div></div></div><span onclick="showSuperAdminLogin()" style="position:fixed;bottom:8px;right:10px;opacity:.08;cursor:pointer;z-index:9999;">•</span>`;
   window._saasRenderCountryBoards(curCountry,activeKey);syncRobotWidget();
 }
 window._saasRepaintLanding=()=>paintSaasLanding(window._saasState.bootstrap);
@@ -1087,4 +1311,5 @@ new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{patchFinanceDelet
 
 if(shouldShowSaasLanding())renderSaasLandingIfNeeded(true);
 else{document.documentElement.classList.remove('saas-preboot-landing');setTimeout(async()=>{await fetchSaasBootstrap(true);patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();injectTeacherManageButtons();pollPortalAlerts();subscribePushInBackground(true);},40);}
+(()=>{const s=document.createElement('style');s.id='sf-cap-fix';s.textContent=`#saas-landing-page .saas-2040-dock{background:transparent!important;border:none!important;box-shadow:none!important;padding:0!important;}#saas-landing-page .saas-nav-links{display:flex;gap:7px;align-items:center;flex-wrap:wrap;}@media(max-width:1160px){#saas-landing-page .saas-nav-links{display:none!important;}}#saas-landing-page .saas-nav-links a,#saas-landing-page .saas-nav-inner button,#saas-landing-page .saas-nav-inner select{padding:7px 14px!important;border-radius:50px!important;border:1.5px solid #DCD2BC!important;background:#FFFFFF!important;background-color:#FFFFFF!important;background-image:none!important;color:#153324!important;font-size:12px!important;font-weight:700!important;text-decoration:none!important;box-shadow:none!important;text-shadow:none!important;height:auto!important;min-height:0!important;width:auto!important;margin:0!important;line-height:1.25!important;display:inline-flex!important;align-items:center!important;gap:5px!important;cursor:pointer!important;}#saas-landing-page .saas-nav-inner select{padding-right:30px!important;}#saas-landing-page .saas-nav-links a:hover,#saas-landing-page .saas-nav-inner button:hover,#saas-landing-page .saas-nav-inner select:hover{border-color:#C8A24A!important;background:#FAF6EC!important;background-color:#FAF6EC!important;transform:none!important;}`;document.head.appendChild(s);})();
 })();
