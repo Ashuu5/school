@@ -1,4 +1,6 @@
 (function(){
+const PRINT_FIT_CSS=`@media print{html,body{background:#FFFFFF!important;background-image:none!important;}.sh-auth-row,.sh-kpi-strip{page-break-inside:avoid!important;break-inside:avoid!important;}#print-result-area{padding:6px 10px!important;box-sizing:border-box!important;}#print-result-area h2{font-size:16px!important;margin:2px 0!important;}#print-result-area>div{margin-top:4px!important;margin-bottom:4px!important;}#print-result-area img:not(.sh-auth-img){max-height:42px!important;max-width:42px!important;}#print-result-area table{margin:4px 0!important;width:100%!important;}#print-result-area table th,#print-result-area table td{padding:3px 5px!important;font-size:10.5px!important;line-height:1.2!important;}#print-result-area .sh-auth-row{margin-top:6px!important;gap:12px!important;padding:0 6px!important;}#print-result-area .sh-auth-box{min-width:0!important;flex:1!important;}#print-result-area .sh-auth-img{max-height:38px!important;max-width:88px!important;}#print-result-area .sh-auth-line{font-size:10px!important;padding-top:2px!important;}.sf-sz-58mm,.sf-sz-80mm{width:100%!important;max-width:100%!important;padding:2px!important;}.sf-sz-58mm .sh-auth-row,.sf-sz-80mm .sh-auth-row{gap:6px!important;padding:0 2px!important;margin-top:6px!important;}.sf-sz-58mm .sh-auth-box,.sf-sz-80mm .sh-auth-box{min-width:0!important;flex:1!important;max-width:48%!important;}.sf-sz-58mm .sh-auth-img{max-width:52px!important;max-height:30px!important;}.sf-sz-80mm .sh-auth-img{max-width:72px!important;max-height:40px!important;}.sf-sz-58mm .sh-auth-line{font-size:8px!important;}.sf-sz-58mm table{table-layout:fixed!important;}.sf-sz-58mm table th,.sf-sz-58mm table td{font-size:8px!important;padding:2px 1px!important;word-break:break-word!important;}}`;
+
 const css=document.createElement('style');
 css.id='sf-mobile-extras-css';
 css.textContent=`
@@ -17,23 +19,34 @@ css.textContent=`
   .sf-v-scroll #print-result-area .sh-rtpl-grid{grid-template-columns:1fr 1fr!important;}
 }
 #sf-apk-print-host{display:none;}
+${PRINT_FIT_CSS}
 @media print{
+  html,body.sf-apk-printing,body{background:#FFFFFF!important;background-image:none!important;margin:0!important;padding:0!important;height:auto!important;min-height:0!important;}
   body.sf-apk-printing>*:not(#sf-apk-print-host){display:none!important;}
-  body.sf-apk-printing #sf-apk-print-host{display:block!important;background:#fff!important;padding:4px!important;}
+  body.sf-apk-printing #sf-apk-print-host{display:block!important;background:#FFFFFF!important;padding:4px!important;width:100%!important;}
   body.sf-apk-printing #sf-apk-print-host #print-result-area,body.sf-apk-printing #sf-apk-print-host .receipt-box{zoom:1!important;min-width:0!important;width:100%!important;max-width:100%!important;margin:0 auto!important;}
   body.sf-sz-58mm #sf-apk-print-host{width:54mm!important;max-width:54mm!important;margin:0 auto!important;}
   body.sf-sz-80mm #sf-apk-print-host{width:74mm!important;max-width:74mm!important;margin:0 auto!important;}
+  body.sf-sz-A5 #sf-apk-print-host{width:140mm!important;max-width:140mm!important;margin:0 auto!important;}
   body.sf-apk-printing .no-print,body.sf-apk-printing .share-bar,body.sf-apk-printing button{display:none!important;}
 }`;
 document.head.appendChild(css);
 
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el&&el.tagName==='SELECT'&&Array.from(el.options).some(o=>/58mm|80mm|\bA5\b|\bA4\b/i.test(o.value+' '+o.text))){
+    window._sfLatestPrintSize=el.value;
+  }
+});
+
 function detectPrintSize(sizeOverride){
   let sz=String(sizeOverride||'').trim();
+  if(!sz&&window._sfLatestPrintSize)sz=window._sfLatestPrintSize;
   if(!sz){
-    const sel=Array.from(document.querySelectorAll('select')).find(s=>Array.from(s.options).some(o=>/58mm|80mm|A5/i.test(o.value+o.text)));
+    const sel=Array.from(document.querySelectorAll('select')).find(s=>Array.from(s.options).some(o=>/58mm|80mm|\bA5\b/i.test(o.value+' '+o.text)));
     if(sel)sz=sel.value;
   }
-  if(!sz)sz=localStorage.getItem('printSize')||localStorage.getItem('sh_print_size')||'A4';
+  if(!sz)sz=localStorage.getItem('printSize')||localStorage.getItem('print_size')||localStorage.getItem('sh_print_size')||'A4';
   const low=sz.toLowerCase();
   if(low.includes('58'))return '58mm';
   if(low.includes('80'))return '80mm';
@@ -48,8 +61,8 @@ function applyDynamicPageStyle(sz){
   if(!ps){ps=document.createElement('style');ps.id='sf-dynamic-page-css';document.head.appendChild(ps);}
   if(sz==='58mm')ps.textContent='@page{size:58mm auto;margin:2mm;}';
   else if(sz==='80mm')ps.textContent='@page{size:80mm auto;margin:3mm;}';
-  else if(sz==='A5')ps.textContent='@page{size:A5 portrait;margin:6mm;}';
-  else ps.textContent='@page{size:A4 portrait;margin:10mm;}';
+  else if(sz==='A5')ps.textContent='@page{size:A5 portrait;margin:5mm;}';
+  else ps.textContent='@page{size:A4 portrait;margin:8mm;}';
 }
 
 function loadHtml2Canvas(){
@@ -76,7 +89,7 @@ window._saasShareElementAsImage=async(elId,caption='SchoolField Voucher')=>{
     clone.style.zoom='1';clone.style.width='100%';clone.style.maxWidth='100%';clone.style.minWidth='0';
     clone.querySelectorAll('table').forEach(tb=>{tb.style.display='table';tb.style.width='100%';});
     clone.querySelectorAll('tr').forEach(tr=>{tr.style.display='table-row';});
-    clone.querySelectorAll('th,td').forEach((td,idx)=>{td.style.display='table-cell';});
+    clone.querySelectorAll('th,td').forEach(td=>{td.style.display='table-cell';});
     clone.querySelectorAll('.receipt-box').forEach(rb=>{rb.style.zoom='1';rb.style.width='100%';rb.style.maxWidth='448px';rb.style.minWidth='0';rb.style.margin='0 auto';});
     clone.querySelectorAll('.no-print,.share-bar,button').forEach(b=>b.remove());
     wrap.appendChild(clone);document.body.appendChild(wrap);
@@ -125,21 +138,35 @@ function patchApkPrint(){
   window.printElement=function(elementId,sizeOverride){
     const sz=detectPrintSize(sizeOverride);
     applyDynamicPageStyle(sz);
+    const src=document.getElementById(elementId);
+    let fitSt=null;
+    if(src){
+      src.classList.remove('sf-sz-58mm','sf-sz-80mm','sf-sz-A5','sf-sz-A4');
+      src.classList.add('sf-sz-'+sz);
+      fitSt=document.createElement('style');
+      fitSt.textContent=PRINT_FIT_CSS;
+      src.prepend(fitSt);
+    }
     if(window.Android?.printPage){
-      const src=document.getElementById(elementId);
       if(!src)return _orig(elementId,sizeOverride);
       let host=document.getElementById('sf-apk-print-host');
       if(!host){host=document.createElement('div');host.id='sf-apk-print-host';document.body.appendChild(host);}
       host.innerHTML='';
       const clone=src.cloneNode(true);
+      clone.classList.add('sf-sz-'+sz);
       clone.querySelectorAll('.no-print,.share-bar,button').forEach(x=>x.remove());
       host.appendChild(clone);
       document.body.classList.add('sf-apk-printing');
-      window.Android.printPage((window.schoolData?.name||'SchoolField')+' ('+sz+')');
-      setTimeout(()=>{document.body.classList.remove('sf-apk-printing');host.innerHTML='';},2500);
+      try{
+        if(window.Android.printPageWithSize)window.Android.printPageWithSize((window.schoolData?.name||'SchoolField')+' ('+sz+')',sz);
+        else window.Android.printPage((window.schoolData?.name||'SchoolField')+' ('+sz+')');
+      }catch(e){window.Android.printPage((window.schoolData?.name||'SchoolField'));}
+      setTimeout(()=>{document.body.classList.remove('sf-apk-printing');host.innerHTML='';if(fitSt&&fitSt.parentNode)fitSt.remove();},2500);
       return;
     }
-    return _orig(elementId,sizeOverride);
+    const r=_orig(elementId,sizeOverride);
+    setTimeout(()=>{if(src)src.classList.remove('sf-sz-58mm','sf-sz-80mm','sf-sz-A5','sf-sz-A4');if(fitSt&&fitSt.parentNode)fitSt.remove();},800);
+    return r;
   };
 }
 

@@ -1098,6 +1098,7 @@ module.exports = function registerSaasAddon(app, deps) {
       const cfg = await getConfig();
       const schools = (await masterDb.execute('SELECT id, name, slug, ref_code, status, phone, email, country, ip_country, system_type, currency, monthly_fee, plan_status, plan_cycle, trial_ends_at, next_due_date, last_paid_date, apk_status, created_at FROM super_schools ORDER BY id ASC')).rows;
       const pendingSignups = (await masterDb.execute("SELECT id, ref_code, name, slug, system_type, country, ip_country, currency, billing_cycle, amount, phone, email, logo, proof_image, admin_user, pay_method, trx_id, status, created_at FROM pending_signups WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows;
+      const renewalRequests = (await masterDb.execute("SELECT * FROM payment_requests WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows;
       const allPayments = (await masterDb.execute("SELECT *, COALESCE(status,'active') AS status FROM school_payments ORDER BY id DESC LIMIT 500")).rows;
       const payBySchool = {};
       for (const p of allPayments) { if (!payBySchool[p.school_id]) payBySchool[p.school_id] = []; payBySchool[p.school_id].push(p); }
