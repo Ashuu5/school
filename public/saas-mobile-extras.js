@@ -17,6 +17,8 @@ const css=document.createElement('style');
 css.id='sf-mobile-extras-css';
 css.textContent=`
 .sf-v-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;}
+.sf-acc-card{background:#FFFDF9;border:1.5px solid #E2D9C2;border-radius:14px;padding:12px 14px;margin-bottom:10px;box-shadow:0 4px 12px rgba(0,0,0,0.04);}
+.sf-acc-item{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:#FAF6EC;border:1px solid #EAE0C8;margin-top:6px;font-size:12.5px;}
 @media(max-width:768px){
   .sf-v-scroll #print-result-area{min-width:700px!important;width:700px!important;box-sizing:border-box!important;zoom:0.48;}
   .sf-v-scroll .receipt-box{min-width:440px!important;width:440px!important;max-width:440px!important;margin:0 auto!important;box-sizing:border-box!important;zoom:0.78;}
@@ -53,10 +55,7 @@ document.addEventListener('change',e=>{
   const el=e.target;
   if(el&&(el.tagName==='SELECT'||el.type==='radio')){
     const txt=(el.value||'')+' '+(el.options?.[el.selectedIndex]?.text||'');
-    if(/58|80|thermal|\ba5\b|\ba4\b/i.test(txt)){
-      const n=normalizeSz(txt);
-      if(n)window._sfLatestPrintSize=n;
-    }
+    if(/58|80|thermal|\ba5\b|\ba4\b/i.test(txt)){const n=normalizeSz(txt);if(n)window._sfLatestPrintSize=n;}
   }
 },true);
 
@@ -64,10 +63,7 @@ document.addEventListener('click',e=>{
   const btn=e.target?.closest?.('button,.tab,.badge,[data-size],[onclick*="print"],[onclick*="Size"]');
   if(!btn)return;
   const txt=(btn.dataset?.size||'')+' '+(btn.getAttribute('onclick')||'')+' '+(btn.textContent||'');
-  if(/58|80|thermal|\ba5\b|\ba4\b/i.test(txt)){
-    const n=normalizeSz(txt);
-    if(n)window._sfLatestPrintSize=n;
-  }
+  if(/58|80|thermal|\ba5\b|\ba4\b/i.test(txt)){const n=normalizeSz(txt);if(n)window._sfLatestPrintSize=n;}
 },true);
 
 function detectPrintSize(sizeOverride,srcEl){
@@ -75,24 +71,15 @@ function detectPrintSize(sizeOverride,srcEl){
   if(n)return n;
   if(window._sfLatestPrintSize)return window._sfLatestPrintSize;
   const scope=srcEl?.closest('.modal-overlay,.card,#a-body,#p-body,#t-body')||document;
-  const scopedSels=Array.from(scope.querySelectorAll('select')).reverse();
-  const allSels=Array.from(document.querySelectorAll('select')).reverse();
+  const scopedSels=Array.from(scope.querySelectorAll('select')).reverse(),allSels=Array.from(document.querySelectorAll('select')).reverse();
   for(const s of [...scopedSels,...allSels]){
     if(s.offsetParent===null)continue;
     const meta=(s.id||'')+' '+(s.name||'')+' '+(s.getAttribute('onchange')||'')+' '+Array.from(s.options).map(o=>o.value+' '+o.text).join(' ');
-    if(/58\s*mm|80\s*mm|thermal|paper|printer|\ba5\b/i.test(meta)){
-      n=normalizeSz(s.value+' '+(s.options?.[s.selectedIndex]?.text||''));
-      if(n)return n;
-    }
+    if(/58\s*mm|80\s*mm|thermal|paper|printer|\ba5\b/i.test(meta)){n=normalizeSz(s.value+' '+(s.options?.[s.selectedIndex]?.text||''));if(n)return n;}
   }
   const act=document.querySelector('button.active[onclick*="print"],button.active[onclick*="Size"],.active[data-size],input[type="radio"]:checked');
   if(act){n=normalizeSz((act.value||'')+' '+(act.dataset?.size||'')+' '+(act.textContent||''));if(n)return n;}
-  try{
-    for(let i=0;i<localStorage.length;i++){
-      const k=localStorage.key(i),v=localStorage.getItem(k)||'';
-      if(/print|paper|size|thermal/i.test(k)){n=normalizeSz(v);if(n)return n;}
-    }
-  }catch(e){}
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),v=localStorage.getItem(k)||'';if(/print|paper|size|thermal/i.test(k)){n=normalizeSz(v);if(n)return n;}}}catch(e){}
   return 'A4';
 }
 
@@ -106,13 +93,7 @@ function applyDynamicPageStyle(sz){
 
 function loadHtml2Canvas(){
   if(window.html2canvas)return Promise.resolve(window.html2canvas);
-  return new Promise((res,rej)=>{
-    const s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-    s.onload=()=>res(window.html2canvas);
-    s.onerror=()=>rej(new Error('Image converter failed to load'));
-    document.head.appendChild(s);
-  });
+  return new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';s.onload=()=>res(window.html2canvas);s.onerror=()=>rej(new Error('Image converter failed to load'));document.head.appendChild(s);});
 }
 
 window._saasShareElementAsImage=async(elId,caption='SchoolField Voucher')=>{
@@ -138,60 +119,142 @@ window._saasShareElementAsImage=async(elId,caption='SchoolField Voucher')=>{
     if(window.Android?.shareImage){window.Android.shareImage(dataUrl,caption);return;}
     const blob=await(await fetch(dataUrl)).blob();
     const file=new File([blob],`SchoolField_${Date.now()}.png`,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:caption,text:caption});
-      return;
-    }
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:caption,text:caption});return;}
     const a=document.createElement('a');a.href=dataUrl;a.download=`SchoolField_${Date.now()}.png`;document.body.appendChild(a);a.click();a.remove();
     toast('📸 Voucher image saved! Share it in WhatsApp.');
   }catch(e){toast(e.message||'Could not share image','error');}
 };
 
-let vUid=0;
-window._saasOpenYearlyFeeSlip=async(sid,year)=>{
+function buildYearlySlipModalHtml(title,personRowsHtml,tableRows,grandTotal,yr,cur,printId){
+  const sn=window.schoolData?.name||'SchoolField',lg=window.schoolData?.logo||'/icon-192.png';
+  const stamp=window._saasState?.schoolMeta?.stamp_image||'',sig=window._saasState?.schoolMeta?.signature_image||'';
+  const authF=(stamp||sig)?`<div class="sh-auth-row">${sig?`<div class="sh-auth-box"><img src="${sig}" class="sh-auth-img"><div class="sh-auth-line">Principal</div></div>`:'<div></div>'}${stamp?`<div class="sh-auth-box"><img src="${stamp}" class="sh-auth-img"><div class="sh-auth-line">Official Stamp</div></div>`:'<div></div>'}</div>`:'';
+  return `<div id="${printId}" class="vtpl-${window._saasState?.schoolMeta?.voucher_template||'classic-official'}"><div class="receipt-box" style="margin:0 auto!important;max-width:520px;"><div class="receipt-header"><img src="${lg}"><h2>${esc(sn)}</h2><p>${esc(title)} — ${esc(yr)}</p></div><div class="receipt-body">${personRowsHtml}<table style="width:100%;margin:8px 0;font-size:11.5px;"><tr><th>Month</th><th>Paid Dates</th><th>Total</th></tr>${tableRows.map(r=>`<tr><td><b>${r.m}</b></td><td><small>${esc(r.dates||'-')}</small></td><td><b>${r.tot?`${esc(cur)} ${r.tot.toLocaleString()}`:'-'}</b></td></tr>`).join('')}<tr><td colspan="2"><b>GRAND ANNUAL PAID (${esc(yr)})</b></td><td><b>${esc(cur)} ${grandTotal.toLocaleString()}</b></td></tr></table>${authF}</div></div></div><div style="text-align:center;margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button class="green btn-xs" onclick="printElement('${printId}')">🖨️ Print Yearly Slip</button><button class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`;
+}
+
+window._saasOpenYearlyFeeSlip=async(sid,stName,stCls,year)=>{
   try{
-    const d=await call('GET','/saas/student-fee-summary/'+sid),st=d.student,fees=d.fees||[];
+    const d=await call('GET',`/saas/student-fee-summary/${sid||0}?name=${encodeURIComponent(stName||'')}&class=${encodeURIComponent(stCls||'')}`),st=d.student,fees=d.fees||[];
     const yr=String(year||new Date().getFullYear()),cur=window._saasState?.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
     const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
     const rows=MONTHS.map(m=>{const list=fees.filter(f=>f.month===m&&String(f.year)===yr);const tot=list.reduce((a,b)=>a+(Number(b.amount)||0),0);return {m,tot,dates:list.map(x=>`${x.date||'-'} (${cur}${x.amount})`).join(', ')};});
-    const grand=rows.reduce((a,b)=>a+b.tot,0),sn=window.schoolData?.name||'SchoolField',lg=window.schoolData?.logo||'/icon-192.png';
-    const stamp=window._saasState?.schoolMeta?.stamp_image||'',sig=window._saasState?.schoolMeta?.signature_image||'';
-    const authF=(stamp||sig)?`<div class="sh-auth-row">${sig?`<div class="sh-auth-box"><img src="${sig}" class="sh-auth-img"><div class="sh-auth-line">Principal</div></div>`:'<div></div>'}${stamp?`<div class="sh-auth-box"><img src="${stamp}" class="sh-auth-img"><div class="sh-auth-line">Official Stamp</div></div>`:'<div></div>'}</div>`:'';
-    openModalBox(`<div id="print-yr-fee-slip" class="vtpl-${window._saasState?.schoolMeta?.voucher_template||'classic-official'}"><div class="receipt-box" style="margin:0 auto!important;max-width:520px;"><div class="receipt-header"><img src="${lg}"><h2>${esc(sn)}</h2><p>ANNUAL FEE RECEIPT — ${esc(yr)}</p></div><div class="receipt-body"><div class="receipt-row"><span>Student</span><span><b>${esc(st.name)}</b> (Class ${esc(st.class)})</span></div><div class="receipt-row"><span>Parent</span><span>${esc(st.parent_name||'-')}</span></div><table style="width:100%;margin:8px 0;font-size:11.5px;"><tr><th>Month</th><th>Paid Dates</th><th>Total</th></tr>${rows.map(r=>`<tr><td><b>${r.m}</b></td><td><small>${esc(r.dates||'-')}</small></td><td><b>${r.tot?`${esc(cur)} ${r.tot.toLocaleString()}`:'-'}</b></td></tr>`).join('')}<tr><td colspan="2"><b>GRAND ANNUAL PAID (${esc(yr)})</b></td><td><b>${esc(cur)} ${grand.toLocaleString()}</b></td></tr></table>${authF}</div></div></div><div style="text-align:center;margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button class="green btn-xs" onclick="printElement('print-yr-fee-slip')">🖨️ Print Yearly Slip</button><button class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`,'600px');
+    openModalBox(buildYearlySlipModalHtml('ANNUAL FEE RECEIPT',`<div class="receipt-row"><span>Student</span><span><b>${esc(st.name)}</b> (Class ${esc(st.class)})</span></div><div class="receipt-row"><span>Parent</span><span>${esc(st.parent_name||'-')}</span></div>`,rows,rows.reduce((a,b)=>a+b.tot,0),yr,cur,'print-yr-fee-slip'),'600px');
   }catch(e){}
 };
 
-async function enhanceCombinedFeeVoucher(pa){
-  if(!pa||pa.dataset.sfFeeChecked==='1')return;
-  pa.dataset.sfFeeChecked='1';
+window._saasOpenYearlyCoreSalarySlip=async(tid,tName,year)=>{
+  try{
+    const d=await call('GET',`/saas/teacher-salary-summary/${tid||0}?name=${encodeURIComponent(tName||'')}`),tc=d.teacher,sals=d.salaries||[];
+    const yr=String(year||new Date().getFullYear()),cur=window._saasState?.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
+    const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const rows=MONTHS.map(m=>{const list=sals.filter(s=>s.month===m&&String(s.year)===yr);const tot=list.reduce((a,b)=>a+(Number(b.amount)||0),0);return {m,tot,dates:list.map(x=>`${x.date||'-'} (${cur}${x.amount})`).join(', ')};});
+    openModalBox(buildYearlySlipModalHtml('ANNUAL SALARY STATEMENT',`<div class="receipt-row"><span>Teacher</span><span><b>${esc(tc.name)}</b></span></div>`,rows,rows.reduce((a,b)=>a+b.tot,0),yr,cur,'print-yr-sal-slip'),'600px');
+  }catch(e){}
+};
+
+async function enhanceCombinedMonthlyVoucher(pa){
+  if(!pa||pa.dataset.sfVoucherChecked==='1')return;
+  pa.dataset.sfVoucherChecked='1';
   const body=pa.querySelector('.receipt-body');if(!body)return;
   const rows=Array.from(body.querySelectorAll('.receipt-row'));
-  const stRow=rows.find(r=>/student/i.test(r.firstElementChild?.textContent||'')),mRow=rows.find(r=>/month/i.test(r.firstElementChild?.textContent||''));
-  if(!stRow||!mRow)return;
-  const stTxt=stRow.lastElementChild?.textContent?.trim()||'',mTxt=mRow.lastElementChild?.textContent?.trim()||'';
-  const mParts=mTxt.match(/([A-Za-z]+)\s+(\d{4})/);if(!mParts)return;
-  const stId=window._currentStudentId||window._lastFeeStudentId||document.querySelector('[data-sid]')?.dataset?.sid;
-  if(!stId)return;
-  try{
-    const d=await call('GET','/saas/student-fee-summary/'+stId,undefined,true),cur=window._saasState?.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
-    const sameM=(d.fees||[]).filter(f=>f.month===mParts[1]&&String(f.year)===mParts[2]);
-    if(sameM.length>1){
-      const tot=sameM.reduce((a,b)=>a+(Number(b.amount)||0),0);
-      const amtRow=rows.find(r=>/amount/i.test(r.firstElementChild?.textContent||''));
-      if(amtRow)amtRow.lastElementChild.innerHTML=`<b>${esc(cur)} ${tot.toLocaleString()}</b>`;
-      if(!body.querySelector('.sf-fee-inst')){
-        mRow.insertAdjacentHTML('afterend',`<div class="sf-fee-inst" style="margin:6px 0;padding:7px 10px;background:#FAF6EC;border:1px solid #E2D9C2;border-radius:8px;font-size:11.5px;"><b>📅 Payment Installments (${esc(mParts[1])} ${esc(mParts[2])}):</b>${sameM.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:3px;"><span>${esc(x.date||'-')}</span><b>${esc(cur)} ${Number(x.amount).toLocaleString()}</b></div>`).join('')}</div>`);
+  const mRow=rows.find(r=>/month|period/i.test(r.firstElementChild?.textContent||''))||rows.find(r=>/(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}/i.test(r.textContent||''));
+  if(!mRow)return;
+  const mParts=(mRow.lastElementChild?.textContent||'').match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})/i);
+  if(!mParts)return;
+  const cur=window._saasState?.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
+  const stRow=rows.find(r=>/student/i.test(r.firstElementChild?.textContent||''));
+  const tcRow=rows.find(r=>/teacher|staff/i.test(r.firstElementChild?.textContent||''));
+  const isSal=!stRow&&(!!tcRow||/salary/i.test(pa.textContent||''));
+
+  if(isSal&&tcRow){
+    const tName=tcRow.lastElementChild?.textContent?.replace(/\(.*?\)/g,'').trim()||'';
+    if(!tName)return;
+    try{
+      const d=await call('GET',`/saas/teacher-salary-summary/0?name=${encodeURIComponent(tName)}`,undefined,true);
+      const sameM=(d.salaries||[]).filter(s=>s.month.toLowerCase()===mParts[1].toLowerCase()&&String(s.year)===mParts[2]);
+      if(sameM.length>1){
+        const tot=sameM.reduce((a,b)=>a+(Number(b.amount)||0),0);
+        const amtRow=rows.find(r=>/amount|paid|total|salary/i.test(r.firstElementChild?.textContent||''));
+        if(amtRow)amtRow.lastElementChild.innerHTML=`<b>${esc(cur)} ${tot.toLocaleString()}</b>`;
+        if(!body.querySelector('.sf-fee-inst')){
+          mRow.insertAdjacentHTML('afterend',`<div class="sf-fee-inst" style="margin:6px 0;padding:7px 10px;background:#FAF6EC;border:1px solid #E2D9C2;border-radius:8px;font-size:11.5px;"><b>📅 Salary Installments (${esc(mParts[1])} ${esc(mParts[2])}):</b>${sameM.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:3px;"><span>${esc(x.date||'-')}</span><b>${esc(cur)} ${Number(x.amount).toLocaleString()}</b></div>`).join('')}</div>`);
+        }
       }
-    }
-    const bar=pa.querySelector('.share-bar')||pa.parentElement?.querySelector('.share-bar');
-    if(bar&&!bar.querySelector('[data-sf-yr-fee="1"]')){
-      const yb=document.createElement('button');yb.type='button';yb.className='btn-xs no-print';yb.dataset.sfYrFee='1';yb.textContent='📅 Yearly Fee Slip';
-      yb.onclick=()=>window._saasOpenYearlyFeeSlip(stId,mParts[2]);
-      bar.appendChild(yb);
-    }
-  }catch(e){}
+      const bar=pa.querySelector('.share-bar')||pa.parentElement?.querySelector('.share-bar');
+      if(bar&&!bar.querySelector('[data-sf-yr-sal="1"]')){
+        const yb=document.createElement('button');yb.type='button';yb.className='btn-xs no-print';yb.dataset.sfYrSal='1';yb.textContent='📅 Yearly Salary Slip';
+        yb.onclick=()=>window._saasOpenYearlyCoreSalarySlip(d.teacher?.id||0,tName,mParts[2]);
+        bar.appendChild(yb);
+      }
+    }catch(e){}
+  }else if(stRow){
+    const rawSt=stRow.lastElementChild?.textContent?.trim()||'',cRow=rows.find(r=>/class/i.test(r.firstElementChild?.textContent||''));
+    const stName=rawSt.replace(/\(.*?\)/g,'').trim(),stCls=(cRow?.lastElementChild?.textContent?.trim())||(rawSt.match(/Class\s+([^)]+)/i)?.[1]?.trim())||'';
+    const stId=window._currentStudentId||window._lastFeeStudentId||document.querySelector('[data-sid]')?.dataset?.sid||0;
+    try{
+      const d=await call('GET',`/saas/student-fee-summary/${stId}?name=${encodeURIComponent(stName)}&class=${encodeURIComponent(stCls)}`,undefined,true);
+      const sameM=(d.fees||[]).filter(f=>f.month.toLowerCase()===mParts[1].toLowerCase()&&String(f.year)===mParts[2]);
+      if(sameM.length>1){
+        const tot=sameM.reduce((a,b)=>a+(Number(b.amount)||0),0);
+        const amtRow=rows.find(r=>/amount|paid|total|fee/i.test(r.firstElementChild?.textContent||''));
+        if(amtRow)amtRow.lastElementChild.innerHTML=`<b>${esc(cur)} ${tot.toLocaleString()}</b>`;
+        if(!body.querySelector('.sf-fee-inst')){
+          mRow.insertAdjacentHTML('afterend',`<div class="sf-fee-inst" style="margin:6px 0;padding:7px 10px;background:#FAF6EC;border:1px solid #E2D9C2;border-radius:8px;font-size:11.5px;"><b>📅 Payment Installments (${esc(mParts[1])} ${esc(mParts[2])}):</b>${sameM.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:3px;"><span>${esc(x.date||'-')}</span><b>${esc(cur)} ${Number(x.amount).toLocaleString()}</b></div>`).join('')}</div>`);
+        }
+      }
+      const bar=pa.querySelector('.share-bar')||pa.parentElement?.querySelector('.share-bar');
+      if(bar&&!bar.querySelector('[data-sf-yr-fee="1"]')){
+        const yb=document.createElement('button');yb.type='button';yb.className='btn-xs no-print';yb.dataset.sfYrFee='1';yb.textContent='📅 Yearly Fee Slip';
+        yb.onclick=()=>window._saasOpenYearlyFeeSlip(d.student?.id||stId,stName,stCls,mParts[2]);
+        bar.appendChild(yb);
+      }
+    }catch(e){}
+  }
 }
 
+function enhanceTeacherActivityAccordion(){
+  const tb=document.getElementById('t-body');if(!tb)return;
+  const h=tb.querySelector('h2,h3');if(!h||!/activity/i.test(h.textContent||''))return;
+  const wrap=tb.querySelector('.table-wrap'),tbl=wrap?.querySelector('table');if(!wrap||!tbl||tbl.dataset.sfAccDone==='1')return;
+  const trs=Array.from(tbl.querySelectorAll('tr')).filter(r=>!r.querySelector('th')&&r.querySelectorAll('td').length>=5);
+  if(trs.length<2)return;
+  tbl.dataset.sfAccDone='1';
+  const groups=new Map();
+  trs.forEach((tr,idx)=>{
+    const tds=Array.from(tr.querySelectorAll('td')),dt=tds[0]?.textContent?.trim()||'-',tp=tds[1]?.textContent?.trim()||'-',cl=tds[2]?.textContent?.trim()||'-',sb=tds[3]?.textContent?.trim()||'-',st=tds[4]?.textContent?.trim()||'-';
+    const key=`${dt}||${tp}||${cl}||${sb}`;
+    if(!groups.has(key))groups.set(key,{dt,tp,cl,sb,items:[]});
+    groups.get(key).items.push({tr,st,idx});
+  });
+  let acc=document.getElementById('sf-tact-acc');if(acc)acc.remove();
+  acc=document.createElement('div');acc.id='sf-tact-acc';
+  const bar=document.createElement('div');bar.style.cssText='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;';
+  bar.innerHTML=`<span class="badge info">📦 Summary View (${groups.size} Groups / ${trs.length} Records)</span><button type="button" class="gray btn-xs" id="sf-act-toggle">📋 Show All Individual Cards</button>`;
+  acc.appendChild(bar);
+  groups.forEach(g=>{
+    const card=document.createElement('div');card.className='sf-acc-card';
+    const isMulti=g.items.length>1;
+    card.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><b>📅 ${esc(g.dt)} • ${esc(g.tp.toUpperCase())} • Class ${esc(g.cl)}</b>${g.sb&&g.sb!=='-'?` <span class="badge info">${esc(g.sb)}</span>`:''}<br><small style="color:#64748b;">${isMulti?`${g.items.length} Students`:`Student: <b>${esc(g.items[0].st)}</b>`}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap;">${isMulti?`<button type="button" class="green btn-xs" onclick="const l=this.closest('.sf-acc-card').querySelector('.sf-acc-list');l.style.display=l.style.display==='none'?'block':'none'">👁️ View / Edit (${g.items.length}) ▾</button>`:''}</div></div><div class="sf-acc-list" style="display:${isMulti?'none':'block'};margin-top:6px;"></div>`;
+    const listDiv=card.querySelector('.sf-acc-list');
+    g.items.forEach(({tr,st})=>{
+      const row=document.createElement('div');row.className='sf-acc-item';
+      const nm=document.createElement('span');nm.innerHTML=`<b>🎓 ${esc(st)}</b>`;
+      const act=document.createElement('div');act.style.cssText='display:flex;gap:5px;flex-wrap:wrap;';
+      Array.from(tr.querySelectorAll('button')).forEach(origBtn=>{
+        const pb=document.createElement('button');pb.type='button';pb.className=origBtn.className||'btn-xs';pb.textContent=origBtn.textContent;
+        pb.onclick=()=>origBtn.click();
+        act.appendChild(pb);
+      });
+      row.appendChild(nm);row.appendChild(act);listDiv.appendChild(row);
+    });
+    acc.appendChild(card);
+  });
+  wrap.parentElement.insertBefore(acc,wrap);
+  wrap.style.display='none';
+  bar.querySelector('#sf-act-toggle').onclick=function(){const raw=wrap.style.display==='none';wrap.style.display=raw?'block':'none';acc.querySelectorAll('.sf-acc-card').forEach(c=>c.style.display=raw?'none':'block');this.textContent=raw?'📦 Summary View':'📋 Show All Individual Cards';};
+}
+
+let vUid=0;
 function enhancePrintAndShareUi(){
   const card=document.getElementById('saas-country-card');
   if(card){const row=card.querySelector('#sc-sys-type')?.closest('.row');if(row)row.style.display='none';}
@@ -205,7 +268,8 @@ function enhancePrintAndShareUi(){
       inp.parentElement?.insertBefore(l,inp);
     }
   });
-  const pa=document.getElementById('print-area');if(pa)enhanceCombinedFeeVoucher(pa);
+  enhanceTeacherActivityAccordion();
+  const pa=document.getElementById('print-area');if(pa)enhanceCombinedMonthlyVoucher(pa);
   document.querySelectorAll('[id^="print-"], .receipt-box').forEach(el=>{
     if(el.id==='sf-apk-print-host')return;
     if(el.classList.contains('receipt-box')&&el.parentElement?.id?.startsWith('print-'))return;

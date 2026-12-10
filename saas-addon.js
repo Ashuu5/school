@@ -1084,6 +1084,30 @@ module.exports = function registerSaasAddon(app, deps) {
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (req, res) => {
+    try {
+      const sid = Number(req.params.sid), nm = String(req.query.name || '').trim(), cls = String(req.query.class || '').trim();
+      let st = sid > 0 ? (await req.db.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [sid] })).rows[0] : null;
+      if (!st && nm) {
+        if (req.sess.role === 'Parent') st = (await req.db.execute({ sql: "SELECT * FROM students WHERE cnic=? AND LOWER(name)=LOWER(?) AND (?='' OR LOWER(class)=LOWER(?)) LIMIT 1", args: [String(req.sess.cnic), nm, cls, cls] })).rows[0];
+        else st = (await req.db.execute({ sql: "SELECT * FROM students WHERE LOWER(name)=LOWER(?) AND (?='' OR LOWER(class)=LOWER(?)) LIMIT 1", args: [nm, cls, cls] })).rows[0];
+      }
+      if (!st) return res.status(404).json({ error: 'Student not found' });
+      if (req.sess.role === 'Parent' && String(st.cnic) !== String(req.sess.cnic)) return res.status(403).json({ error: 'Unauthorized' });
+      const rows = (await req.db.execute({ sql: 'SELECT * FROM fees WHERE student_id=? ORDER BY date ASC, id ASC', args: [st.id] })).rows;
+      res.json({ student: st, fees: rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.get('/api/saas/teacher-salary-summary/:tid', auth(['Admin']), async (req, res) => {
+    try {
+      const tid = Number(req.params.tid), nm = String(req.query.name || '').trim();
+      let tc = tid > 0 ? (await req.db.execute({ sql: 'SELECT id, name, email, phone FROM teachers WHERE id=?', args: [tid] })).rows[0] : null;
+      if (!tc && nm) tc = (await req.db.execute({ sql: 'SELECT id, name, email, phone FROM teachers WHERE LOWER(name)=LOWER(?) LIMIT 1', args: [nm] })).rows[0];
+      if (!tc) return res.status(404).json({ error: 'Teacher not found' });
+      const rows = (await req.db.execute({ sql: 'SELECT * FROM salaries WHERE teacher_id=? ORDER BY date ASC, id ASC', args: [tc.id] })).rows;
+      res.json({ teacher: tc, salaries: rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 
   app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => { try { const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim(); let sql = 'SELECT * FROM notifications WHERE 1=1', args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset); res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 }); } catch (e) { res.json({ rows: [], retentionDays: 30 }); } });
   app.get('/api/saas/notifications-export', auth(['Admin']), async (req, res) => { try { const date = String(req.query.date || '').trim(), q = String(req.query.q || '').trim().toLowerCase(); let sql = 'SELECT id, actor_name, message, date FROM notifications WHERE 1=1', args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 5000'; let rows = (await req.db.execute({ sql, args })).rows; if (q) rows = rows.filter(r => `${r.actor_name} ${r.message} ${r.date}`.toLowerCase().includes(q)); res.json({ rows }); } catch (e) { res.json({ rows: [] }); } });
