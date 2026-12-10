@@ -480,15 +480,7 @@ module.exports = function registerSaasAddon(app, deps) {
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
-  app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (req, res) => {
-    try {
-      const sid = Number(req.params.sid), st = (await req.db.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [sid] })).rows[0];
-      if (!st) return res.status(404).json({ error: 'Student not found' });
-      if (req.sess.role === 'Parent' && String(st.cnic) !== String(req.sess.cnic)) return res.status(403).json({ error: 'Unauthorized' });
-      const rows = (await req.db.execute({ sql: 'SELECT * FROM fees WHERE student_id=? ORDER BY date ASC, id ASC', args: [sid] })).rows;
-      res.json({ student: st, fees: rows });
-    } catch (e) { res.status(500).json({ error: e.message }); }
-  });	
+  	
   app.delete('/api/saas/admin-teacher/:id', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'DELETE FROM teachers WHERE id=?', args: [Number(req.params.id)] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
 app.get('/api/saas/activity-cards', auth(['Admin', 'Teacher']), async (req, res) => {
@@ -1148,7 +1140,7 @@ res.setHeader('Cache-Control', 'no-store');
   });
 app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (req, res) => {
     try {
-      const sid = Number(req.params.sid), nm = String(req.query.name || '').trim(), cls = String(req.query.class || '').trim();
+      const sid = Number(req.params.sid), nm = String(req.query.name || '').trim(), cls = String(req.query.class || '').replace(/^class\s*/i, '').trim();
       let st = sid > 0 ? (await req.db.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [sid] })).rows[0] : null;
       if (!st && nm) {
         if (req.sess.role === 'Parent') st = (await req.db.execute({ sql: "SELECT * FROM students WHERE cnic=? AND LOWER(name)=LOWER(?) AND (?='' OR LOWER(class)=LOWER(?)) LIMIT 1", args: [String(req.sess.cnic), nm, cls, cls] })).rows[0];

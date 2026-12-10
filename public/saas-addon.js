@@ -125,13 +125,49 @@ function showPersistentNotif(idKey,icon,title,body,onOpen){
 
 function getVisitorKey(){let k=localStorage.getItem('sh_visitor_key');if(!k){k='vis_'+Math.random().toString(36).slice(2,10);localStorage.setItem('sh_visitor_key',k);}return k;}
 let robotPoll=null;
+function sfEnableRobotDrag(wrap,btn){
+  const clamp=(l,t)=>({l:Math.max(6,Math.min(window.innerWidth-76,l)),t:Math.max(6,Math.min(window.innerHeight-76,t))});
+  const applyPos=(l,t)=>{
+    const p=clamp(l,t);
+    wrap.style.left=p.l+'px';wrap.style.top=p.t+'px';wrap.style.right='auto';wrap.style.bottom='auto';
+    wrap.style.alignItems=p.l<window.innerWidth/2?'flex-start':'flex-end';
+    return p;
+  };
+  try{const sv=JSON.parse(localStorage.getItem('sh_robot_pos')||'null');if(sv&&typeof sv.l==='number'&&typeof sv.t==='number')applyPos(sv.l,sv.t);}catch(e){}
+  btn.style.touchAction='none';btn.style.cursor='grab';
+  let drag=null;
+  btn.addEventListener('pointerdown',e=>{
+    if(e.button&&e.button!==0)return;
+    const r=wrap.getBoundingClientRect();
+    drag={sx:e.clientX,sy:e.clientY,ol:r.left,ot:r.top,moved:false};
+    btn.style.cursor='grabbing';
+  });
+  window.addEventListener('pointermove',e=>{
+    if(!drag)return;
+    const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
+    if(!drag.moved&&Math.hypot(dx,dy)>6)drag.moved=true;
+    if(drag.moved)applyPos(drag.ol+dx,drag.ot+dy);
+  });
+  window.addEventListener('pointerup',()=>{
+    if(!drag)return;
+    btn.style.cursor='grab';
+    if(drag.moved){
+      window._sfRobotDraggedAt=Date.now();
+      const r=wrap.getBoundingClientRect(),p=applyPos(r.left,r.top);
+      try{localStorage.setItem('sh_robot_pos',JSON.stringify(p));}catch(e){}
+    }
+    drag=null;
+  });
+  window.addEventListener('resize',()=>{if(wrap.style.left&&wrap.style.left!=='auto'){const r=wrap.getBoundingClientRect();applyPos(r.left,r.top);}});
+}
 function syncRobotWidget(){
   const showForVisitor=shouldShowSaasLanding(),showForAdmin=token&&sess&&sess.role==='Admin',ex=document.getElementById('sh-robot-wrap');
   if(!showForVisitor&&!showForAdmin){if(ex)ex.remove();return;}
   if(ex)return;
   const wrap=document.createElement('div');wrap.id='sh-robot-wrap';wrap.className='no-print';
-  wrap.innerHTML=`<div class="ep-robot-drawer" id="sh-robot-drawer"><div class="chat-win-head" style="padding:11px 14px;"><span>🤖 Live Support Desk</span><button type="button" class="gray btn-xs" onclick="document.getElementById('sh-robot-drawer').classList.remove('open')" style="padding:3px 8px!important;">✕</button></div>${showForVisitor?`<div style="padding:6px 10px;background:#fff;border-bottom:1px solid #E2E8F0;"><input id="vis-chat-name" class="custom-input m0" style="padding:6px 10px;font-size:12px;" value="${esc(localStorage.getItem('sh_vis_name')||'')}" placeholder="Your Name / WhatsApp (Optional)" onchange="localStorage.setItem('sh_vis_name',this.value)"></div>`:''}<div class="chat-messages" id="robot-chat-msgs" style="padding:10px;">Loading...</div><div class="chat-input-bar" style="padding:8px;"><input id="robot-chat-inp" class="custom-input m0" placeholder="Type a message..." onkeydown="if(event.key==='Enter')window._saasSendRobotSupport()"><button type="button" class="green btn-xs" onclick="window._saasSendRobotSupport()">➤</button></div></div><button type="button" class="ep-robot-btn" title="Live Chat Support" onclick="window._saasToggleRobotChat()"><span class="ep-robot-badge" id="ep-robot-badge"></span><svg width="56" height="56" viewBox="0 0 80 80" fill="none"><defs><linearGradient id="chr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="50%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><rect x="17" y="10" width="46" height="28" rx="13" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="23" y="15" width="34" height="17" rx="7" fill="#0F172A"/><text x="40" y="27" text-anchor="middle" fill="#EC4899" font-family="monospace" font-size="10" font-weight="900" letter-spacing="1">HELLO</text><circle cx="14" cy="24" r="4" fill="#EC4899"/><circle cx="66" cy="24" r="4" fill="#EC4899"/><rect x="23" y="42" width="34" height="26" rx="10" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="29" y="47" width="22" height="16" rx="5" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/><path d="M40 59 C34 54 34 49 38 49 C39.5 49 40 50.5 40 50.5 C40.5 49 42 49 42 49 C46 49 46 54 40 59 Z" fill="#EC4899"/><path d="M21 48 L9 36" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/><circle cx="8" cy="34" r="4.5" fill="#1E293B"/><path d="M59 48 L67 57" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/></svg></button>`;
+  wrap.innerHTML=`<div class="ep-robot-drawer" id="sh-robot-drawer"><div class="chat-win-head" style="padding:11px 14px;"><span>🤖 Live Support Desk</span><button type="button" class="gray btn-xs" onclick="document.getElementById('sh-robot-drawer').classList.remove('open')" style="padding:3px 8px!important;">✕</button></div>${showForVisitor?`<div style="padding:6px 10px;background:#fff;border-bottom:1px solid #E2E8F0;"><input id="vis-chat-name" class="custom-input m0" style="padding:6px 10px;font-size:12px;" value="${esc(localStorage.getItem('sh_vis_name')||'')}" placeholder="Your Name / WhatsApp (Optional)" onchange="localStorage.setItem('sh_vis_name',this.value)"></div>`:''}<div class="chat-messages" id="robot-chat-msgs" style="padding:10px;">Loading...</div><div class="chat-input-bar" style="padding:8px;"><input id="robot-chat-inp" class="custom-input m0" placeholder="Type a message..." onkeydown="if(event.key==='Enter')window._saasSendRobotSupport()"><button type="button" class="green btn-xs" onclick="window._saasSendRobotSupport()">➤</button></div></div><button type="button" class="ep-robot-btn" title="Drag to Move • Click for Support" onclick="if(Date.now()-(window._sfRobotDraggedAt||0)<250)return;window._saasToggleRobotChat()"><span class="ep-robot-badge" id="ep-robot-badge"></span><svg width="56" height="56" viewBox="0 0 80 80" fill="none"><defs><linearGradient id="chr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="50%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><rect x="17" y="10" width="46" height="28" rx="13" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="23" y="15" width="34" height="17" rx="7" fill="#0F172A"/><text x="40" y="27" text-anchor="middle" fill="#EC4899" font-family="monospace" font-size="10" font-weight="900" letter-spacing="1">HELLO</text><circle cx="14" cy="24" r="4" fill="#EC4899"/><circle cx="66" cy="24" r="4" fill="#EC4899"/><rect x="23" y="42" width="34" height="26" rx="10" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="29" y="47" width="22" height="16" rx="5" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/><path d="M40 59 C34 54 34 49 38 49 C39.5 49 40 50.5 40 50.5 C40.5 49 42 49 42 49 C46 49 46 54 40 59 Z" fill="#EC4899"/><path d="M21 48 L9 36" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/><circle cx="8" cy="34" r="4.5" fill="#1E293B"/><path d="M59 48 L67 57" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/></svg></button>`;
   document.body.appendChild(wrap);
+  const rBtn=wrap.querySelector('.ep-robot-btn');if(rBtn)sfEnableRobotDrag(wrap,rBtn);
 }
 window._saasToggleRobotChat=()=>{const dr=document.getElementById('sh-robot-drawer');if(!dr)return;dr.classList.toggle('open');if(dr.classList.contains('open')){const b=document.getElementById('ep-robot-badge');if(b)b.style.display='none';window._saasLoadRobotSupport(false);if(robotPoll)clearInterval(robotPoll);robotPoll=setInterval(()=>{if(document.hidden)return;if(!document.getElementById('sh-robot-drawer')?.classList.contains('open')){clearInterval(robotPoll);robotPoll=null;return;}window._saasLoadRobotSupport(true);},4000);}};
 window._saasLoadRobotSupport=async(silent=false)=>{const box=document.getElementById('robot-chat-msgs');if(!box)return;const isAdmin=token&&sess&&sess.role==='Admin';const msgs=isAdmin?await call('GET','/saas/support-chat',undefined,true).catch(()=>[]):await call('GET',`/saas/visitor-chat?visitor_key=${encodeURIComponent(getVisitorKey())}`,undefined,true).catch(()=>[]);box.innerHTML=msgs.length?msgs.map(m=>{const mine=isAdmin?m.sender_role==='Admin':m.sender_role==='Visitor',ticks=mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:'';return `<div class="chat-bubble ${m.sender_role==='System'?'sys':(mine?'mine':'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${ticks}</div></div>`;}).join(''):'<div class="msg info">HELLO! Ask us anything — live support replies directly here!</div>';if(!silent)box.scrollTop=box.scrollHeight;};
@@ -1262,8 +1298,51 @@ window._sfAdminDelRec=id=>{
     toast('Deleted!');window._sfFilterAdminActCards();
   });
 };
+async function enhanceStudentFeeVoucher(){
+  const pa=document.getElementById('print-area');if(!pa)return;
+  const body=pa.querySelector('.receipt-body');if(!body)return;
+  if(/salary/i.test(pa.querySelector('.receipt-header')?.textContent||''))return;
+  const rows=Array.from(body.querySelectorAll('.receipt-row'));
+  const stRow=rows.find(r=>/student/i.test(r.firstElementChild?.textContent||''))||rows.find(r=>/^name$/i.test((r.firstElementChild?.textContent||'').trim()));
+  if(!stRow)return;
+  const mRow=rows.find(r=>/month|period/i.test(r.firstElementChild?.textContent||''))||rows.find(r=>/(January|February|March|April|May|June|July|August|September|October|November|December)/i.test(r.textContent||''));
+  if(!mRow)return;
+  const yRow=rows.find(r=>/year/i.test(r.firstElementChild?.textContent||''));
+  let mParts=(mRow.lastElementChild?.textContent||'').match(/(January|February|March|April|May|June|July|August|September|October|November|December)[\s,\-–]*(\d{4})/i);
+  if(!mParts){
+    const mOnly=(mRow.lastElementChild?.textContent||'').match(/(January|February|March|April|May|June|July|August|September|October|November|December)/i);
+    const yOnly=(yRow?.lastElementChild?.textContent||body.textContent||'').match(/\b(20\d{2})\b/);
+    if(mOnly&&yOnly)mParts=[mOnly[0],mOnly[1],yOnly[1]];
+  }
+  if(!mParts)return;
+  const rawSt=stRow.lastElementChild?.textContent?.trim()||'',vKey=`${rawSt}|${mParts[1]}|${mParts[2]}`;
+  if(pa.dataset.sfStuVKey===vKey)return;
+  pa.dataset.sfStuVKey=vKey;pa.dataset.sfVoucherChecked='1';
+  const cRow=rows.find(r=>/class/i.test(r.firstElementChild?.textContent||''));
+  const stName=rawSt.replace(/\(.*?\)/g,'').trim(),stCls=((cRow?.lastElementChild?.textContent?.trim())||(rawSt.match(/Class\s+([^)]+)/i)?.[1]?.trim())||'').replace(/^class\s*/i,'').trim();
+  const stId=window._currentStudentId||window._lastFeeStudentId||document.querySelector('[data-sid]')?.dataset?.sid||0;
+  try{
+    const d=await call('GET',`/saas/student-fee-summary/${stId}?name=${encodeURIComponent(stName)}&class=${encodeURIComponent(stCls)}`,undefined,true);
+    const sameM=(d.fees||[]).filter(f=>String(f.month||'').toLowerCase()===mParts[1].toLowerCase()&&String(f.year)===mParts[2]);
+    const cur=getActiveCurrency();
+    if(sameM.length>1){
+      const tot=sameM.reduce((a,b)=>a+(Number(b.amount)||0),0);
+      const amtRow=rows.find(r=>/amount|paid|total|fee/i.test(r.firstElementChild?.textContent||''));
+      if(amtRow)amtRow.lastElementChild.innerHTML=`<b>${esc(cur)} ${tot.toLocaleString()}</b>`;
+      const vTot=body.querySelector('.sh-v-total');if(vTot&&vTot.lastElementChild)vTot.lastElementChild.textContent=`${cur} ${tot.toLocaleString()}`;
+      body.querySelector('.sf-fee-inst')?.remove();
+      mRow.insertAdjacentHTML('afterend',`<div class="sf-fee-inst" style="margin:6px 0;padding:7px 10px;background:#FAF6EC;border:1px solid #E2D9C2;border-radius:8px;font-size:11.5px;"><b>📅 Fee Installments (${esc(mParts[1])} ${esc(mParts[2])}):</b>${sameM.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:3px;"><span>${esc(x.date||'-')}</span><b>${esc(cur)} ${Number(x.amount).toLocaleString()}</b></div>`).join('')}</div>`);
+    }
+    const bar=pa.querySelector('.share-bar')||pa.parentElement?.querySelector('.share-bar');
+    if(bar&&!bar.querySelector('[data-sf-yr-fee="1"]')&&typeof window._saasOpenYearlyFeeSlip==='function'){
+      const yb=document.createElement('button');yb.type='button';yb.className='btn-xs no-print';yb.dataset.sfYrFee='1';yb.textContent='📅 Yearly Fee Slip';
+      yb.onclick=()=>window._saasOpenYearlyFeeSlip(d.student?.id||stId,stName,stCls,mParts[2]);
+      bar.appendChild(yb);
+    }
+  }catch(e){}
+}
 let _mutBusy=false;
-new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();refreshNotifButtons();injectTeacherManageButtons();enhanceTeacherClassCards();if(window._saasCurrentATab==='Add')injectBulkStudentCountryHelper();if(shouldShowSaasLanding()&&document.querySelector('.login-card')&&!document.getElementById('saas-landing-page'))renderSaasLandingIfNeeded();}finally{_mutBusy=false;}}).observe(document.body,{childList:true,subtree:true});
+new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();refreshNotifButtons();injectTeacherManageButtons();enhanceTeacherClassCards();injectTeacherManageButtons();enhanceTeacherClassCards();enhanceStudentFeeVoucher();if(window._saasCurrentATab==='Add')if(window._saasCurrentATab==='Add')injectBulkStudentCountryHelper();if(shouldShowSaasLanding()&&document.querySelector('.login-card')&&!document.getElementById('saas-landing-page'))renderSaasLandingIfNeeded();}finally{_mutBusy=false;}}).observe(document.body,{childList:true,subtree:true});
 
 if(shouldShowSaasLanding())renderSaasLandingIfNeeded(true);
 else{document.documentElement.classList.remove('saas-preboot-landing');setTimeout(async()=>{await fetchSaasBootstrap(true);patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();injectTeacherManageButtons();pollPortalAlerts();subscribePushInBackground(true);},40);}
