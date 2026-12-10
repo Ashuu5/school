@@ -70,7 +70,7 @@ module.exports = function registerSaasAddon(app, deps) {
   const schoolMetaReady = new WeakSet();
   async function ensureSchoolSaasMeta(db) {
     if (schoolMetaReady.has(db)) return;
-    for (const sql of [`ALTER TABLE school ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE school ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE school ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE school ADD COLUMN id_label TEXT DEFAULT 'Parent CNIC'`,`ALTER TABLE school ADD COLUMN login_key_type TEXT DEFAULT 'cnic'`,`ALTER TABLE school ADD COLUMN attendance_mode TEXT DEFAULT 'daily'`,`ALTER TABLE school ADD COLUMN period_count INTEGER DEFAULT 8`,`ALTER TABLE school ADD COLUMN result_template TEXT DEFAULT 'classic-royal'`,`ALTER TABLE school ADD COLUMN voucher_template TEXT DEFAULT 'classic-official'`,`ALTER TABLE school ADD COLUMN stamp_image TEXT`,`ALTER TABLE school ADD COLUMN signature_image TEXT`,`ALTER TABLE school ADD COLUMN pc_hub_look TEXT DEFAULT 'real-glass'`,`ALTER TABLE school ADD COLUMN exams TEXT`,`ALTER TABLE school ADD COLUMN weekend_days TEXT DEFAULT 'Sunday'`,`ALTER TABLE admins ADD COLUMN pass_enc TEXT`,`ALTER TABLE teachers ADD COLUMN pass_enc TEXT`]) { try { await db.execute(sql); } catch (e) {} }
+    for (const sql of [`ALTER TABLE school ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE school ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE school ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE school ADD COLUMN id_label TEXT DEFAULT 'Parent CNIC'`,`ALTER TABLE school ADD COLUMN login_key_type TEXT DEFAULT 'cnic'`,`ALTER TABLE school ADD COLUMN attendance_mode TEXT DEFAULT 'daily'`,`ALTER TABLE school ADD COLUMN period_count INTEGER DEFAULT 8`,`ALTER TABLE school ADD COLUMN result_template TEXT DEFAULT 'classic-royal'`,`ALTER TABLE school ADD COLUMN voucher_template TEXT DEFAULT 'classic-official'`,`ALTER TABLE school ADD COLUMN stamp_image TEXT`,`ALTER TABLE school ADD COLUMN signature_image TEXT`,`ALTER TABLE school ADD COLUMN pc_hub_look TEXT DEFAULT 'real-glass'`,`ALTER TABLE school ADD COLUMN exams TEXT`,`ALTER TABLE school ADD COLUMN weekend_days TEXT DEFAULT 'Sunday'`,`ALTER TABLE admins ADD COLUMN pass_enc TEXT`,`ALTER TABLE teachers ADD COLUMN pass_enc TEXT`,`ALTER TABLE salaries ADD COLUMN teacher_name TEXT`,`ALTER TABLE salaries ADD COLUMN paid_by TEXT`,`ALTER TABLE teacher_attendance ADD COLUMN teacher_name TEXT`,`ALTER TABLE teacher_attendance ADD COLUMN note TEXT`]) { try { await db.execute(sql); } catch (e) {} }
     await db.batch([
       `CREATE TABLE IF NOT EXISTS school_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, room_type TEXT, parent_cnic TEXT, parent_name TEXT, teacher_id INTEGER, teacher_name TEXT, sender_role TEXT, sender_name TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS school_complaints(id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, student_name TEXT, student_class TEXT, student_roll TEXT, parent_cnic TEXT, parent_name TEXT, filed_by_role TEXT, filed_by_name TEXT, category TEXT, priority TEXT DEFAULT 'Normal', subject TEXT, description TEXT, status TEXT DEFAULT 'Open', response TEXT, responded_by TEXT, created_at TEXT, updated_at TEXT)`
@@ -460,24 +460,35 @@ module.exports = function registerSaasAddon(app, deps) {
   });
   app.post('/api/saas/admin-teacher/:id/pay-salary', auth(['Admin']), async (req, res) => {
     try {
-      const tid = Number(req.params.id), { month, year, amount } = req.body;
+      await ensureSchoolSaasMeta(req.db);
+      const tid = Number(req.params.id), { month, year, amount, date } = req.body;
       if (!month || !year || !amount) return res.status(400).json({ error: 'Month, Year & Amount required' });
       const t = (await req.db.execute({ sql: 'SELECT id, name FROM teachers WHERE id=?', args: [tid] })).rows[0]; if (!t) return res.status(404).json({ error: 'Teacher not found' });
-      const dt = new Date().toISOString().slice(0, 10), actor = req.sess.name || req.sess.user || 'Admin';
-      await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,teacher_name,month,year,amount,date,paid_by) VALUES(?,?,?,?,?,?,?)', args: [t.id, t.name, String(month), String(year), String(amount), dt, actor] }).catch(async () => { await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,month,year,amount,date,paid_by) VALUES(?,?,?,?,?,?)', args: [t.id, String(month), String(year), String(amount), dt, actor] }); });
+      const dt = (date && /^\d{4}-\d{2}-\d{2}$/.test(String(date))) ? String(date) : new Date().toISOString().slice(0, 10), actor = req.sess.name || req.sess.user || 'Admin';
+      await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,teacher_name,month,year,amount,date,paid_by) VALUES(?,?,?,?,?,?,?)', args: [t.id, t.name, String(month), String(year), String(amount), dt, actor] }).catch(async () => { await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,month,year,amount,date) VALUES(?,?,?,?,?)', args: [t.id, String(month), String(year), String(amount), dt] }); });
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.post('/api/saas/admin-teacher/:id/attendance', auth(['Admin']), async (req, res) => {
     try {
+      await ensureSchoolSaasMeta(req.db);
       const tid = Number(req.params.id), { date, status = 'Present', note = '' } = req.body;
       if (!date) return res.status(400).json({ error: 'Date required' });
       const t = (await req.db.execute({ sql: 'SELECT id, name FROM teachers WHERE id=?', args: [tid] })).rows[0]; if (!t) return res.status(404).json({ error: 'Teacher not found' });
       await req.db.execute({ sql: 'DELETE FROM teacher_attendance WHERE teacher_id=? AND date=?', args: [tid, date] }).catch(() => {});
-      await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,teacher_name,date,status,note) VALUES(?,?,?,?,?)', args: [t.id, t.name, date, status, String(note || '').trim()] }).catch(async () => { await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,date,status,note) VALUES(?,?,?,?)', args: [t.id, date, status, String(note || '').trim()] }); });
+      await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,teacher_name,date,status,note) VALUES(?,?,?,?,?)', args: [t.id, t.name, date, status, String(note || '').trim()] }).catch(async () => { await req.db.execute({ sql: 'INSERT INTO teacher_attendance(teacher_id,date,status) VALUES(?,?,?)', args: [t.id, date, status] }); });
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+  app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (req, res) => {
+    try {
+      const sid = Number(req.params.sid), st = (await req.db.execute({ sql: 'SELECT * FROM students WHERE id=?', args: [sid] })).rows[0];
+      if (!st) return res.status(404).json({ error: 'Student not found' });
+      if (req.sess.role === 'Parent' && String(st.cnic) !== String(req.sess.cnic)) return res.status(403).json({ error: 'Unauthorized' });
+      const rows = (await req.db.execute({ sql: 'SELECT * FROM fees WHERE student_id=? ORDER BY date ASC, id ASC', args: [sid] })).rows;
+      res.json({ student: st, fees: rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });	
   app.delete('/api/saas/admin-teacher/:id', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'DELETE FROM teachers WHERE id=?', args: [Number(req.params.id)] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
   app.use('/api/ping', async (req, res, next) => { try { await runSaasMaintenance(false); } catch (e) {} next(); });
@@ -1075,6 +1086,7 @@ module.exports = function registerSaasAddon(app, deps) {
   });
 
   app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => { try { const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim(); let sql = 'SELECT * FROM notifications WHERE 1=1', args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset); res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 }); } catch (e) { res.json({ rows: [], retentionDays: 30 }); } });
+  app.get('/api/saas/notifications-export', auth(['Admin']), async (req, res) => { try { const date = String(req.query.date || '').trim(), q = String(req.query.q || '').trim().toLowerCase(); let sql = 'SELECT id, actor_name, message, date FROM notifications WHERE 1=1', args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 5000'; let rows = (await req.db.execute({ sql, args })).rows; if (q) rows = rows.filter(r => `${r.actor_name} ${r.message} ${r.date}`.toLowerCase().includes(q)); res.json({ rows }); } catch (e) { res.json({ rows: [] }); } });
 
   async function activateAutoGatewayOrder(slug, refCode, cycle, methodLabel, orderId, paidAmt, req) {
     if (!refCode && !slug) return;

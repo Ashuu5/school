@@ -148,9 +148,64 @@ window._saasShareElementAsImage=async(elId,caption='SchoolField Voucher')=>{
 };
 
 let vUid=0;
+window._saasOpenYearlyFeeSlip=async(sid,year)=>{
+  try{
+    const d=await call('GET','/saas/student-fee-summary/'+sid),st=d.student,fees=d.fees||[];
+    const yr=String(year||new Date().getFullYear()),cur=window._saasState?.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
+    const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const rows=MONTHS.map(m=>{const list=fees.filter(f=>f.month===m&&String(f.year)===yr);const tot=list.reduce((a,b)=>a+(Number(b.amount)||0),0);return {m,tot,dates:list.map(x=>`${x.date||'-'} (${cur}${x.amount})`).join(', ')};});
+    const grand=rows.reduce((a,b)=>a+b.tot,0),sn=window.schoolData?.name||'SchoolField',lg=window.schoolData?.logo||'/icon-192.png';
+    const stamp=window._saasState?.schoolMeta?.stamp_image||'',sig=window._saasState?.schoolMeta?.signature_image||'';
+    const authF=(stamp||sig)?`<div class="sh-auth-row">${sig?`<div class="sh-auth-box"><img src="${sig}" class="sh-auth-img"><div class="sh-auth-line">Principal</div></div>`:'<div></div>'}${stamp?`<div class="sh-auth-box"><img src="${stamp}" class="sh-auth-img"><div class="sh-auth-line">Official Stamp</div></div>`:'<div></div>'}</div>`:'';
+    openModalBox(`<div id="print-yr-fee-slip" class="vtpl-${window._saasState?.schoolMeta?.voucher_template||'classic-official'}"><div class="receipt-box" style="margin:0 auto!important;max-width:520px;"><div class="receipt-header"><img src="${lg}"><h2>${esc(sn)}</h2><p>ANNUAL FEE RECEIPT — ${esc(yr)}</p></div><div class="receipt-body"><div class="receipt-row"><span>Student</span><span><b>${esc(st.name)}</b> (Class ${esc(st.class)})</span></div><div class="receipt-row"><span>Parent</span><span>${esc(st.parent_name||'-')}</span></div><table style="width:100%;margin:8px 0;font-size:11.5px;"><tr><th>Month</th><th>Paid Dates</th><th>Total</th></tr>${rows.map(r=>`<tr><td><b>${r.m}</b></td><td><small>${esc(r.dates||'-')}</small></td><td><b>${r.tot?`${esc(cur)} ${r.tot.toLocaleString()}`:'-'}</b></td></tr>`).join('')}<tr><td colspan="2"><b>GRAND ANNUAL PAID (${esc(yr)})</b></td><td><b>${esc(cur)} ${grand.toLocaleString()}</b></td></tr></table>${authF}</div></div></div><div style="text-align:center;margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;"><button class="green btn-xs" onclick="printElement('print-yr-fee-slip')">🖨️ Print Yearly Slip</button><button class="gray btn-xs" onclick="this.closest('.modal-overlay').remove()">Close</button></div>`,'600px');
+  }catch(e){}
+};
+
+async function enhanceCombinedFeeVoucher(pa){
+  if(!pa||pa.dataset.sfFeeChecked==='1')return;
+  pa.dataset.sfFeeChecked='1';
+  const body=pa.querySelector('.receipt-body');if(!body)return;
+  const rows=Array.from(body.querySelectorAll('.receipt-row'));
+  const stRow=rows.find(r=>/student/i.test(r.firstElementChild?.textContent||'')),mRow=rows.find(r=>/month/i.test(r.firstElementChild?.textContent||''));
+  if(!stRow||!mRow)return;
+  const stTxt=stRow.lastElementChild?.textContent?.trim()||'',mTxt=mRow.lastElementChild?.textContent?.trim()||'';
+  const mParts=mTxt.match(/([A-Za-z]+)\s+(\d{4})/);if(!mParts)return;
+  const stId=window._currentStudentId||window._lastFeeStudentId||document.querySelector('[data-sid]')?.dataset?.sid;
+  if(!stId)return;
+  try{
+    const d=await call('GET','/saas/student-fee-summary/'+stId,undefined,true),cur=window._saasState?.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
+    const sameM=(d.fees||[]).filter(f=>f.month===mParts[1]&&String(f.year)===mParts[2]);
+    if(sameM.length>1){
+      const tot=sameM.reduce((a,b)=>a+(Number(b.amount)||0),0);
+      const amtRow=rows.find(r=>/amount/i.test(r.firstElementChild?.textContent||''));
+      if(amtRow)amtRow.lastElementChild.innerHTML=`<b>${esc(cur)} ${tot.toLocaleString()}</b>`;
+      if(!body.querySelector('.sf-fee-inst')){
+        mRow.insertAdjacentHTML('afterend',`<div class="sf-fee-inst" style="margin:6px 0;padding:7px 10px;background:#FAF6EC;border:1px solid #E2D9C2;border-radius:8px;font-size:11.5px;"><b>📅 Payment Installments (${esc(mParts[1])} ${esc(mParts[2])}):</b>${sameM.map(x=>`<div style="display:flex;justify-content:space-between;margin-top:3px;"><span>${esc(x.date||'-')}</span><b>${esc(cur)} ${Number(x.amount).toLocaleString()}</b></div>`).join('')}</div>`);
+      }
+    }
+    const bar=pa.querySelector('.share-bar')||pa.parentElement?.querySelector('.share-bar');
+    if(bar&&!bar.querySelector('[data-sf-yr-fee="1"]')){
+      const yb=document.createElement('button');yb.type='button';yb.className='btn-xs no-print';yb.dataset.sfYrFee='1';yb.textContent='📅 Yearly Fee Slip';
+      yb.onclick=()=>window._saasOpenYearlyFeeSlip(stId,mParts[2]);
+      bar.appendChild(yb);
+    }
+  }catch(e){}
+}
+
 function enhancePrintAndShareUi(){
   const card=document.getElementById('saas-country-card');
   if(card){const row=card.querySelector('#sc-sys-type')?.closest('.row');if(row)row.style.display='none';}
+  document.querySelectorAll('input[type="date"]').forEach((inp,idx)=>{
+    if(inp.dataset.sfLbl==='1')return;
+    inp.dataset.sfLbl='1';
+    const prev=inp.previousElementSibling;
+    if(!prev||prev.tagName!=='LABEL'){
+      const lblTxt=inp.getAttribute('placeholder')||inp.title||(idx%2===0?'From Date':'To Date');
+      const l=document.createElement('small');l.style.cssText='display:block;font-size:10.5px;font-weight:700;color:#475569;margin-bottom:2px;';l.textContent='📅 '+lblTxt;
+      inp.parentElement?.insertBefore(l,inp);
+    }
+  });
+  const pa=document.getElementById('print-area');if(pa)enhanceCombinedFeeVoucher(pa);
   document.querySelectorAll('[id^="print-"], .receipt-box').forEach(el=>{
     if(el.id==='sf-apk-print-host')return;
     if(el.classList.contains('receipt-box')&&el.parentElement?.id?.startsWith('print-'))return;
