@@ -492,7 +492,8 @@ module.exports = function registerSaasAddon(app, deps) {
   app.delete('/api/saas/admin-teacher/:id', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'DELETE FROM teachers WHERE id=?', args: [Number(req.params.id)] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
 app.get('/api/saas/activity-cards', auth(['Admin', 'Teacher']), async (req, res) => {
-    try {
+    try {\
+res.setHeader('Cache-Control', 'no-store');
       await ensureSchoolSaasMeta(req.db);
       const isTch = req.sess.role === 'Teacher';
       const [recRes, stRes, tcRes] = await Promise.all([

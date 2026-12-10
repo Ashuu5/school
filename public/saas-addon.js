@@ -1058,6 +1058,41 @@ function sfGetActKind(r){
   return tp||'other';
 }
 
+function sfReadAssignmentInfo(d){
+  if(!d||typeof d!=='object')return {title:'',desc:'',marksHtml:'',extras:[]};
+  const title=String(d.title||d.topic||d.assignmentTitle||d.assignment_title||d.name||d.heading||'').trim();
+  const desc=String(d.text||d.description||d.details||d.homework||d.note||d.instructions||d.remarks||'').trim();
+  let marksHtml='';
+  if(d.marks&&typeof d.marks==='object'){
+    let g=0,t=0;
+    const p=Object.entries(d.marks).map(([s,v])=>{const gn=Number(v?.gained)||0,tt=Number(v?.total)||0;g+=gn;t+=tt;return `<span class="sf-mark-pill"><b>${esc(s)}:</b> ${gn}/${tt}</span>`;}).join('');
+    marksHtml=p+(t?` <span class="badge ${g*2>=t?'ok':'lock'}">${g}/${t} (${Math.round((g/t)*100)}%)</span>`:'');
+  }else{
+    const got=d.gained??d.obtained??d.score??d.marksObtained??(typeof d.marks!=='object'?d.marks:undefined);
+    const tot=d.total??d.totalMarks??d.max??d.maxMarks??d.outOf;
+    if(got!==undefined&&got!==null&&String(got)!==''){
+      const gNum=Number(got),tNum=Number(tot),hasTot=tot!==undefined&&tot!==null&&String(tot)!==''&&tNum>0;
+      const pct=hasTot&&!isNaN(gNum)?Math.round((gNum/tNum)*100):null;
+      marksHtml=`<span class="badge ${pct===null||pct>=50?'ok':'lock'}">🎯 ${esc(got)}${hasTot?` / ${esc(tot)}`:''}${pct!==null?` (${pct}%)`:''}</span>`;
+    }else if(tot!==undefined&&tot!==null&&String(tot)!==''){
+      marksHtml=`<span class="badge info">🎯 Total: ${esc(tot)}</span>`;
+    }
+  }
+  const skip=new Set(['title','topic','assignmentTitle','assignment_title','name','heading','text','description','details','homework','note','instructions','remarks','marks','gained','obtained','score','marksObtained','total','totalMarks','max','maxMarks','outOf','year','testType']);
+  const extras=[];
+  Object.entries(d).forEach(([k,v])=>{if(!skip.has(k)&&v!==null&&v!==undefined&&v!==''&&(typeof v==='string'||typeof v==='number'||typeof v==='boolean'))extras.push(`${k}: ${v}`);});
+  return {title,desc,marksHtml,extras};
+}
+
+window._sfOpenClasses=window._sfOpenClasses||{};
+window._sfToggleClsCard=(btn,cls)=>{
+  const g=btn.closest('.sf-cls-section')?.querySelector('.sf-act-grid');if(!g)return;
+  const open=g.style.display==='none';
+  g.style.display=open?'grid':'none';
+  btn.textContent=open?'▾ Hide':'▸ Show';
+  window._sfOpenClasses[cls]=open;
+};
+
 function sfBuildGroupedCardsHtml(records,isAdmin){
   const clsMap=new Map();
   records.forEach(r=>{
@@ -1074,6 +1109,7 @@ function sfBuildGroupedCardsHtml(records,isAdmin){
       if(!grpMap.has(key))grpMap.set(key,{dt,kind,tp:String(r.type||'').toLowerCase(),sb,teacher:r.teacher_name||'',items:[]});
       grpMap.get(key).items.push(r);
     });
+    const isOpen=window._sfOpenClasses[cls]!==undefined?window._sfOpenClasses[cls]:(ci===0||clsNames.length<=3);
     const cards=Array.from(grpMap.values()).map(g=>{
       if(g.kind==='attendance'){
         let p=0,a=0,l=0;
@@ -1090,9 +1126,11 @@ function sfBuildGroupedCardsHtml(records,isAdmin){
         }).join('');
         return `<div class="sf-act-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;"><div><b>📅 ${esc(g.dt)} • ${icon}: ${esc(g.sb)}</b>${isAdmin&&g.teacher?`<br><small style="color:#64748b;">👨‍🏫 ${esc(g.teacher)}</small>`:''}</div><span class="badge info">${g.items.length} Student(s)</span></div><div>${rowsHtml}</div></div>`;
       }
-      return `<div class="sf-act-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;"><div><b>📅 ${esc(g.dt)} • 📘 ${g.tp==='assignment'?'Assignment':'Diary'}</b>${g.sb&&g.sb!=='-'?` <span class="badge info">${esc(g.sb)}</span>`:''}${isAdmin&&g.teacher?`<br><small style="color:#64748b;">👨‍🏫 ${esc(g.teacher)}</small>`:''}</div><span class="badge info">${g.items.length}</span></div>${g.items.map(it=>`<div class="sf-act-row" style="align-items:flex-start;"><div style="flex:1;min-width:150px;"><b>${esc(it.student_name||'All')}</b>${it.data?.text?`<div style="font-size:12px;color:#334155;margin-top:3px;">${esc(it.data.text)}</div>`:''}</div><div style="display:flex;gap:4px;">${isAdmin?`<button type="button" class="btn-xs" onclick="window._sfAdminEditRec(${it.id})">✏️</button><button type="button" class="red btn-xs" onclick="window._sfAdminDelRec(${it.id})">🗑️</button>`:`<span class="sf-orig-slot" data-oid="${esc(it._slotId||'')}"></span>`}</div></div>`).join('')}</div>`;
+      const titles=[...new Set(g.items.map(it=>sfReadAssignmentInfo(it.data).title).filter(Boolean))];
+      const commonTitle=titles.length===1?titles[0]:'';
+      return `<div class="sf-act-card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;"><div><b>📅 ${esc(g.dt)} • 📘 ${g.tp==='assignment'?'Assignment':'Diary'}</b>${g.sb&&g.sb!=='-'?` <span class="badge info">${esc(g.sb)}</span>`:''}${commonTitle?`<div style="font-size:12.5px;color:#19472F;font-weight:700;margin-top:3px;">📌 ${esc(commonTitle)}</div>`:''}${isAdmin&&g.teacher?`<small style="color:#64748b;">👨‍🏫 ${esc(g.teacher)}</small>`:''}</div><span class="badge info">${g.items.length}</span></div>${g.items.map(it=>{const info=sfReadAssignmentInfo(it.data);return `<div class="sf-act-row" style="align-items:flex-start;"><div style="flex:1;min-width:150px;"><b>${esc(it.student_name||'All')}</b>${it.roll?` <small style="color:#64748b;">(#${esc(it.roll)})</small>`:''}${info.title&&!commonTitle?`<div style="font-size:12px;font-weight:700;color:#19472F;margin-top:2px;">📌 ${esc(info.title)}</div>`:''}${info.desc?`<div style="font-size:12px;color:#334155;margin-top:2px;">${esc(info.desc)}</div>`:''}${info.marksHtml?`<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${info.marksHtml}</div>`:''}${info.extras.length?`<div style="margin-top:3px;">${info.extras.map(ex=>`<span class="badge info" style="font-size:10.5px;margin-right:3px;">${esc(ex)}</span>`).join('')}</div>`:''}</div><div style="display:flex;gap:4px;align-items:center;">${isAdmin?`<button type="button" class="btn-xs" onclick="window._sfAdminEditRec(${it.id})">✏️</button><button type="button" class="red btn-xs" onclick="window._sfAdminDelRec(${it.id})">🗑️</button>`:`<span class="sf-orig-slot" data-oid="${esc(it._slotId||'')}"></span>`}</div></div>`;}).join('')}</div>`;
     }).join('');
-    return `<div class="sf-cls-section" data-sf-cls="${esc(cls)}"><div class="sf-cls-head"><div><b style="font-size:15px;color:#19472F;">🏫 Class ${esc(cls)}</b> <span class="badge info">${list.length} Records</span></div><button type="button" class="gray btn-xs" onclick="const g=this.closest('.sf-cls-section').querySelector('.sf-act-grid');const h=g.style.display==='none';g.style.display=h?'grid':'none';this.textContent=h?'▾ Hide':'▸ Show';">${ci===0||clsNames.length<=3?'▾ Hide':'▸ Show'}</button></div><div class="sf-act-grid" style="display:${ci===0||clsNames.length<=3?'grid':'none'};">${cards}</div></div>`;
+    return `<div class="sf-cls-section" data-sf-cls="${esc(cls)}"><div class="sf-cls-head"><div><b style="font-size:15px;color:#19472F;">🏫 Class ${esc(cls)}</b> <span class="badge info">${list.length} Records</span></div><button type="button" class="gray btn-xs" onclick="window._sfToggleClsCard(this,'${esc(cls)}')">${isOpen?'▾ Hide':'▸ Show'}</button></div><div class="sf-act-grid" style="display:${isOpen?'grid':'none'};">${cards}</div></div>`;
   }).join('')||'<div class="msg info">No records found.</div>';
 }
 
@@ -1109,7 +1147,7 @@ async function enhanceTeacherClassCards(){
   document.getElementById('sf-tact-acc')?.remove();
   _sfTchBusy=true;
   try{
-    if(!window._sfTchActRows){const res=await call('GET','/saas/activity-cards',undefined,true).catch(()=>({rows:[]}));window._sfTchActRows=res.rows||[];}
+    if(!window._sfTchActRows){const res=await call('GET','/saas/activity-cards?_t='+Date.now(),undefined,true).catch(()=>({rows:[]}));window._sfTchActRows=res.rows||[];}
     const apiQueue=[...(window._sfTchActRows||[])],btnSlotMap=new Map();
     const takeMatch=(dt,tp,cl,sb,st)=>{
       const norm=v=>String(v||'').trim().toLowerCase();
@@ -1141,21 +1179,29 @@ async function enhanceTeacherClassCards(){
   }finally{_sfTchBusy=false;}
 }
 
-async function renderAdminActivityCards(){
+let _sfAdmActTimer=null;
+async function renderAdminActivityCards(silent=false){
   const b=$('#a-body');if(!b)return;
-  b.innerHTML='<div class="card">Loading Teacher Activity & Marks Cards...</div>';
+  if(!silent)b.innerHTML='<div class="card">Loading Teacher Activity & Marks Cards...</div>';
   try{
-    const res=await call('GET','/saas/activity-cards');
+    const res=await call('GET','/saas/activity-cards?_t='+Date.now(),undefined,silent);
     window._sfAdminActRows=res.rows||[];
     const classes=(res.classes||[]).sort((a,c)=>a.localeCompare(c,undefined,{numeric:true})),teachers=res.teachers||[];
-    b.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;"><h2 class="m0">📋 Teacher Activity, Attendance & Subject-Wise Marks</h2><button type="button" class="btn-xs" onclick="renderAdminActivityCards()">🔄 Refresh</button></div><div class="row theme-filter-bar"><select id="adm-act-cls" class="custom-select" onchange="window._sfFilterAdminActCards()"><option value="">🏫 All Classes (${classes.length})</option>${classes.map(c=>`<option value="${esc(c)}">Class ${esc(c)}</option>`).join('')}</select><select id="adm-act-tp" class="custom-select" onchange="window._sfFilterAdminActCards()"><option value="">📌 All Types</option><option value="attendance">🗓️ Attendance</option><option value="daily_test">📝 Daily Tests</option><option value="exam">📊 Exams</option><option value="diary">📘 Diary</option></select><select id="adm-act-tc" class="custom-select" onchange="window._sfFilterAdminActCards()"><option value="">👨‍🏫 All Teachers</option>${teachers.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><input id="adm-act-dt" type="date" class="custom-input" onchange="window._sfFilterAdminActCards()"><input id="adm-act-q" class="custom-input" placeholder="🔍 Student / Subject..." oninput="window._sfFilterAdminActCards()"></div><div id="adm-act-cards-wrap"></div></div>`;
+    if(!document.getElementById('adm-act-cards-wrap')){
+      b.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;"><h2 class="m0">📋 Teacher Activity, Attendance & Subject-Wise Marks</h2><button type="button" class="btn-xs" onclick="renderAdminActivityCards(false)">🔄 Refresh</button></div><div class="row theme-filter-bar"><select id="adm-act-cls" class="custom-select" onchange="window._sfFilterAdminActCards()"><option value="">🏫 All Classes (${classes.length})</option>${classes.map(c=>`<option value="${esc(c)}">Class ${esc(c)}</option>`).join('')}</select><select id="adm-act-tp" class="custom-select" onchange="window._sfFilterAdminActCards()"><option value="">📌 All Types</option><option value="attendance">🗓️ Attendance</option><option value="daily_test">📝 Daily Tests</option><option value="exam">📊 Exams</option><option value="assignment">📘 Assignments</option><option value="diary">📒 Diary</option></select><select id="adm-act-tc" class="custom-select" onchange="window._sfFilterAdminActCards()"><option value="">👨‍🏫 All Teachers</option>${teachers.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select><input id="adm-act-dt" type="date" class="custom-input" onchange="window._sfFilterAdminActCards()"><input id="adm-act-q" class="custom-input" placeholder="🔍 Student / Subject..." oninput="window._sfFilterAdminActCards()"></div><div id="adm-act-cards-wrap"></div></div>`;
+    }
     window._sfFilterAdminActCards();
-  }catch(e){b.innerHTML='<div class="card msg error">Failed to load activity records.</div>';}
+    if(_sfAdmActTimer)clearInterval(_sfAdmActTimer);
+    _sfAdmActTimer=setInterval(()=>{
+      if(!document.getElementById('adm-act-cards-wrap')){clearInterval(_sfAdmActTimer);_sfAdmActTimer=null;return;}
+      if(!document.hidden&&!document.querySelector('.modal-overlay'))renderAdminActivityCards(true);
+    },6000);
+  }catch(e){if(!silent)b.innerHTML='<div class="card msg error">Failed to load activity records.</div>';}
 }
 window._sfFilterAdminActCards=()=>{
   const box=document.getElementById('adm-act-cards-wrap');if(!box)return;
   const cls=$('#adm-act-cls')?.value||'',tp=$('#adm-act-tp')?.value||'',tc=$('#adm-act-tc')?.value||'',dt=$('#adm-act-dt')?.value||'',q=($('#adm-act-q')?.value||'').trim().toLowerCase();
-  const filt=(window._sfAdminActRows||[]).filter(r=>(!cls||r.class===cls)&&(!tp||(tp==='daily_test'||tp==='exam'?sfGetActKind(r)===tp:r.type===tp))&&(!tc||String(r.teacher_id)===tc)&&(!dt||r.date===dt)&&(!q||`${r.student_name} ${r.subject} ${r.class} ${r.teacher_name} ${Object.keys(r.data?.marks||{}).join(' ')}`.toLowerCase().includes(q)));
+  const filt=(window._sfAdminActRows||[]).filter(r=>(!cls||r.class===cls)&&(!tp||(tp==='daily_test'||tp==='exam'?sfGetActKind(r)===tp:r.type===tp))&&(!tc||String(r.teacher_id)===tc)&&(!dt||r.date===dt)&&(!q||`${r.student_name} ${r.subject} ${r.class} ${r.teacher_name} ${r.data?.title||''} ${r.data?.topic||''} ${r.data?.text||''} ${Object.keys(r.data?.marks||{}).join(' ')}`.toLowerCase().includes(q)));
   box.innerHTML=sfBuildGroupedCardsHtml(filt,true);
 };
 window._sfAdminEditRec=id=>{
@@ -1167,21 +1213,28 @@ window._sfAdminEditRec=id=>{
     const mk=r.data?.marks||{},entries=Object.entries(mk);
     openModalBox(`<h3 style="margin-top:0;">✏️ Edit Marks — ${esc(r.student_name)}</h3><p style="font-size:12.5px;color:#64748b;">Class ${esc(r.class)} • ${esc(r.data?.testType||r.subject||'-')} • ${esc(r.date)}</p><div id="sf-ed-marks-wrap">${entries.map(([sub,v])=>`<div class="sf-ed-mrow" data-sub="${esc(sub)}" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;align-items:center;margin-bottom:8px;"><b>${esc(sub)}</b><input type="number" class="sf-ed-got custom-input m0" value="${Number(v?.gained)||0}" placeholder="Gained"><input type="number" class="sf-ed-tot custom-input m0" value="${Number(v?.total)||100}" placeholder="Total"></div>`).join('')||'<div class="msg info">No subject marks found.</div>'}</div><label>Remarks</label><input id="sf-ed-rem" class="custom-input" value="${esc(r.data?.remarks||'')}" placeholder="Teacher remarks (optional)"><button type="button" class="green w-100" onclick="window._sfAdminSaveRec(${r.id},'test')">💾 Save Marks</button><button type="button" class="gray w-100" style="margin-top:6px;" onclick="this.closest('.modal-overlay').remove()">Cancel</button>`,'500px');
   }else{
-    openModalBox(`<h3 style="margin-top:0;">✏️ Edit ${esc(r.type.toUpperCase())} — ${esc(r.class)}</h3><p style="font-size:12.5px;color:#64748b;">${esc(r.date)} • ${esc(r.subject||'-')}</p><textarea id="sf-ed-txt" class="custom-input" rows="4">${esc(r.data?.text||'')}</textarea><button type="button" class="green w-100" onclick="window._sfAdminSaveRec(${r.id},'diary')">💾 Save</button><button type="button" class="gray w-100" style="margin-top:6px;" onclick="this.closest('.modal-overlay').remove()">Cancel</button>`,'460px');
+    const d=r.data||{},info=sfReadAssignmentInfo(d),got=d.gained??d.obtained??d.score??d.marksObtained??(typeof d.marks!=='object'?d.marks:''),tot=d.total??d.totalMarks??d.max??d.maxMarks??d.outOf??'';
+    openModalBox(`<h3 style="margin-top:0;">✏️ Edit ${esc(r.type.toUpperCase())} — ${esc(r.student_name||'Class '+r.class)}</h3><p style="font-size:12.5px;color:#64748b;">Class ${esc(r.class)} • ${esc(r.date)} • ${esc(r.subject||'-')}</p>${r.type==='assignment'||info.title?`<label>Title / Topic</label><input id="sf-ed-title" class="custom-input" value="${esc(info.title)}" placeholder="Assignment Title">`:''}${r.type==='assignment'||got!==''||tot!==''?`<div class="row"><input id="sf-ed-got" type="number" class="custom-input" value="${esc(got)}" placeholder="Marks Obtained"><input id="sf-ed-tot" type="number" class="custom-input" value="${esc(tot)}" placeholder="Total Marks"></div>`:''}<label>Details / Text</label><textarea id="sf-ed-txt" class="custom-input" rows="3">${esc(info.desc)}</textarea><button type="button" class="green w-100" onclick="window._sfAdminSaveRec(${r.id},'diary')">💾 Save</button><button type="button" class="gray w-100" style="margin-top:6px;" onclick="this.closest('.modal-overlay').remove()">Cancel</button>`,'460px');
   }
 };
 window._sfAdminSaveRec=async(id,tp)=>{
+  const r=(window._sfAdminActRows||[]).find(x=>Number(x.id)===Number(id)),curD=r?.data||{};
   let data={};
   if(tp==='attendance')data={status:$('#sf-ed-att').value};
   else if(tp==='test'){
     const marks={};
     $$('#sf-ed-marks-wrap .sf-ed-mrow').forEach(row=>{marks[row.dataset.sub]={gained:Number(row.querySelector('.sf-ed-got')?.value)||0,total:Number(row.querySelector('.sf-ed-tot')?.value)||0};});
     data={marks,remarks:$('#sf-ed-rem')?.value?.trim()||''};
-  }else data={text:$('#sf-ed-txt')?.value?.trim()||''};
+  }else{
+    const tVal=$('#sf-ed-title')?.value?.trim(),txVal=$('#sf-ed-txt')?.value?.trim()||'',gVal=$('#sf-ed-got')?.value,toVal=$('#sf-ed-tot')?.value;
+    if(tVal!==undefined){if('topic'in curD)data.topic=tVal;else data.title=tVal;}
+    if('description'in curD)data.description=txVal;else if('details'in curD)data.details=txVal;else data.text=txVal;
+    if(gVal!==undefined&&gVal!==''){const gn=Number(gVal);if('obtained'in curD)data.obtained=gn;else if('score'in curD)data.score=gn;else if('marks'in curD&&typeof curD.marks!=='object')data.marks=gn;else data.gained=gn;}
+    if(toVal!==undefined&&toVal!==''){const tn=Number(toVal);if('totalMarks'in curD)data.totalMarks=tn;else if('max'in curD)data.max=tn;else data.total=tn;}
+  }
   await call('PUT',`/saas/activity-record/${id}`,{data});
   $('.modal-overlay')?.remove();toast('✅ Updated!');
-  const r=(window._sfAdminActRows||[]).find(x=>Number(x.id)===Number(id));if(r)r.data={...(r.data||{}),...data};
-  window._sfFilterAdminActCards();
+  await renderAdminActivityCards(true);
 };
 window._sfAdminDelRec=id=>{
   confirmModal('Delete Record','Delete this activity record permanently?',async()=>{
