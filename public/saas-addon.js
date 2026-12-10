@@ -1061,12 +1061,17 @@ function sfGetActKind(r){
 function sfReadAssignmentInfo(d){
   if(!d||typeof d!=='object')return {title:'',desc:'',marksHtml:'',extras:[]};
   const title=String(d.title||d.topic||d.assignmentTitle||d.assignment_title||d.name||d.heading||'').trim();
-  const desc=String(d.text||d.description||d.details||d.homework||d.note||d.instructions||d.remarks||'').trim();
+  const desc=String(d.text||d.desc||d.description||d.details||d.homework||d.note||d.instructions||d.remarks||'').trim();
   let marksHtml='';
   if(d.marks&&typeof d.marks==='object'){
-    let g=0,t=0;
-    const p=Object.entries(d.marks).map(([s,v])=>{const gn=Number(v?.gained)||0,tt=Number(v?.total)||0;g+=gn;t+=tt;return `<span class="sf-mark-pill"><b>${esc(s)}:</b> ${gn}/${tt}</span>`;}).join('');
-    marksHtml=p+(t?` <span class="badge ${g*2>=t?'ok':'lock'}">${g}/${t} (${Math.round((g/t)*100)}%)</span>`:'');
+    if('gained'in d.marks||'total'in d.marks||'obtained'in d.marks){
+      const gNum=Number(d.marks.gained??d.marks.obtained??0),tNum=Number(d.marks.total??d.marks.max??0),pct=tNum>0?Math.round((gNum/tNum)*100):null;
+      marksHtml=`<span class="badge ${pct===null||pct>=50?'ok':'lock'}">🎯 ${gNum}${tNum>0?` / ${tNum}`:''}${pct!==null?` (${pct}%)`:''}</span>`;
+    }else{
+      let g=0,t=0;
+      const p=Object.entries(d.marks).map(([s,v])=>{const gn=Number(v?.gained)||0,tt=Number(v?.total)||0;g+=gn;tot=tt;t+=tt;return `<span class="sf-mark-pill"><b>${esc(s)}:</b> ${gn}/${tt}</span>`;}).join('');
+      marksHtml=p+(t?` <span class="badge ${g*2>=t?'ok':'lock'}">${g}/${t} (${Math.round((g/t)*100)}%)</span>`:'');
+    }
   }else{
     const got=d.gained??d.obtained??d.score??d.marksObtained??(typeof d.marks!=='object'?d.marks:undefined);
     const tot=d.total??d.totalMarks??d.max??d.maxMarks??d.outOf;
@@ -1078,7 +1083,7 @@ function sfReadAssignmentInfo(d){
       marksHtml=`<span class="badge info">🎯 Total: ${esc(tot)}</span>`;
     }
   }
-  const skip=new Set(['title','topic','assignmentTitle','assignment_title','name','heading','text','description','details','homework','note','instructions','remarks','marks','gained','obtained','score','marksObtained','total','totalMarks','max','maxMarks','outOf','year','testType']);
+  const skip=new Set(['title','topic','assignmentTitle','assignment_title','name','heading','text','desc','description','details','homework','note','instructions','remarks','marks','gained','obtained','score','marksObtained','total','totalMarks','max','maxMarks','outOf','year','testType']);
   const extras=[];
   Object.entries(d).forEach(([k,v])=>{if(!skip.has(k)&&v!==null&&v!==undefined&&v!==''&&(typeof v==='string'||typeof v==='number'||typeof v==='boolean'))extras.push(`${k}: ${v}`);});
   return {title,desc,marksHtml,extras};
@@ -1213,7 +1218,8 @@ window._sfAdminEditRec=id=>{
     const mk=r.data?.marks||{},entries=Object.entries(mk);
     openModalBox(`<h3 style="margin-top:0;">✏️ Edit Marks — ${esc(r.student_name)}</h3><p style="font-size:12.5px;color:#64748b;">Class ${esc(r.class)} • ${esc(r.data?.testType||r.subject||'-')} • ${esc(r.date)}</p><div id="sf-ed-marks-wrap">${entries.map(([sub,v])=>`<div class="sf-ed-mrow" data-sub="${esc(sub)}" style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;align-items:center;margin-bottom:8px;"><b>${esc(sub)}</b><input type="number" class="sf-ed-got custom-input m0" value="${Number(v?.gained)||0}" placeholder="Gained"><input type="number" class="sf-ed-tot custom-input m0" value="${Number(v?.total)||100}" placeholder="Total"></div>`).join('')||'<div class="msg info">No subject marks found.</div>'}</div><label>Remarks</label><input id="sf-ed-rem" class="custom-input" value="${esc(r.data?.remarks||'')}" placeholder="Teacher remarks (optional)"><button type="button" class="green w-100" onclick="window._sfAdminSaveRec(${r.id},'test')">💾 Save Marks</button><button type="button" class="gray w-100" style="margin-top:6px;" onclick="this.closest('.modal-overlay').remove()">Cancel</button>`,'500px');
   }else{
-    const d=r.data||{},info=sfReadAssignmentInfo(d),got=d.gained??d.obtained??d.score??d.marksObtained??(typeof d.marks!=='object'?d.marks:''),tot=d.total??d.totalMarks??d.max??d.maxMarks??d.outOf??'';
+    const d=r.data||{},info=sfReadAssignmentInfo(d),dm=(d.marks&&typeof d.marks==='object'&&('gained'in d.marks||'total'in d.marks||'obtained'in d.marks))?d.marks:null;
+    const got=dm?(dm.gained??dm.obtained??''):(d.gained??d.obtained??d.score??d.marksObtained??(typeof d.marks!=='object'?d.marks:'')),tot=dm?(dm.total??dm.max??''):(d.total??d.totalMarks??d.max??d.maxMarks??d.outOf??'');
     openModalBox(`<h3 style="margin-top:0;">✏️ Edit ${esc(r.type.toUpperCase())} — ${esc(r.student_name||'Class '+r.class)}</h3><p style="font-size:12.5px;color:#64748b;">Class ${esc(r.class)} • ${esc(r.date)} • ${esc(r.subject||'-')}</p>${r.type==='assignment'||info.title?`<label>Title / Topic</label><input id="sf-ed-title" class="custom-input" value="${esc(info.title)}" placeholder="Assignment Title">`:''}${r.type==='assignment'||got!==''||tot!==''?`<div class="row"><input id="sf-ed-got" type="number" class="custom-input" value="${esc(got)}" placeholder="Marks Obtained"><input id="sf-ed-tot" type="number" class="custom-input" value="${esc(tot)}" placeholder="Total Marks"></div>`:''}<label>Details / Text</label><textarea id="sf-ed-txt" class="custom-input" rows="3">${esc(info.desc)}</textarea><button type="button" class="green w-100" onclick="window._sfAdminSaveRec(${r.id},'diary')">💾 Save</button><button type="button" class="gray w-100" style="margin-top:6px;" onclick="this.closest('.modal-overlay').remove()">Cancel</button>`,'460px');
   }
 };
@@ -1228,9 +1234,12 @@ window._sfAdminSaveRec=async(id,tp)=>{
   }else{
     const tVal=$('#sf-ed-title')?.value?.trim(),txVal=$('#sf-ed-txt')?.value?.trim()||'',gVal=$('#sf-ed-got')?.value,toVal=$('#sf-ed-tot')?.value;
     if(tVal!==undefined){if('topic'in curD)data.topic=tVal;else data.title=tVal;}
-    if('description'in curD)data.description=txVal;else if('details'in curD)data.details=txVal;else data.text=txVal;
-    if(gVal!==undefined&&gVal!==''){const gn=Number(gVal);if('obtained'in curD)data.obtained=gn;else if('score'in curD)data.score=gn;else if('marks'in curD&&typeof curD.marks!=='object')data.marks=gn;else data.gained=gn;}
-    if(toVal!==undefined&&toVal!==''){const tn=Number(toVal);if('totalMarks'in curD)data.totalMarks=tn;else if('max'in curD)data.max=tn;else data.total=tn;}
+    if('desc'in curD)data.desc=txVal;else if('description'in curD)data.description=txVal;else if('details'in curD)data.details=txVal;else data.text=txVal;
+    if((gVal!==undefined&&gVal!=='')||(toVal!==undefined&&toVal!=='')){
+      const gn=gVal!==undefined&&gVal!==''?Number(gVal):0,tn=toVal!==undefined&&toVal!==''?Number(toVal):0;
+      if(curD.marks&&typeof curD.marks==='object')data.marks={...curD.marks,gained:gn,total:tn};
+      else{if(gVal!==undefined&&gVal!==''){if('obtained'in curD)data.obtained=gn;else if('score'in curD)data.score=gn;else if('marks'in curD)data.marks=gn;else data.gained=gn;}if(toVal!==undefined&&toVal!==''){if('totalMarks'in curD)data.totalMarks=tn;else if('max'in curD)data.max=tn;else data.total=tn;}}
+    }
   }
   await call('PUT',`/saas/activity-record/${id}`,{data});
   $('.modal-overlay')?.remove();toast('✅ Updated!');
