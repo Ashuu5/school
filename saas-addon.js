@@ -491,6 +491,67 @@ module.exports = function registerSaasAddon(app, deps) {
   });	
   app.delete('/api/saas/admin-teacher/:id', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'DELETE FROM teachers WHERE id=?', args: [Number(req.params.id)] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
+app.get('/api/saas/activity-cards', auth(['Admin', 'Teacher']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const isTch = req.sess.role === 'Teacher';
+      const [recRes, stRes, tcRes] = await Promise.all([
+        isTch
+          ? req.db.execute({ sql: 'SELECT id, type, date, class, subject, student_id, student_name, teacher_id, data, updated_at FROM records WHERE teacher_id=? ORDER BY date DESC, id DESC LIMIT 600', args: [Number(req.sess.id)] })
+          : req.db.execute('SELECT id, type, date, class, subject, student_id, student_name, teacher_id, data, updated_at FROM records ORDER BY date DESC, id DESC LIMIT 900'),
+        req.db.execute('SELECT id, name, class, roll FROM students').catch(() => ({ rows: [] })),
+        req.db.execute('SELECT id, name FROM teachers ORDER BY name').catch(() => ({ rows: [] }))
+      ]);
+      const stMap = new Map(stRes.rows.map(s => [String(s.id), s]));
+      const tcMap = new Map(tcRes.rows.map(t => [String(t.id), t.name]));
+      const rows = recRes.rows.map(r => {
+        let d = {}; try { d = JSON.parse(r.data || '{}'); } catch (e) {}
+        const st = stMap.get(String(r.student_id));
+        return {
+          id: r.id,
+          type: r.type || '',
+          date: r.date || '',
+          class: r.class || st?.class || '-',
+          subject: r.subject || '',
+          student_id: r.student_id,
+          student_name: r.student_name || st?.name || 'All',
+          roll: st?.roll || '',
+          teacher_id: r.teacher_id,
+          teacher_name: tcMap.get(String(r.teacher_id)) || 'Admin / Staff',
+          data: d,
+          updated_at: r.updated_at || ''
+        };
+      });
+      res.json({ rows, teachers: tcRes.rows, classes: [...new Set(rows.map(x => x.class).filter(Boolean))] });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.put('/api/saas/activity-record/:id', auth(['Admin']), async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const rec = (await req.db.execute({ sql: 'SELECT * FROM records WHERE id=?', args: [id] })).rows[0];
+      if (!rec) return res.status(404).json({ error: 'Record not found' });
+      let cur = {}; try { cur = JSON.parse(rec.data || '{}'); } catch (e) {}
+      const nextData = { ...cur, ...(req.body?.data || {}) };
+      const now = new Date().toISOString();
+      await req.db.execute({ sql: 'UPDATE records SET data=?, updated_at=? WHERE id=?', args: [JSON.stringify(nextData), now, id] });
+      const actor = req.sess.name || req.sess.user || 'Admin';
+      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${actor} (Admin)`, `✏️ Edited ${rec.type} (${rec.class || '-'} • ${rec.student_name || 'All'} • ${rec.date})`, now] }).catch(() => {});
+      res.json({ ok: 1, data: nextData });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.delete('/api/saas/activity-record/:id', auth(['Admin']), async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const rec = (await req.db.execute({ sql: 'SELECT type, date, class, student_name FROM records WHERE id=?', args: [id] })).rows[0];
+      if (!rec) return res.status(404).json({ error: 'Record not found' });
+      await req.db.execute({ sql: 'DELETE FROM records WHERE id=?', args: [id] });
+      const actor = req.sess.name || req.sess.user || 'Admin';
+      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${actor} (Admin)`, `🗑️ Deleted ${rec.type} (${rec.class || '-'} • ${rec.student_name || 'All'} • ${rec.date})`, new Date().toISOString()] }).catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
   app.use('/api/ping', async (req, res, next) => { try { await runSaasMaintenance(false); } catch (e) {} next(); });
   app.get('/api/saas/cron', async (req, res) => { const sec = process.env.CRON_SECRET; if (sec && req.headers.authorization !== `Bearer ${sec}` && req.query.secret !== sec) return res.status(401).json({ error: 'Unauthorized' }); try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
 
