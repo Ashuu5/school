@@ -532,6 +532,7 @@ if(name==='TeacherActivity'){$$('.sidebar-item').forEach(t=>t.classList.remove('
   if(name==='Add'){injectSiblingFamilyTip('#a-body .card');setTimeout(injectBulkStudentCountryHelper,50);}
   if(name==='Classes'||name==='Subjects')injectCustomHintBanner('#a-body .card');
   if(name==='Teachers')setTimeout(()=>injectTeacherManageButtons(true),60);
+  window._sfTchActRows=null;setTimeout(()=>enhanceTeacherClassCards(true),60);
   return res;
 };
 
@@ -1140,19 +1141,22 @@ function sfBuildGroupedCardsHtml(records,isAdmin){
 }
 
 let _sfTchBusy=false;
-async function enhanceTeacherClassCards(){
-  if(!sess||sess.role!=='Teacher'||_sfTchBusy)return;
-  const tb=document.getElementById('t-body');if(!tb)return;
+async function enhanceTeacherClassCards(forceFresh=false){
+  if(!sess||!['Teacher','Admin'].includes(sess.role)||_sfTchBusy)return;
+  const rootId=sess.role==='Teacher'?'t-body':'a-body',tb=document.getElementById(rootId);
+  if(!tb||tb.querySelector('#adm-act-cards-wrap'))return;
   const h=tb.querySelector('h2,h3');if(!h||!/activity/i.test(h.textContent||''))return;
   const wrap=tb.querySelector('.table-wrap'),tbl=wrap?.querySelector('table');
-  if(!wrap||!tbl||tbl.dataset.sfClsCards==='1')return;
+  if(!wrap||!tbl)return;
   const trs=Array.from(tbl.querySelectorAll('tr')).filter(r=>!r.querySelector('th')&&r.querySelectorAll('td').length>=5);
   if(!trs.length)return;
-  tbl.dataset.sfClsCards='1';tbl.dataset.sfAccDone='1';
+  const sig=trs.length+'|'+(trs[0]?.textContent?.trim().slice(0,40)||'')+'|'+(trs[trs.length-1]?.textContent?.trim().slice(0,40)||'');
+  if(!forceFresh&&window._sfTchActRows&&tbl.dataset.sfClsCards==='1'&&tbl.dataset.sfSig===sig)return;
+  tbl.dataset.sfClsCards='1';tbl.dataset.sfAccDone='1';tbl.dataset.sfSig=sig;
   document.getElementById('sf-tact-acc')?.remove();
   _sfTchBusy=true;
   try{
-    if(!window._sfTchActRows){const res=await call('GET','/saas/activity-cards?_t='+Date.now(),undefined,true).catch(()=>({rows:[]}));window._sfTchActRows=res.rows||[];}
+    if(forceFresh||!window._sfTchActRows){const res=await call('GET','/saas/activity-cards?_t='+Date.now(),undefined,true).catch(()=>({rows:[]}));window._sfTchActRows=res.rows||[];}
     const apiQueue=[...(window._sfTchActRows||[])],btnSlotMap=new Map();
     const takeMatch=(dt,tp,cl,sb,st)=>{
       const norm=v=>String(v||'').trim().toLowerCase();
@@ -1170,7 +1174,7 @@ async function enhanceTeacherClassCards(){
     const classes=[...new Set(items.map(x=>x.class))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
     let host=document.getElementById('sf-tch-cls-cards');if(host)host.remove();
     host=document.createElement('div');host.id='sf-tch-cls-cards';
-    host.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select id="sf-tch-cls-filt" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="document.querySelectorAll('#sf-tch-cls-list .sf-cls-section').forEach(s=>s.style.display=(!this.value||s.dataset.sfCls===this.value)?'block':'none')"><option value="">🏫 All Classes (${classes.length})</option>${classes.map(c=>`<option value="${esc(c)}">Class ${esc(c)}</option>`).join('')}</select><button type="button" class="btn-xs" onclick="window._sfTchActRows=null;const t=document.querySelector('#t-body table');if(t)t.dataset.sfClsCards='0';enhanceTeacherClassCards();">🔄 Refresh</button></div><button type="button" class="gray btn-xs" id="sf-tch-raw-btn">📋 Show Raw Table</button></div><div id="sf-tch-cls-list">${sfBuildGroupedCardsHtml(items,false)}</div>`;
+    host.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><select id="sf-tch-cls-filt" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="document.querySelectorAll('#sf-tch-cls-list .sf-cls-section').forEach(s=>s.style.display=(!this.value||s.dataset.sfCls===this.value)?'block':'none')"><option value="">🏫 All Classes (${classes.length})</option>${classes.map(c=>`<option value="${esc(c)}">Class ${esc(c)}</option>`).join('')}</select><button type="button" class="btn-xs" onclick="enhanceTeacherClassCards(true);">🔄 Refresh</button></div><button type="button" class="gray btn-xs" id="sf-tch-raw-btn">📋 Show Raw Table</button></div><div id="sf-tch-cls-list">${sfBuildGroupedCardsHtml(items,false)}</div>`;
     host.querySelectorAll('.sf-orig-slot').forEach(slot=>{
       (btnSlotMap.get(slot.dataset.oid)||[]).forEach(origBtn=>{
         const pb=document.createElement('button');pb.type='button';pb.className=origBtn.className||'btn-xs';pb.textContent=origBtn.textContent;
