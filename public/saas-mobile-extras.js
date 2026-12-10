@@ -70,11 +70,15 @@ document.addEventListener('click',e=>{
   }
 },true);
 
-function detectPrintSize(sizeOverride){
+function detectPrintSize(sizeOverride,srcEl){
   let n=normalizeSz(sizeOverride);
   if(n)return n;
-  const sels=Array.from(document.querySelectorAll('select'));
-  for(const s of sels){
+  if(window._sfLatestPrintSize)return window._sfLatestPrintSize;
+  const scope=srcEl?.closest('.modal-overlay,.card,#a-body,#p-body,#t-body')||document;
+  const scopedSels=Array.from(scope.querySelectorAll('select')).reverse();
+  const allSels=Array.from(document.querySelectorAll('select')).reverse();
+  for(const s of [...scopedSels,...allSels]){
+    if(s.offsetParent===null)continue;
     const meta=(s.id||'')+' '+(s.name||'')+' '+(s.getAttribute('onchange')||'')+' '+Array.from(s.options).map(o=>o.value+' '+o.text).join(' ');
     if(/58\s*mm|80\s*mm|thermal|paper|printer|\ba5\b/i.test(meta)){
       n=normalizeSz(s.value+' '+(s.options?.[s.selectedIndex]?.text||''));
@@ -83,7 +87,6 @@ function detectPrintSize(sizeOverride){
   }
   const act=document.querySelector('button.active[onclick*="print"],button.active[onclick*="Size"],.active[data-size],input[type="radio"]:checked');
   if(act){n=normalizeSz((act.value||'')+' '+(act.dataset?.size||'')+' '+(act.textContent||''));if(n)return n;}
-  if(window._sfLatestPrintSize)return window._sfLatestPrintSize;
   try{
     for(let i=0;i<localStorage.length;i++){
       const k=localStorage.key(i),v=localStorage.getItem(k)||'';
@@ -172,9 +175,9 @@ function patchApkPrint(){
   window._sfApkPrintPatched=true;
   const _orig=window.printElement;
   window.printElement=function(elementId,sizeOverride){
-    const sz=detectPrintSize(sizeOverride);
-    applyDynamicPageStyle(sz);
     const src=document.getElementById(elementId);
+    const sz=detectPrintSize(sizeOverride,src);
+    applyDynamicPageStyle(sz);
     let fitSt=null;
     if(src){
       src.classList.remove('sf-sz-58mm','sf-sz-80mm','sf-sz-A5','sf-sz-A4');
@@ -190,11 +193,29 @@ function patchApkPrint(){
       host.innerHTML='';
       const wMap={'58mm':'54mm','80mm':'74mm','A5':'140mm','A4':'100%'};
       const mMap={'58mm':'0','80mm':'0','A5':'0 auto','A4':'0 auto'};
-      host.style.cssText=`width:${wMap[sz]||'100%'};max-width:${wMap[sz]||'100%'};min-width:0;margin:${mMap[sz]||'0 auto'};padding:${sz==='58mm'?'2px':'6px'};background:#fff;box-sizing:border-box;`;
+      const wVal=wMap[sz]||'100%',mVal=mMap[sz]||'0 auto';
+      host.style.setProperty('width',wVal,'important');
+      host.style.setProperty('max-width',wVal,'important');
+      host.style.setProperty('min-width','0','important');
+      host.style.setProperty('margin',mVal,'important');
+      host.style.setProperty('padding',sz==='58mm'?'2px':'6px','important');
+      host.style.setProperty('background','#fff','important');
+      host.style.setProperty('box-sizing','border-box','important');
       const clone=src.cloneNode(true);
       clone.classList.add('sf-sz-'+sz);
-      clone.style.cssText=`zoom:1!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:${mMap[sz]||'0 auto'}!important;box-sizing:border-box!important;`;
-      clone.querySelectorAll('.receipt-box').forEach(rb=>{rb.style.cssText='zoom:1!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0 auto!important;box-sizing:border-box!important;';});
+      clone.style.setProperty('zoom','1','important');
+      clone.style.setProperty('width',wVal,'important');
+      clone.style.setProperty('max-width',wVal,'important');
+      clone.style.setProperty('min-width','0','important');
+      clone.style.setProperty('margin',mVal,'important');
+      clone.style.setProperty('box-sizing','border-box','important');
+      clone.querySelectorAll('.receipt-box').forEach(rb=>{
+        rb.style.setProperty('zoom','1','important');
+        rb.style.setProperty('width','100%','important');
+        rb.style.setProperty('max-width','100%','important');
+        rb.style.setProperty('min-width','0','important');
+        rb.style.setProperty('margin','0 auto','important');
+      });
       clone.querySelectorAll('.no-print,.share-bar,button').forEach(x=>x.remove());
       host.appendChild(clone);
       document.body.classList.add('sf-apk-printing');
