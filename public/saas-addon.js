@@ -611,7 +611,6 @@ async function renderAdminGraphicalDashboard(){
   }catch(e){b.innerHTML='<div class="card msg error">Failed to load hub.</div>';}
 }
 
-let chatPollTimer=null,activeChatCtx=null;
 document.addEventListener('click',e=>{if(!e.target.closest('.sf-p-tip-wrap'))document.querySelectorAll('.sf-p-tip-wrap.open').forEach(x=>x.classList.remove('open'));});
 function sfBuildParentHoverHtml(cnic,name,childrenArr,avatarTxt){
   const list=Array.isArray(childrenArr)?childrenArr:[];
