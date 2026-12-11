@@ -354,7 +354,7 @@ module.exports = function registerSaasAddon(app, deps) {
         sup.rows.forEach(s => alerts.push({ id: `as_${s.id}`, title: '🤖 SchoolField Support', body: s.message, url: `/?school=${sc.slug}` }));
         cmps.rows.forEach(k => alerts.push({ id: `ak_${k.id}`, title: `📢 New Complaint: ${k.student_name}`, body: k.subject, url: `/?school=${sc.slug}` }));
       }
-} else if (role === 'SuperAdmin') {
+ else if (role === 'SuperAdmin') {
         const [sup, p1, p2] = await Promise.all([
           masterDb.execute("SELECT id, school_name, sender_name, message FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] })),
           masterDb.execute("SELECT id, name, amount, currency FROM pending_signups WHERE status='pending' ORDER BY id DESC LIMIT 2").catch(() => ({ rows: [] })),
