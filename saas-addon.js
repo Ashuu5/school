@@ -63,7 +63,7 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS saas_media(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, media_type TEXT, view_type TEXT DEFAULT 'pc', media_url TEXT, media_data TEXT, description TEXT, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_push_subs(id INTEGER PRIMARY KEY AUTOINCREMENT, sub_key TEXT UNIQUE, role TEXT, school_id INTEGER, user_key TEXT, subscription TEXT, last_title TEXT, last_body TEXT, last_url TEXT, created_at TEXT)`
     ], 'write');
-    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`]) { try { await masterDb.execute(sql); } catch (e) {} }
+    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
   }
 
@@ -75,7 +75,7 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS school_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, room_type TEXT, parent_cnic TEXT, parent_name TEXT, teacher_id INTEGER, teacher_name TEXT, sender_role TEXT, sender_name TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS school_complaints(id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, student_name TEXT, student_class TEXT, student_roll TEXT, parent_cnic TEXT, parent_name TEXT, filed_by_role TEXT, filed_by_name TEXT, category TEXT, priority TEXT DEFAULT 'Normal', subject TEXT, description TEXT, status TEXT DEFAULT 'Open', response TEXT, responded_by TEXT, created_at TEXT, updated_at TEXT)`
     ], 'write');
-    try { await db.execute('ALTER TABLE school_chats ADD COLUMN is_read INTEGER DEFAULT 0'); } catch (e) {}
+    for (const s of ['ALTER TABLE school_chats ADD COLUMN is_read INTEGER DEFAULT 0', "ALTER TABLE school_chats ADD COLUMN media_type TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN media_data TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN hidden_for TEXT DEFAULT ''"]) { try { await db.execute(s); } catch (e) {} }
     schoolMetaReady.add(db);
   }
 
@@ -86,6 +86,8 @@ module.exports = function registerSaasAddon(app, deps) {
   async function setKv(k, v) { await ensureSaasMaster(); await masterDb.execute({ sql: 'INSERT OR REPLACE INTO saas_config(key,value) VALUES(?,?)', args: [k, String(v)] }); }
   function isSafeImageDataUrl(img) { if (!img) return true; const s = String(img).trim(); return s.length <= 4 * 1024 * 1024 && /^data:image\/(png|jpe?g|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/i.test(s); }
   function isSafeAudioDataUrl(aud) { if (!aud) return true; const s = String(aud).trim(); return s.length <= 3 * 1024 * 1024 && /^data:audio\/[a-z0-9.+-]+(?:\s*;\s*codecs=[^;]+)?\s*;base64,[a-zA-Z0-9+/=\s]+$/i.test(s); }
+  const isHiddenFor = (hf, k) => String(hf || '').split(',').includes(String(k));
+  const addHiddenKey = (hf, k) => { const s = new Set(String(hf || '').split(',').filter(Boolean)); s.add(String(k)); return Array.from(s).join(','); };
 
   function pad32(buf) { return buf.length >= 32 ? buf.slice(-32) : Buffer.concat([Buffer.alloc(32 - buf.length), buf]); }
   async function getVapidKeys() {
@@ -636,14 +638,16 @@ res.setHeader('Cache-Control', 'no-store');
     try {
       await ensureSchoolSaasMeta(req.db);
       if (req.sess.role === 'Admin') {
-        const [stRes, tcRes, chatsRes] = await Promise.all([req.db.execute('SELECT id, name, class, cnic, parent_name, phone FROM students ORDER BY parent_name, name'), req.db.execute('SELECT id, name, email FROM teachers WHERE active=1 ORDER BY name'), req.db.execute('SELECT room_type, parent_cnic, teacher_id, sender_role, message, is_read, created_at FROM school_chats ORDER BY id DESC LIMIT 500')]);
+        const [stRes, tcRes, chatsRes] = await Promise.all([req.db.execute('SELECT id, name, class, cnic, parent_name, phone FROM students ORDER BY parent_name, name'), req.db.execute('SELECT id, name, email FROM teachers WHERE active=1 ORDER BY name'), req.db.execute('SELECT room_type, parent_cnic, teacher_id, sender_role, message, media_type, hidden_for, is_read, created_at FROM school_chats ORDER BY id DESC LIMIT 500')]);
         const pMeta = {}, tMeta = {};
         for (const c of chatsRes.rows) {
-          if (c.room_type === 'admin_parent' && c.parent_cnic) { if (!pMeta[c.parent_cnic]) pMeta[c.parent_cnic] = { unread: 0, lastMsg: c.message, lastAt: c.created_at }; if (c.sender_role !== 'Admin' && !c.is_read) pMeta[c.parent_cnic].unread++; }
-          else if (c.room_type === 'admin_teacher' && c.teacher_id) { if (!tMeta[c.teacher_id]) tMeta[c.teacher_id] = { unread: 0, lastMsg: c.message, lastAt: c.created_at }; if (c.sender_role !== 'Admin' && !c.is_read) tMeta[c.teacher_id].unread++; }
+          if (isHiddenFor(c.hidden_for, 'Admin')) continue;
+          const prev = c.message || (c.media_type === 'image' ? '📷 Image' : c.media_type === 'audio' ? '🎤 Voice Message' : '');
+          if (c.room_type === 'admin_parent' && c.parent_cnic) { if (!pMeta[c.parent_cnic]) pMeta[c.parent_cnic] = { unread: 0, lastMsg: prev, lastAt: c.created_at }; if (c.sender_role !== 'Admin' && !c.is_read) pMeta[c.parent_cnic].unread++; }
+          else if (c.room_type === 'admin_teacher' && c.teacher_id) { if (!tMeta[c.teacher_id]) tMeta[c.teacher_id] = { unread: 0, lastMsg: prev, lastAt: c.created_at }; if (c.sender_role !== 'Admin' && !c.is_read) tMeta[c.teacher_id].unread++; }
         }
         const parentMap = new Map();
-        for (const s of stRes.rows) { const key = String(s.cnic || s.phone || s.id).trim(); if (!parentMap.has(key)) { const m = pMeta[key] || { unread: 0, lastMsg: '', lastAt: '' }; parentMap.set(key, { parent_cnic: key, parent_name: s.parent_name || s.name, phone: s.phone || '', children: [], unread: m.unread, lastMsg: m.lastMsg, lastAt: m.lastAt }); } parentMap.get(key).children.push(`${s.name} (${s.class})`); }
+        for (const s of stRes.rows) { const key = String(s.cnic || s.phone || s.id).trim(); if (!parentMap.has(key)) { const m = pMeta[key] || { unread: 0, lastMsg: '', lastAt: '' }; parentMap.set(key, { parent_cnic: key, parent_name: s.parent_name || s.name, phone: s.phone || '', children: [], unread: m.unread, lastMsg: m.lastMsg, lastAt: m.lastAt }); } parentMap.get(key).children.push(`${s.name} (Class ${s.class})`); }
         return res.json({ parents: Array.from(parentMap.values()).sort((a, b) => (b.unread - a.unread) || String(b.lastAt).localeCompare(String(a.lastAt))), teachers: tcRes.rows.map(t => ({ ...t, ...(tMeta[t.id] || { unread: 0, lastMsg: '', lastAt: '' }) })).sort((a, b) => (b.unread - a.unread) || String(b.lastAt).localeCompare(String(a.lastAt))) });
       }
       res.json({ parents: [], teachers: [] });
@@ -655,11 +659,14 @@ res.setHeader('Cache-Control', 'no-store');
       await ensureSchoolSaasMeta(req.db);
       let room_type = String(req.query.room_type || 'admin_parent'); if (req.sess.role === 'Parent') room_type = 'admin_parent'; if (req.sess.role === 'Teacher') room_type = 'admin_teacher';
       const parent_cnic = req.sess.role === 'Parent' ? String(req.sess.cnic) : String(req.query.parent_cnic || '').trim(), teacher_id = req.sess.role === 'Teacher' ? Number(req.sess.id) : (req.query.teacher_id ? Number(req.query.teacher_id) : null);
+      const viewerKey = req.sess.role === 'Admin' ? 'Admin' : (req.sess.role === 'Parent' ? `Parent:${req.sess.cnic}` : `Teacher:${req.sess.id}`);
       let sql = 'SELECT * FROM school_chats WHERE room_type=?', args = [room_type];
       if (room_type === 'admin_parent') { if (!parent_cnic) return res.json([]); sql += ' AND parent_cnic=?'; args.push(parent_cnic); await req.db.execute({ sql: "UPDATE school_chats SET is_read=1 WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role!=?", args: [parent_cnic, req.sess.role] }).catch(() => {}); }
       else if (room_type === 'admin_teacher') { if (!teacher_id) return res.json([]); sql += ' AND teacher_id=?'; args.push(teacher_id); await req.db.execute({ sql: "UPDATE school_chats SET is_read=1 WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role!=?", args: [teacher_id, req.sess.role] }).catch(() => {}); }
       else return res.json([]);
-      sql += ' ORDER BY id ASC LIMIT 120'; res.json((await req.db.execute({ sql, args })).rows);
+      sql += ' ORDER BY id ASC LIMIT 120';
+      const rows = (await req.db.execute({ sql, args })).rows.filter(r => !isHiddenFor(r.hidden_for, viewerKey));
+      res.json(rows);
     } catch (e) { res.json([]); }
   });
 
@@ -680,26 +687,52 @@ res.setHeader('Cache-Control', 'no-store');
       await ensureSchoolSaasMeta(req.db);
       let room_type = String(req.body.room_type || 'admin_parent'); if (req.sess.role === 'Parent') room_type = 'admin_parent'; if (req.sess.role === 'Teacher') room_type = 'admin_teacher';
       if (!['admin_parent', 'admin_teacher'].includes(room_type)) return res.status(403).json({ error: 'Parent-Teacher chat is disabled.' });
-      const msg = String(req.body.message || '').trim(); if (!msg) return res.status(400).json({ error: 'Message empty' });
+      const msg = String(req.body.message || '').trim(), mType = ['image', 'audio'].includes(req.body.media_type) ? req.body.media_type : '', mData = mType ? String(req.body.media_data || '').trim() : '';
+      if (!msg && !mData) return res.status(400).json({ error: 'Message or media empty' });
+      if (mType === 'image' && !isSafeImageDataUrl(mData)) return res.status(400).json({ error: 'Invalid image (max 3MB)' });
+      if (mType === 'audio' && !isSafeAudioDataUrl(mData)) return res.status(400).json({ error: 'Invalid voice clip (max 2MB)' });
       const parent_cnic = req.sess.role === 'Parent' ? String(req.sess.cnic) : String(req.body.parent_cnic || '').trim(), tid = req.sess.role === 'Teacher' ? Number(req.sess.id) : (req.body.teacher_id ? Number(req.body.teacher_id) : null), sName = req.sess.name || req.sess.user || req.sess.role, now = new Date().toISOString();
-      await req.db.execute({ sql: 'INSERT INTO school_chats(room_type,parent_cnic,parent_name,teacher_id,teacher_name,sender_role,sender_name,message,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,0,?)', args: [room_type, parent_cnic, req.sess.role === 'Parent' ? sName : (req.body.parent_name || ''), tid, req.sess.role === 'Teacher' ? sName : (req.body.teacher_name || ''), req.sess.role, sName, msg, now] });
-      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${sName} (${req.sess.role})`, `💬 Chat Message (${room_type === 'admin_parent' ? 'Parent' : 'Teacher'}): "${msg.slice(0, 80)}"`, now] }).catch(() => {});
+      await req.db.execute({ sql: 'INSERT INTO school_chats(room_type,parent_cnic,parent_name,teacher_id,teacher_name,sender_role,sender_name,message,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,?)', args: [room_type, parent_cnic, req.sess.role === 'Parent' ? sName : (req.body.parent_name || ''), tid, req.sess.role === 'Teacher' ? sName : (req.body.teacher_name || ''), req.sess.role, sName, msg, mType, mData, now] });
+      const preview = msg || (mType === 'image' ? '📷 Image' : '🎤 Voice Message');
+      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${sName} (${req.sess.role})`, `💬 Chat Message (${room_type === 'admin_parent' ? 'Parent' : 'Teacher'}): "${preview.slice(0, 80)}"`, now] }).catch(() => {});
       if (req.sess.role === 'Admin') {
-        if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 Message from School Admin`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
-        if (room_type === 'admin_teacher' && tid) sendWebPushToTargets("role='Teacher' AND school_id=?", [req.sess.school_id], `💬 Message from School Admin`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
-      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 Chat from ${sName}`, msg, `/?school=${req.school?.slug || ''}`).catch(() => {});
-      res.json({ ok: 1 });
-    } catch (e) { res.status(500).json({ error: e.message }); }
-  });
-app.delete('/api/saas/chat/messages/:id', auth(['Admin']), async (req, res) => {
-    try {
-      await ensureSchoolSaasMeta(req.db);
-      await req.db.execute({ sql: 'DELETE FROM school_chats WHERE id=?', args: [Number(req.params.id)] });
+        if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 Message from School Admin`, preview, `/?school=${req.school?.slug || ''}`).catch(() => {});
+        if (room_type === 'admin_teacher' && tid) sendWebPushToTargets("role='Teacher' AND school_id=?", [req.sess.school_id], `💬 Message from School Admin`, preview, `/?school=${req.school?.slug || ''}`).catch(() => {});
+      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 Chat from ${sName}`, preview, `/?school=${req.school?.slug || ''}`).catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.get('/api/saas/visitor-chat', async (req, res) => { try { await ensureSaasMaster(); const vk = String(req.query.visitor_key || '').trim(); if (!vk) return res.json([]); await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='SuperAdmin'", args: [vk] }).catch(() => {}); res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 80', args: [vk] })).rows); } catch (e) { res.json([]); } });
+  app.delete('/api/saas/chat/messages/:id', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const id = Number(req.params.id), scope = req.query.scope === 'everyone' ? 'everyone' : 'me';
+      const m = (await req.db.execute({ sql: 'SELECT * FROM school_chats WHERE id=?', args: [id] })).rows[0];
+      if (!m) return res.json({ ok: 1 });
+      if (req.sess.role === 'Parent' && String(m.parent_cnic) !== String(req.sess.cnic)) return res.status(403).json({ error: 'Forbidden' });
+      if (req.sess.role === 'Teacher' && Number(m.teacher_id) !== Number(req.sess.id)) return res.status(403).json({ error: 'Forbidden' });
+      if (scope === 'everyone') {
+        if (req.sess.role !== 'Admin' && m.sender_role !== req.sess.role) return res.status(403).json({ error: 'Only Admin or sender can delete for everyone' });
+        await req.db.execute({ sql: 'DELETE FROM school_chats WHERE id=?', args: [id] });
+      } else {
+        const viewerKey = req.sess.role === 'Admin' ? 'Admin' : (req.sess.role === 'Parent' ? `Parent:${req.sess.cnic}` : `Teacher:${req.sess.id}`);
+        await req.db.execute({ sql: 'UPDATE school_chats SET hidden_for=? WHERE id=?', args: [addHiddenKey(m.hidden_for, viewerKey), id] });
+      }
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.delete('/api/saas/chat/thread', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const rt = String(req.query.room_type || '');
+      if (rt === 'admin_parent' && req.query.parent_cnic) await req.db.execute({ sql: "DELETE FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=?", args: [String(req.query.parent_cnic)] });
+      else if (rt === 'admin_teacher' && req.query.teacher_id) await req.db.execute({ sql: "DELETE FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=?", args: [Number(req.query.teacher_id)] });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/visitor-chat', async (req, res) => { try { await ensureSaasMaster(); const vk = String(req.query.visitor_key || '').trim(); if (!vk) return res.json([]); await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='SuperAdmin'", args: [vk] }).catch(() => {}); res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 80', args: [vk] })).rows.filter(r => !isHiddenFor(r.hidden_for, `Visitor:${vk}`))); } catch (e) { res.json([]); } });
   app.post('/api/saas/visitor-chat', async (req, res) => {
     if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests.' });
     try {
@@ -721,14 +754,15 @@ app.delete('/api/saas/chat/messages/:id', auth(['Admin']), async (req, res) => {
   app.get('/api/saas/support-chat', auth(['Admin', 'SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
-      if (req.sess.role === 'Admin') { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE school_id=? AND sender_role='SuperAdmin'", args: [req.sess.school_id] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [req.sess.school_id] })).rows); }
-      const sid = Number(req.query.school_id || 0), vk = String(req.query.visitor_key || '').trim();
-      if (sid) { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE school_id=? AND sender_role='Admin'", args: [sid] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [sid] })).rows); }
-      if (vk) { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='Visitor'", args: [vk] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 120', args: [vk] })).rows); }
-      const [schools, allChats] = await Promise.all([masterDb.execute("SELECT id, name, slug FROM super_schools WHERE slug!='demo' ORDER BY id ASC"), masterDb.execute('SELECT school_id, visitor_key, school_name, sender_role, message, media_type, is_read, created_at FROM saas_support_chats ORDER BY id DESC LIMIT 600')]);
-      const scMeta = {}, visMap = new Map();
-      for (const c of allChats.rows) {
-        const preview = c.message || (c.media_type === 'image' ? '📷 Image' : c.media_type === 'audio' ? '🎤 Voice Message' : '');
+      if (req.sess.role === 'Admin') { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE school_id=? AND sender_role='SuperAdmin'", args: [req.sess.school_id] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [req.sess.school_id] })).rows.filter(r => !isHiddenFor(r.hidden_for, `Admin:${req.sess.school_id}`))); }
+   const sid = Number(req.query.school_id || 0), vk = String(req.query.visitor_key || '').trim();
+   if (sid) { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE school_id=? AND sender_role='Admin'", args: [sid] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE school_id=? ORDER BY id ASC LIMIT 120', args: [sid] })).rows.filter(r => !isHiddenFor(r.hidden_for, 'SuperAdmin'))); }
+   if (vk) { await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='Visitor'", args: [vk] }).catch(() => {}); return res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 120', args: [vk] })).rows.filter(r => !isHiddenFor(r.hidden_for, 'SuperAdmin'))); }
+   const [schools, allChats] = await Promise.all([masterDb.execute("SELECT id, name, slug FROM super_schools WHERE slug!='demo' ORDER BY id ASC"), masterDb.execute('SELECT school_id, visitor_key, school_name, sender_role, message, media_type, hidden_for, is_read, created_at FROM saas_support_chats ORDER BY id DESC LIMIT 600')]);
+   const scMeta = {}, visMap = new Map();
+   for (const c of allChats.rows) {
+     if (isHiddenFor(c.hidden_for, 'SuperAdmin')) continue;
+     const preview = c.message || (c.media_type === 'image' ? '📷 Image' : c.media_type === 'audio' ? '🎤 Voice Message' : '');
         if (c.school_id && c.school_id > 0) { if (!scMeta[c.school_id]) scMeta[c.school_id] = { total: 0, unread: 0, lastMsg: preview, lastAt: c.created_at }; scMeta[c.school_id].total++; if (c.sender_role === 'Admin' && !c.is_read) scMeta[c.school_id].unread++; }
         else if (c.visitor_key) { if (!visMap.has(c.visitor_key)) visMap.set(c.visitor_key, { visitor_key: c.visitor_key, name: c.school_name || 'Visitor', total: 0, unread: 0, lastMsg: preview, lastAt: c.created_at }); const v = visMap.get(c.visitor_key); v.total++; if (c.sender_role === 'Visitor' && !c.is_read) v.unread++; }
       }
@@ -757,14 +791,22 @@ app.delete('/api/saas/chat/messages/:id', auth(['Admin']), async (req, res) => {
   });
 
   app.delete('/api/saas/support-chat/:id', auth(['Admin', 'SuperAdmin']), async (req, res) => {
-    try {
-      await ensureSaasMaster();
-      const id = Number(req.params.id);
-      if (req.sess.role === 'SuperAdmin') await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE id=?', args: [id] });
-      else await masterDb.execute({ sql: "DELETE FROM saas_support_chats WHERE id=? AND school_id=? AND sender_role='Admin'", args: [id, Number(req.sess.school_id || 0)] });
-      res.json({ ok: 1 });
-    } catch (e) { res.status(500).json({ error: e.message }); }
-  });
+ try {
+   await ensureSaasMaster();
+   const id = Number(req.params.id), scope = req.query.scope === 'everyone' ? 'everyone' : 'me';
+   const m = (await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE id=?', args: [id] })).rows[0];
+   if (!m) return res.json({ ok: 1 });
+   if (req.sess.role !== 'SuperAdmin' && Number(m.school_id) !== Number(req.sess.school_id || 0)) return res.status(403).json({ error: 'Forbidden' });
+   if (scope === 'everyone') {
+     if (req.sess.role !== 'SuperAdmin' && m.sender_role !== 'Admin') return res.status(403).json({ error: 'Forbidden' });
+     await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE id=?', args: [id] });
+   } else {
+     const hk = req.sess.role === 'SuperAdmin' ? 'SuperAdmin' : `Admin:${req.sess.school_id}`;
+     await masterDb.execute({ sql: 'UPDATE saas_support_chats SET hidden_for=? WHERE id=?', args: [addHiddenKey(m.hidden_for, hk), id] });
+   }
+   res.json({ ok: 1 });
+ } catch (e) { res.status(500).json({ error: e.message }); }
+});
 
   app.get('/api/saas/complaints', auth(['Admin', 'Parent']), async (req, res) => { try { await ensureSchoolSaasMeta(req.db); if (req.sess.role === 'Parent') return res.json((await req.db.execute({ sql: 'SELECT * FROM school_complaints WHERE parent_cnic=? ORDER BY id DESC LIMIT 100', args: [String(req.sess.cnic)] })).rows); res.json((await req.db.execute('SELECT * FROM school_complaints ORDER BY id DESC LIMIT 200')).rows); } catch (e) { res.json([]); } });
   app.post('/api/saas/complaints', auth(['Admin', 'Parent']), async (req, res) => {
