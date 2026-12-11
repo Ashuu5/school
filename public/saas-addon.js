@@ -125,53 +125,144 @@ function showPersistentNotif(idKey,icon,title,body,onOpen){
 
 function getVisitorKey(){let k=localStorage.getItem('sh_visitor_key');if(!k){k='vis_'+Math.random().toString(36).slice(2,10);localStorage.setItem('sh_visitor_key',k);}return k;}
 let robotPoll=null;
-function sfEnableRobotDrag(wrap,btn){
-  const clamp=(l,t)=>({l:Math.max(6,Math.min(window.innerWidth-76,l)),t:Math.max(6,Math.min(window.innerHeight-76,t))});
-  const applyPos=(l,t)=>{
-    const p=clamp(l,t);
-    wrap.style.left=p.l+'px';wrap.style.top=p.t+'px';wrap.style.right='auto';wrap.style.bottom='auto';
-    wrap.style.alignItems=p.l<window.innerWidth/2?'flex-start':'flex-end';
-    return p;
-  };
-  try{const sv=JSON.parse(localStorage.getItem('sh_robot_pos')||'null');if(sv&&typeof sv.l==='number'&&typeof sv.t==='number')applyPos(sv.l,sv.t);}catch(e){}
-  btn.style.touchAction='none';btn.style.cursor='grab';
+function sfClampBox(el,w,h,l,t){return{l:Math.max(8,Math.min(Math.max(8,window.innerWidth-w-8),l)),t:Math.max(8,Math.min(Math.max(8,window.innerHeight-h-8),t))};}
+function sfMakeDraggable(el,handle,storageKey){
+  handle.style.touchAction='none';handle.style.cursor='grab';
   let drag=null;
-  btn.addEventListener('pointerdown',e=>{
-    if(e.button&&e.button!==0)return;
-    const r=wrap.getBoundingClientRect();
-    drag={sx:e.clientX,sy:e.clientY,ol:r.left,ot:r.top,moved:false};
-    btn.style.cursor='grabbing';
+  handle.addEventListener('pointerdown',e=>{
+    if((e.button&&e.button!==0)||e.target.closest('button,input,select'))return;
+    const r=el.getBoundingClientRect();
+    drag={sx:e.clientX,sy:e.clientY,ol:r.left,ot:r.top,w:r.width,h:r.height,moved:false};
+    handle.style.cursor='grabbing';
   });
   window.addEventListener('pointermove',e=>{
     if(!drag)return;
     const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;
     if(!drag.moved&&Math.hypot(dx,dy)>6)drag.moved=true;
-    if(drag.moved)applyPos(drag.ol+dx,drag.ot+dy);
+    if(drag.moved){
+      const p=sfClampBox(el,drag.w,drag.h,drag.ol+dx,drag.ot+dy);
+      el.style.position='fixed';el.style.left=p.l+'px';el.style.top=p.t+'px';el.style.right='auto';el.style.bottom='auto';
+    }
   });
   window.addEventListener('pointerup',()=>{
     if(!drag)return;
-    btn.style.cursor='grab';
+    handle.style.cursor='grab';
     if(drag.moved){
       window._sfRobotDraggedAt=Date.now();
-      const r=wrap.getBoundingClientRect(),p=applyPos(r.left,r.top);
-      try{localStorage.setItem('sh_robot_pos',JSON.stringify(p));}catch(e){}
+      const r=el.getBoundingClientRect(),p=sfClampBox(el,r.width,r.height,r.left,r.top);
+      el.style.left=p.l+'px';el.style.top=p.t+'px';
+      if(storageKey)try{localStorage.setItem(storageKey,JSON.stringify(p));}catch(e){}
     }
     drag=null;
   });
-  window.addEventListener('resize',()=>{if(wrap.style.left&&wrap.style.left!=='auto'){const r=wrap.getBoundingClientRect();applyPos(r.left,r.top);}});
 }
+function sfPositionSupportDrawer(){
+  const dr=document.getElementById('sh-robot-drawer'),btn=document.querySelector('.ep-robot-btn');
+  if(!dr||!btn)return;
+  dr.style.position='fixed';dr.style.right='auto';dr.style.bottom='auto';dr.style.zIndex='99995';
+  const dw=Math.min(355,window.innerWidth-16),dh=Math.min(470,window.innerHeight-20);
+  dr.style.width=dw+'px';dr.style.height=dh+'px';
+  try{
+    const sv=JSON.parse(localStorage.getItem('sh_drawer_pos')||'null');
+    if(sv&&typeof sv.l==='number'&&typeof sv.t==='number'){const p=sfClampBox(dr,dw,dh,sv.l,sv.t);dr.style.left=p.l+'px';dr.style.top=p.t+'px';return;}
+  }catch(e){}
+  const br=btn.getBoundingClientRect();
+  const idealL=br.left+br.width-dw;
+  const idealT=(br.top>=dh+18)?(br.top-dh-10):(br.bottom+10);
+  const p=sfClampBox(dr,dw,dh,idealL,idealT);
+  dr.style.left=p.l+'px';dr.style.top=p.t+'px';
+}
+window._saasZoomChatImg=src=>openModalBox(`<div style="text-align:center;"><img src="${esc(src)}" style="max-width:100%;max-height:76vh;border-radius:12px;"></div><button class="gray w-100" style="margin-top:10px;" onclick="this.closest('.modal-overlay').remove()">Close</button>`,'640px');
+function sfRenderSupBubble(m){
+  let media='';
+  if(m.media_type==='image'&&m.media_data)media+=`<img src="${esc(m.media_data)}" style="max-width:210px;max-height:220px;border-radius:10px;display:block;cursor:zoom-in;margin-bottom:4px;" onclick="window._saasZoomChatImg(this.src)">`;
+  if(m.media_type==='audio'&&m.media_data)media+=`<audio controls preload="metadata" src="${esc(m.media_data)}" style="max-width:225px;height:36px;display:block;margin-bottom:4px;"></audio>`;
+  return media+(m.message?`<div>${esc(m.message)}</div>`:'');
+}
+async function sfCompressChatImg(file){
+  if(!file)return '';
+  if(file.size>4*1024*1024)throw new Error('Max 4MB image allowed');
+  const raw=await readLogoDataUrl(file);
+  return await new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{
+      const maxD=1000;let w=img.width,h=img.height;
+      if(w>maxD||h>maxD){if(w>h){h=Math.round(h*maxD/w);w=maxD;}else{w=Math.round(w*maxD/h);h=maxD;}}
+      const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);
+      const out=cv.toDataURL('image/jpeg',0.78);res(out.length<raw.length?out:raw);
+    };
+    img.onerror=()=>res(raw);img.src=raw;
+  });
+}
+window._sfSupRecState=null;
+window._sfToggleVoiceRec=async(btn,onSend)=>{
+  if(window._sfSupRecState){
+    const st=window._sfSupRecState;clearInterval(st.tm);clearTimeout(st.maxT);
+    try{st.rec.stop();}catch(e){}
+    return;
+  }
+  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined')return toast('Voice recording not supported here','error');
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const chunks=[],rec=new MediaRecorder(stream);
+    let sec=0;btn.classList.add('red');btn.classList.remove('gray');btn.textContent='⏹️ 0s';
+    const tm=setInterval(()=>{sec++;btn.textContent=`⏹️ ${sec}s`;},1000);
+    const maxT=setTimeout(()=>{if(rec.state==='recording')rec.stop();},55000);
+    window._sfSupRecState={rec,stream,tm,maxT};
+    rec.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+    rec.onstop=async()=>{
+      clearInterval(tm);clearTimeout(maxT);window._sfSupRecState=null;
+      stream.getTracks().forEach(t=>t.stop());
+      btn.classList.remove('red');btn.classList.add('gray');btn.textContent='🎤';
+      const blob=new Blob(chunks,{type:rec.mimeType||'audio/webm'});
+      if(blob.size<400)return;
+      const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=e=>r(e.target.result);fr.readAsDataURL(blob);});
+      await onSend({message:'',media_type:'audio',media_data:b64});
+    };
+    rec.start();
+  }catch(e){toast('Microphone permission denied','error');}
+};
+window._sfPickChatImg=async(inp,onSend)=>{
+  const f=inp.files?.[0];inp.value='';if(!f)return;
+  try{toast('Sending image...','info');const b64=await sfCompressChatImg(f);await onSend({message:'',media_type:'image',media_data:b64});}catch(e){toast(e.message||'Image failed','error');}
+};
+
 function syncRobotWidget(){
   const showForVisitor=shouldShowSaasLanding(),showForAdmin=token&&sess&&sess.role==='Admin',ex=document.getElementById('sh-robot-wrap');
   if(!showForVisitor&&!showForAdmin){if(ex)ex.remove();return;}
   if(ex)return;
   const wrap=document.createElement('div');wrap.id='sh-robot-wrap';wrap.className='no-print';
-  wrap.innerHTML=`<div class="ep-robot-drawer" id="sh-robot-drawer"><div class="chat-win-head" style="padding:11px 14px;"><span>🤖 Live Support Desk</span><button type="button" class="gray btn-xs" onclick="document.getElementById('sh-robot-drawer').classList.remove('open')" style="padding:3px 8px!important;">✕</button></div>${showForVisitor?`<div style="padding:6px 10px;background:#fff;border-bottom:1px solid #E2E8F0;"><input id="vis-chat-name" class="custom-input m0" style="padding:6px 10px;font-size:12px;" value="${esc(localStorage.getItem('sh_vis_name')||'')}" placeholder="Your Name / WhatsApp (Optional)" onchange="localStorage.setItem('sh_vis_name',this.value)"></div>`:''}<div class="chat-messages" id="robot-chat-msgs" style="padding:10px;">Loading...</div><div class="chat-input-bar" style="padding:8px;"><input id="robot-chat-inp" class="custom-input m0" placeholder="Type a message..." onkeydown="if(event.key==='Enter')window._saasSendRobotSupport()"><button type="button" class="green btn-xs" onclick="window._saasSendRobotSupport()">➤</button></div></div><button type="button" class="ep-robot-btn" title="Drag to Move • Click for Support" onclick="if(Date.now()-(window._sfRobotDraggedAt||0)<250)return;window._saasToggleRobotChat()"><span class="ep-robot-badge" id="ep-robot-badge"></span><svg width="56" height="56" viewBox="0 0 80 80" fill="none"><defs><linearGradient id="chr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="50%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><rect x="17" y="10" width="46" height="28" rx="13" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="23" y="15" width="34" height="17" rx="7" fill="#0F172A"/><text x="40" y="27" text-anchor="middle" fill="#EC4899" font-family="monospace" font-size="10" font-weight="900" letter-spacing="1">HELLO</text><circle cx="14" cy="24" r="4" fill="#EC4899"/><circle cx="66" cy="24" r="4" fill="#EC4899"/><rect x="23" y="42" width="34" height="26" rx="10" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="29" y="47" width="22" height="16" rx="5" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/><path d="M40 59 C34 54 34 49 38 49 C39.5 49 40 50.5 40 50.5 C40.5 49 42 49 42 49 C46 49 46 54 40 59 Z" fill="#EC4899"/><path d="M21 48 L9 36" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/><circle cx="8" cy="34" r="4.5" fill="#1E293B"/><path d="M59 48 L67 57" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/></svg></button>`;
+  wrap.innerHTML=`<div class="ep-robot-drawer" id="sh-robot-drawer"><div class="chat-win-head" id="sh-drawer-drag-head" style="padding:11px 14px;"><span>🤖 Live Support Desk <small style="font-weight:400;opacity:.75;">(Drag)</small></span><button type="button" class="gray btn-xs" onclick="document.getElementById('sh-robot-drawer').classList.remove('open')" style="padding:3px 8px!important;">✕</button></div>${showForVisitor?`<div style="padding:6px 10px;background:#fff;border-bottom:1px solid #E2E8F0;"><input id="vis-chat-name" class="custom-input m0" style="padding:6px 10px;font-size:12px;" value="${esc(localStorage.getItem('sh_vis_name')||'')}" placeholder="Your Name / WhatsApp (Optional)" onchange="localStorage.setItem('sh_vis_name',this.value)"></div>`:''}<div class="chat-messages" id="robot-chat-msgs" style="padding:10px;">Loading...</div><div class="chat-input-bar" style="padding:8px;gap:5px;"><input id="robot-img-file" type="file" accept="image/*" style="display:none;" onchange="window._sfPickChatImg(this,p=>window._saasSendRobotSupport(p))"><button type="button" class="gray btn-xs" title="Send Image" onclick="$('#robot-img-file').click()" style="padding:6px 8px!important;">📷</button><button type="button" class="gray btn-xs" title="Record Voice" onclick="window._sfToggleVoiceRec(this,p=>window._saasSendRobotSupport(p))" style="padding:6px 8px!important;">🎤</button><input id="robot-chat-inp" class="custom-input m0" placeholder="Type message..." onkeydown="if(event.key==='Enter')window._saasSendRobotSupport()"><button type="button" class="green btn-xs" onclick="window._saasSendRobotSupport()">➤</button></div></div><button type="button" class="ep-robot-btn" title="Drag to Move • Click for Support" onclick="if(Date.now()-(window._sfRobotDraggedAt||0)<250)return;window._saasToggleRobotChat()"><span class="ep-robot-badge" id="ep-robot-badge"></span><svg width="56" height="56" viewBox="0 0 80 80" fill="none"><defs><linearGradient id="chr" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FFFFFF"/><stop offset="50%" stop-color="#CBD5E1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><rect x="17" y="10" width="46" height="28" rx="13" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="23" y="15" width="34" height="17" rx="7" fill="#0F172A"/><text x="40" y="27" text-anchor="middle" fill="#EC4899" font-family="monospace" font-size="10" font-weight="900" letter-spacing="1">HELLO</text><circle cx="14" cy="24" r="4" fill="#EC4899"/><circle cx="66" cy="24" r="4" fill="#EC4899"/><rect x="23" y="42" width="34" height="26" rx="10" fill="url(#chr)" stroke="#1E293B" stroke-width="2"/><rect x="29" y="47" width="22" height="16" rx="5" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/><path d="M40 59 C34 54 34 49 38 49 C39.5 49 40 50.5 40 50.5 C40.5 49 42 49 42 49 C46 49 46 54 40 59 Z" fill="#EC4899"/><path d="M21 48 L9 36" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/><circle cx="8" cy="34" r="4.5" fill="#1E293B"/><path d="M59 48 L67 57" stroke="url(#chr)" stroke-width="6" stroke-linecap="round"/></svg></button>`;
   document.body.appendChild(wrap);
-  const rBtn=wrap.querySelector('.ep-robot-btn');if(rBtn)sfEnableRobotDrag(wrap,rBtn);
+  try{const sv=JSON.parse(localStorage.getItem('sh_robot_pos')||'null');if(sv&&typeof sv.l==='number'){const p=sfClampBox(wrap,72,72,sv.l,sv.t);wrap.style.left=p.l+'px';wrap.style.top=p.t+'px';wrap.style.right='auto';wrap.style.bottom='auto';}}catch(e){}
+  const rBtn=wrap.querySelector('.ep-robot-btn'),dr=document.getElementById('sh-robot-drawer'),dh=document.getElementById('sh-drawer-drag-head');
+  if(rBtn)sfMakeDraggable(wrap,rBtn,'sh_robot_pos');
+  if(dr&&dh)sfMakeDraggable(dr,dh,'sh_drawer_pos');
+  window.addEventListener('resize',()=>{
+    if(wrap.style.left&&wrap.style.left!=='auto'){const r=wrap.getBoundingClientRect(),p=sfClampBox(wrap,72,72,r.left,r.top);wrap.style.left=p.l+'px';wrap.style.top=p.t+'px';}
+    if(dr.classList.contains('open'))sfPositionSupportDrawer();
+  });
 }
-window._saasToggleRobotChat=()=>{const dr=document.getElementById('sh-robot-drawer');if(!dr)return;dr.classList.toggle('open');if(dr.classList.contains('open')){const b=document.getElementById('ep-robot-badge');if(b)b.style.display='none';window._saasLoadRobotSupport(false);if(robotPoll)clearInterval(robotPoll);robotPoll=setInterval(()=>{if(document.hidden)return;if(!document.getElementById('sh-robot-drawer')?.classList.contains('open')){clearInterval(robotPoll);robotPoll=null;return;}window._saasLoadRobotSupport(true);},4000);}};
-window._saasLoadRobotSupport=async(silent=false)=>{const box=document.getElementById('robot-chat-msgs');if(!box)return;const isAdmin=token&&sess&&sess.role==='Admin';const msgs=isAdmin?await call('GET','/saas/support-chat',undefined,true).catch(()=>[]):await call('GET',`/saas/visitor-chat?visitor_key=${encodeURIComponent(getVisitorKey())}`,undefined,true).catch(()=>[]);box.innerHTML=msgs.length?msgs.map(m=>{const mine=isAdmin?m.sender_role==='Admin':m.sender_role==='Visitor',ticks=mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:'';return `<div class="chat-bubble ${m.sender_role==='System'?'sys':(mine?'mine':'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${ticks}</div></div>`;}).join(''):'<div class="msg info">HELLO! Ask us anything — live support replies directly here!</div>';if(!silent)box.scrollTop=box.scrollHeight;};
-window._saasSendRobotSupport=async()=>{const inp=document.getElementById('robot-chat-inp');if(!inp)return;const message=inp.value.trim();if(!message)return;inp.value='';if(token&&sess&&sess.role==='Admin')await call('POST','/saas/support-chat',{message});else await call('POST','/saas/visitor-chat',{visitor_key:getVisitorKey(),visitor_name:document.getElementById('vis-chat-name')?.value?.trim()||'Website Visitor',message});window._saasLoadRobotSupport(false);};
+window._saasToggleRobotChat=()=>{const dr=document.getElementById('sh-robot-drawer');if(!dr)return;dr.classList.toggle('open');if(dr.classList.contains('open')){sfPositionSupportDrawer();const b=document.getElementById('ep-robot-badge');if(b)b.style.display='none';window._saasLoadRobotSupport(false);if(robotPoll)clearInterval(robotPoll);robotPoll=setInterval(()=>{if(document.hidden)return;if(!document.getElementById('sh-robot-drawer')?.classList.contains('open')){clearInterval(robotPoll);robotPoll=null;return;}window._saasLoadRobotSupport(true);},4000);}};
+window._saasLoadRobotSupport=async(silent=false)=>{
+  const box=document.getElementById('robot-chat-msgs');if(!box)return;
+  const isAdmin=token&&sess&&sess.role==='Admin';
+  const msgs=isAdmin?await call('GET','/saas/support-chat',undefined,true).catch(()=>[]):await call('GET',`/saas/visitor-chat?visitor_key=${encodeURIComponent(getVisitorKey())}`,undefined,true).catch(()=>[]);
+  const sig=msgs.map(m=>`${m.id}:${m.is_read?1:0}`).join(',');
+  if(silent&&box.dataset.sfMsgSig===sig)return;
+  box.dataset.sfMsgSig=sig;
+  box.innerHTML=msgs.length?msgs.map(m=>{const mine=isAdmin?m.sender_role==='Admin':m.sender_role==='Visitor',ticks=mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:'';return `<div class="chat-bubble ${m.sender_role==='System'?'sys':(mine?'mine':'theirs')}">${sfRenderSupBubble(m)}<div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${ticks}</div></div>`;}).join(''):'<div class="msg info">HELLO! Ask us anything — send text, images or voice messages!</div>';
+  box.scrollTop=box.scrollHeight;
+};
+window._saasSendRobotSupport=async(mediaObj=null)=>{
+  const inp=document.getElementById('robot-chat-inp'),message=mediaObj?.message!==undefined?mediaObj.message:(inp?.value?.trim()||'');
+  if(!message&&!mediaObj?.media_data)return;
+  if(!mediaObj&&inp)inp.value='';
+  const payload={message,media_type:mediaObj?.media_type||'',media_data:mediaObj?.media_data||''};
+  if(token&&sess&&sess.role==='Admin')await call('POST','/saas/support-chat',payload);
+  else await call('POST','/saas/visitor-chat',{visitor_key:getVisitorKey(),visitor_name:document.getElementById('vis-chat-name')?.value?.trim()||'Website Visitor',...payload});
+  window._saasLoadRobotSupport(false);
+};
 
 function transformResultAndVoucherLayouts(){
   const rTpl=getActiveResultTpl(),vTpl=getActiveVoucherTpl(),stamp=getActiveStamp(),sig=getActiveSignature();
@@ -922,15 +1013,39 @@ async function renderSaasMediaManager(){
 window._saUploadMedia=async()=>{const title=$('#md-title').value.trim(),media_type=$('#md-type').value,view_type=$('#md-view').value,media_url=$('#md-url').value.trim(),description=$('#md-desc').value.trim(),file=$('#md-file')?.files?.[0];if(!title)return toast('Enter Title','error');let media_data='';if(file){if(file.size>4*1024*1024)return toast('Max 4MB','error');media_data=await readLogoDataUrl(file);}if(!media_url&&!media_data)return toast('Provide URL or file','error');await call('POST','/saas/superadmin/media',{title,media_type,view_type,media_url,media_data,description});toast('✅ Added!');renderSaasMediaManager();};
 window._saDelMedia=async id=>{await call('DELETE','/saas/superadmin/media/'+id);toast('Deleted');renderSaasMediaManager();};
 
+let _saSupPoll=null;
 async function renderSaasSupportChats(){
   const b=$('#sa-body');b.innerHTML='<div class="card">Loading Support Chats...</div>';
   const d=await call('GET','/saas/support-chat'),threads=d.threads||[];window._saSupThreads=threads;
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🤖 Support Desk (Schools & Landing Visitors)</h2><small>Unread messages at the top</small></div></div><div class="card"><div class="chat-shell" id="sa-chat-shell"><div class="chat-sidebar" id="sa-sup-list">${threads.map(t=>`<div class="chat-contact" onclick="window._saOpenSupThread('${t.type}',${t.school_id||0},'${esc(t.visitor_key||'')}','${esc(t.name)}',this)"><div class="chat-avatar">${t.type==='visitor'?'🌐':esc(t.name[0].toUpperCase())}</div><div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#64748b;">${esc(t.lastMsg?t.lastMsg.slice(0,26):(t.slug||'No messages'))}</small></div>${t.unread?`<span class="chat-unread-pill">${t.unread}</span>`:''}</div>`).join('')||'<div class="msg info">No chats yet.</div>'}</div><div class="chat-window"><div class="chat-win-head" id="sa-chat-head"><span>Select a School or Visitor</span></div><div class="chat-messages" id="sa-chat-msgs"><div class="msg info">Select a thread on the left!</div></div><div class="chat-input-bar"><input id="sa-chat-inp" class="custom-input m0" placeholder="Reply..." onkeydown="if(event.key==='Enter')window._saSendSupportMsg()"><button class="green btn-xs" onclick="window._saSendSupportMsg()">Send ➤</button></div></div></div></div>`;
+  b.innerHTML=`<div class="sa-hero-head"><div><h2>🤖 Support Desk (Schools & Landing Visitors)</h2><small>Text, Images & Voice Messages • Unread at top</small></div></div><div class="card"><div class="chat-shell" id="sa-chat-shell"><div class="chat-sidebar" id="sa-sup-list">${threads.map(t=>`<div class="chat-contact" onclick="window._saOpenSupThread('${t.type}',${t.school_id||0},'${esc(t.visitor_key||'')}','${esc(t.name)}',this)"><div class="chat-avatar">${t.type==='visitor'?'🌐':esc(t.name[0].toUpperCase())}</div><div style="flex:1;min-width:0;"><b>${esc(t.name)}</b><br><small style="color:#64748b;">${esc(t.lastMsg?t.lastMsg.slice(0,26):(t.slug||'No messages'))}</small></div>${t.unread?`<span class="chat-unread-pill">${t.unread}</span>`:''}</div>`).join('')||'<div class="msg info">No chats yet.</div>'}</div><div class="chat-window"><div class="chat-win-head" id="sa-chat-head"><span>Select a School or Visitor</span></div><div class="chat-messages" id="sa-chat-msgs"><div class="msg info">Select a thread on the left!</div></div><div class="chat-input-bar" style="gap:6px;"><input id="sa-img-file" type="file" accept="image/*" style="display:none;" onchange="window._sfPickChatImg(this,p=>window._saSendSupportMsg(p))"><button type="button" class="gray btn-xs" title="Send Image" onclick="$('#sa-img-file').click()">📷</button><button type="button" class="gray btn-xs" title="Record Voice" onclick="window._sfToggleVoiceRec(this,p=>window._saSendSupportMsg(p))">🎤</button><input id="sa-chat-inp" class="custom-input m0" placeholder="Reply..." onkeydown="if(event.key==='Enter')window._saSendSupportMsg()"><button class="green btn-xs" onclick="window._saSendSupportMsg()">Send ➤</button></div></div></div></div>`;
   if(threads.length){const f=threads[0];window._saOpenSupThread(f.type,f.school_id||0,f.visitor_key||'',f.name);}
+  if(_saSupPoll)clearInterval(_saSupPoll);
+  _saSupPoll=setInterval(()=>{if(document.hidden)return;if(!document.getElementById('sa-chat-shell')){clearInterval(_saSupPoll);_saSupPoll=null;return;}const t=window._saSupTarget;if(t)window._saOpenSupThread(t.type,t.sid,t.vk,t.name,null,true);},4000);
 }
 window._saSupTarget=null;
-window._saOpenSupThread=async(type,sid,vk,name,el)=>{window._saSupTarget={type,sid,vk,name};if(el){document.querySelectorAll('#sa-sup-list .chat-contact').forEach(c=>c.classList.remove('active'));el.classList.add('active');const p=el.querySelector('.chat-unread-pill');if(p)p.remove();}const head=$('#sa-chat-head');if(head)head.innerHTML=`<span>${type==='visitor'?'🌐 ':'🏫 '}${esc(name)}</span><button class="red btn-xs" onclick="window._saDeleteSupportChat()">🗑️ Delete Chat</button>`;const msgs=await call('GET',`/saas/support-chat?${type==='visitor'?`visitor_key=${encodeURIComponent(vk)}`:`school_id=${sid}`}`).catch(()=>[]),box=$('#sa-chat-msgs');if(box){box.innerHTML=msgs.length?msgs.map(m=>{const mine=m.sender_role==='SuperAdmin';return `<div class="chat-bubble ${m.sender_role==='System'?'sys':(mine?'mine':'theirs')}"><div>${esc(m.message)}</div><div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:''}</div></div>`;}).join(''):'<div class="msg info">No messages yet.</div>';box.scrollTop=box.scrollHeight;}pollPortalAlerts();};
-window._saSendSupportMsg=async()=>{const inp=$('#sa-chat-inp'),t=window._saSupTarget;if(!inp||!t)return;const message=inp.value.trim();if(!message)return;inp.value='';await call('POST','/saas/support-chat',t.type==='visitor'?{visitor_key:t.vk,message}:{school_id:t.sid,message});window._saOpenSupThread(t.type,t.sid,t.vk,t.name);};
+window._saOpenSupThread=async(type,sid,vk,name,el,silent=false)=>{
+  window._saSupTarget={type,sid,vk,name};
+  if(el){document.querySelectorAll('#sa-sup-list .chat-contact').forEach(c=>c.classList.remove('active'));el.classList.add('active');const p=el.querySelector('.chat-unread-pill');if(p)p.remove();}
+  const head=$('#sa-chat-head');if(head&&!silent)head.innerHTML=`<span>${type==='visitor'?'🌐 ':'🏫 '}${esc(name)}</span><button class="red btn-xs" onclick="window._saDeleteSupportChat()">🗑️ Delete Chat</button>`;
+  const msgs=await call('GET',`/saas/support-chat?${type==='visitor'?`visitor_key=${encodeURIComponent(vk)}`:`school_id=${sid}`}`,undefined,silent).catch(()=>[]),box=$('#sa-chat-msgs');
+  if(box){
+    const sig=`${type}:${sid}:${vk}|`+msgs.map(m=>`${m.id}:${m.is_read?1:0}`).join(',');
+    if(silent&&box.dataset.sfMsgSig===sig)return;
+    box.dataset.sfMsgSig=sig;
+    box.innerHTML=msgs.length?msgs.map(m=>{const mine=m.sender_role==='SuperAdmin';return `<div class="chat-bubble ${m.sender_role==='System'?'sys':(mine?'mine':'theirs')}">${sfRenderSupBubble(m)}<div class="chat-meta">${esc(m.sender_name)} • ${esc((m.created_at||'').slice(11,16))} ${mine?`<span class="${m.is_read?'chat-tick-read':''}">${m.is_read?'✓✓':'✓'}</span>`:''}</div></div>`;}).join(''):'<div class="msg info">No messages yet.</div>';
+    box.scrollTop=box.scrollHeight;
+  }
+  if(!silent)pollPortalAlerts();
+};
+window._saSendSupportMsg=async(mediaObj=null)=>{
+  const inp=$('#sa-chat-inp'),t=window._saSupTarget;if(!t)return;
+  const message=mediaObj?.message!==undefined?mediaObj.message:(inp?.value?.trim()||'');
+  if(!message&&!mediaObj?.media_data)return;
+  if(!mediaObj&&inp)inp.value='';
+  const payload={message,media_type:mediaObj?.media_type||'',media_data:mediaObj?.media_data||''};
+  await call('POST','/saas/support-chat',t.type==='visitor'?{visitor_key:t.vk,...payload}:{school_id:t.sid,...payload});
+  window._saOpenSupThread(t.type,t.sid,t.vk,t.name);
+};
 window._saDeleteSupportChat=()=>{const t=window._saSupTarget;if(!t)return;confirmModal('Delete Chat',`Delete chat for "${t.name}"?`,async()=>{toast((await call('DELETE',`/saas/superadmin/support-chat?${t.type==='visitor'?`visitor_key=${encodeURIComponent(t.vk)}`:`school_id=${t.sid}`}`)).message);window._saOpenSupThread(t.type,t.sid,t.vk,t.name);});};
 
 async function renderSaasOverview(defaultTab=''){
