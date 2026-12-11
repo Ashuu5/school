@@ -691,6 +691,13 @@ res.setHeader('Cache-Control', 'no-store');
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+app.delete('/api/saas/chat/messages/:id', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      await req.db.execute({ sql: 'DELETE FROM school_chats WHERE id=?', args: [Number(req.params.id)] });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 
   app.get('/api/saas/visitor-chat', async (req, res) => { try { await ensureSaasMaster(); const vk = String(req.query.visitor_key || '').trim(); if (!vk) return res.json([]); await masterDb.execute({ sql: "UPDATE saas_support_chats SET is_read=1 WHERE visitor_key=? AND sender_role='SuperAdmin'", args: [vk] }).catch(() => {}); res.json((await masterDb.execute({ sql: 'SELECT * FROM saas_support_chats WHERE visitor_key=? ORDER BY id ASC LIMIT 80', args: [vk] })).rows); } catch (e) { res.json([]); } });
   app.post('/api/saas/visitor-chat', async (req, res) => {
@@ -749,14 +756,13 @@ res.setHeader('Cache-Control', 'no-store');
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.delete('/api/saas/superadmin/support-chat', auth(['SuperAdmin']), async (req, res) => {
+  app.delete('/api/saas/support-chat/:id', auth(['Admin', 'SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
-      const sid = Number(req.query.school_id || 0), vk = String(req.query.visitor_key || '').trim();
-      if (vk) { await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE visitor_key=?', args: [vk] }); return res.json({ ok: 1, message: 'Visitor chat deleted!' }); }
-      const sc = (await masterDb.execute({ sql: 'SELECT id FROM super_schools WHERE id=?', args: [sid] })).rows[0]; if (!sc) return res.status(404).json({ error: 'Not found' });
-      await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE school_id=?', args: [sid] });
-      res.json({ ok: 1, message: 'Chat deleted!' });
+      const id = Number(req.params.id);
+      if (req.sess.role === 'SuperAdmin') await masterDb.execute({ sql: 'DELETE FROM saas_support_chats WHERE id=?', args: [id] });
+      else await masterDb.execute({ sql: "DELETE FROM saas_support_chats WHERE id=? AND school_id=? AND sender_role='Admin'", args: [id, Number(req.sess.school_id || 0)] });
+      res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
