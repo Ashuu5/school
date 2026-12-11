@@ -709,7 +709,7 @@ res.setHeader('Cache-Control', 'no-store');
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
-  });
+  
 
   app.get('/api/saas/support-chat', auth(['Admin', 'SuperAdmin']), async (req, res) => {
     try {
