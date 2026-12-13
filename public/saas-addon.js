@@ -181,8 +181,8 @@ window._sfSetChatZoom=delta=>{
   im.style.transform=`scale(${window._sfChatImgScale})`;
 };
 window._sfDownloadChatImg=src=>{
+  if(window.Android?.saveBase64File){window.Android.saveBase64File(`SchoolField_Chat_${Date.now()}.jpg`,'image/jpeg',src);return;}
   try{const a=document.createElement('a');a.href=src;a.download=`SchoolField_Chat_${Date.now()}.jpg`;document.body.appendChild(a);a.click();a.remove();toast('⬇️ Image saved!');}
-  catch(e){if(window.Android?.shareImage)window.Android.shareImage(src,'SchoolField Image');}
 };
 window._saasZoomChatImg=src=>{
   window._sfChatImgScale=1;window._sfLastZoomSrc=src;
@@ -1665,6 +1665,26 @@ async function enhanceStudentFeeGrid(){
       }
     });
   }finally{_sfFeeGridBusy=false;}
+}
+if(window.Android?.saveBase64File&&!window._sfApkDlHooked){
+  window._sfApkDlHooked=true;
+  document.addEventListener('click',e=>{
+    const a=e.target?.closest?.('a[download]');if(!a)return;
+    const href=a.getAttribute('href')||'';
+    if(!href.startsWith('blob:')&&!href.startsWith('data:'))return;
+    e.preventDefault();e.stopPropagation();
+    const fn=a.getAttribute('download')||`SchoolField_${Date.now()}`;
+    if(href.startsWith('data:')){
+      const mt=(href.match(/^data:([^;]+)/)||[])[1]||'application/octet-stream';
+      window.Android.saveBase64File(fn,mt,href);
+      return;
+    }
+    fetch(href).then(r=>r.blob()).then(b=>{
+      const fr=new FileReader();
+      fr.onloadend=()=>window.Android.saveBase64File(fn,b.type||'application/octet-stream',fr.result);
+      fr.readAsDataURL(b);
+    }).catch(()=>{});
+  },true);
 }
 let _mutBusy=false;
 new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();refreshNotifButtons();injectTeacherManageButtons();enhanceTeacherClassCards();enhanceStudentFeeVoucher();enhanceStudentFeeGrid();if(window._saasCurrentATab==='Add')injectBulkStudentCountryHelper();if(shouldShowSaasLanding()&&document.querySelector('.login-card')&&!document.getElementById('saas-landing-page'))renderSaasLandingIfNeeded();}finally{_mutBusy=false;}}).observe(document.body,{childList:true,subtree:true});
