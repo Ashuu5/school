@@ -244,9 +244,12 @@ window._sfStartVoiceRec=async(prefix,onSend)=>{
     };
     rec.start();
   }catch(e){
-    const af=document.getElementById(`${prefix}-aud-file`);
-    if(af){toast('Live mic blocked in APK — opening audio recorder/file!','info');af.click();}
-    else toast('Microphone permission denied','error');
+    const rb=$(`#${prefix}-rec-bar`),inp=$(`#${prefix}-chat-inp`),sb=$(`#${prefix}-send-btn`);
+    if(rb){
+      rb.dataset.origHtml=rb.dataset.origHtml||rb.innerHTML;
+      rb.style.display='flex';if(inp)inp.style.display='none';if(sb)sb.style.display='none';
+      rb.innerHTML=`<label for="${prefix}-aud-file" class="green btn-xs" style="margin:0;cursor:pointer;flex:1;text-align:center;">🎙️ Tap to Record / Pick Audio</label><button type="button" class="gray btn-xs" style="padding:3px 8px!important;" onclick="const r=$('#${prefix}-rec-bar');r.style.display='none';if(r.dataset.origHtml)r.innerHTML=r.dataset.origHtml;$('#${prefix}-chat-inp').style.display='';$('#${prefix}-send-btn').style.display='';">✕</button>`;
+    }else toast('Microphone permission denied','error');
   }
 };
 window._sfPickChatAud=async(inp,onSend)=>{
@@ -254,6 +257,9 @@ window._sfPickChatAud=async(inp,onSend)=>{
   if(f.size>2.5*1024*1024)return toast('Audio clip max 2.5MB','error');
   const b64=await readLogoDataUrl(f);
   await onSend({message:'',media_type:'audio',media_data:b64});
+const rb=document.getElementById(inp.id.replace('-aud-file','-rec-bar'));
+  if(rb){rb.style.display='none';if(rb.dataset.origHtml)rb.innerHTML=rb.dataset.origHtml;}
+  const px=inp.id.replace('-aud-file','');if($(`#${px}-chat-inp`))$(`#${px}-chat-inp`).style.display='';if($(`#${px}-send-btn`))$(`#${px}-send-btn`).style.display='';
 };
 window._sfStopVoiceRec=(sendIt=true)=>{
   const st=window._sfSupRecState;if(!st)return;
