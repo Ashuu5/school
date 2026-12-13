@@ -183,6 +183,7 @@ window._sfSetChatZoom=delta=>{
 window._sfDownloadChatImg=src=>{
   if(window.Android?.saveBase64File){window.Android.saveBase64File(`SchoolField_Chat_${Date.now()}.jpg`,'image/jpeg',src);return;}
   try{const a=document.createElement('a');a.href=src;a.download=`SchoolField_Chat_${Date.now()}.jpg`;document.body.appendChild(a);a.click();a.remove();toast('⬇️ Image saved!');}
+  catch(e){if(window.Android?.shareImage)window.Android.shareImage(src,'SchoolField Image');}
 };
 window._saasZoomChatImg=src=>{
   window._sfChatImgScale=1;window._sfLastZoomSrc=src;

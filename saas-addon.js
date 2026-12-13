@@ -333,7 +333,7 @@ module.exports = function registerSaasAddon(app, deps) {
           sdb.execute({ sql: "SELECT id, title, message FROM school_messages WHERE target IN ('All','Parent') AND created_at>=? ORDER BY id DESC LIMIT 2", args: [cutoff] }).catch(() => ({ rows: [] })),
           sdb.execute({ sql: "SELECT id, student_name, subject, status, response FROM school_complaints WHERE parent_cnic=? AND COALESCE(parent_read,0)=0 ORDER BY id DESC LIMIT 3", args: [userKey] }).catch(() => ({ rows: [] }))
         ]);
-        ch.rows.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+        ch.rows.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message || 'New media message', url: `/?school=${sc.slug}` }));
         msgs.rows.forEach(m => alerts.push({ id: `pm_${m.id}`, title: `📣 ${m.title || 'School Notice'}`, body: m.message, url: `/?school=${sc.slug}` }));
         cmps.rows.forEach(k => alerts.push({ id: `pk_${k.id}_${k.status}`, title: `📢 Complaint ${k.status}: ${k.student_name}`, body: k.response || k.subject, url: `/?school=${sc.slug}` }));
       } else if (role === 'Teacher' && userKey) {
@@ -342,7 +342,7 @@ module.exports = function registerSaasAddon(app, deps) {
         msgs.forEach(m => alerts.push({ id: `tm_${m.id}`, title: `📣 ${m.title || 'School Notice'}`, body: m.message, url: `/?school=${sc.slug}` }));
         if (tc) {
           const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [tc.id] }).catch(() => ({ rows: [] }))).rows;
-          ch.forEach(c => alerts.push({ id: `tc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message, url: `/?school=${sc.slug}` }));
+          ch.rows.forEach(c => alerts.push({ id: `tc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message || 'New media message', url: `/?school=${sc.slug}` }));
         }
       } else if (role === 'Admin') {
         const [ch, sup, cmps] = await Promise.all([
@@ -350,11 +350,10 @@ module.exports = function registerSaasAddon(app, deps) {
           masterDb.execute({ sql: "SELECT id, sender_name, message FROM saas_support_chats WHERE school_id=? AND sender_role='SuperAdmin' AND is_read=0 ORDER BY id DESC LIMIT 2", args: [sc.id] }).catch(() => ({ rows: [] })),
           sdb.execute("SELECT id, student_name, subject FROM school_complaints WHERE COALESCE(admin_read,0)=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] }))
         ]);
-        ch.rows.forEach(c => alerts.push({ id: `ac_${c.id}`, title: `💬 ${c.sender_name}`, body: c.message, url: `/?school=${sc.slug}` }));
-        sup.rows.forEach(s => alerts.push({ id: `as_${s.id}`, title: '🤖 SchoolField Support', body: s.message, url: `/?school=${sc.slug}` }));
+        ch.rows.forEach(c => alerts.push({ id: `ac_${c.id}`, title: `💬 ${c.sender_name}`, body: c.message || 'New media message', url: `/?school=${sc.slug}` }));
+        sup.rows.forEach(s => alerts.push({ id: `as_${s.id}`, title: '🤖 SchoolField Support', body: s.message || 'New media message', url: `/?school=${sc.slug}` }));
         cmps.rows.forEach(k => alerts.push({ id: `ak_${k.id}`, title: `📢 New Complaint: ${k.student_name}`, body: k.subject, url: `/?school=${sc.slug}` }));
-      }
- else if (role === 'SuperAdmin') {
+      } else if (role === 'SuperAdmin') {
         const [sup, p1, p2] = await Promise.all([
           masterDb.execute("SELECT id, school_name, sender_name, message FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] })),
           masterDb.execute("SELECT id, name, amount, currency FROM pending_signups WHERE status='pending' ORDER BY id DESC LIMIT 2").catch(() => ({ rows: [] })),
@@ -367,7 +366,6 @@ module.exports = function registerSaasAddon(app, deps) {
       res.json({ alerts });
     } catch (e) { res.json({ alerts: [] }); }
   });
-
   app.get('/api/saas/push/vapid-key', async (req, res) => { try { await ensureSaasMaster(); const k = await getVapidKeys(); res.json({ publicKey: k.publicKey }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.post('/api/saas/push/subscribe', auth(['Admin', 'Teacher', 'Parent', 'SuperAdmin']), async (req, res) => {
     try { await ensureSaasMaster(); const sub = req.body?.subscription; if (!sub || !sub.endpoint) return res.status(400).json({ error: 'Invalid subscription' }); const subKey = crypto.createHash('sha256').update(String(sub.endpoint)).digest('hex').slice(0, 32), uKey = String(req.sess.cnic || req.sess.user || req.sess.id || ''), uUrl = String(req.body?.portal_url || (req.school?.slug && req.school.slug !== 'default' ? `/?school=${req.school.slug}` : '/')); await masterDb.execute({ sql: `INSERT INTO saas_push_subs(sub_key,role,school_id,user_key,subscription,last_title,last_body,last_url,created_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(sub_key) DO UPDATE SET role=excluded.role, school_id=excluded.school_id, user_key=excluded.user_key, subscription=excluded.subscription, last_url=excluded.last_url`, args: [subKey, req.sess.role, Number(req.sess.school_id || 0), uKey, JSON.stringify(sub), 'SchoolField Alerts', 'Notifications active!', uUrl, new Date().toISOString()] }); res.json({ ok: 1, sub_key: subKey }); } catch (e) { res.status(500).json({ error: e.message }); }
