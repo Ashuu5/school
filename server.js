@@ -1367,5 +1367,6 @@ app.get(['/apk/:slug', '/api/apk/:slug'], (req, res) => {
 });
 require('./saas-addon')(app, { auth, masterDb, masterReady, resolveSchool, getSchoolClient, provisionTursoDatabase, deleteTursoDatabase, initSchool, createSession, bcrypt, checkRateLimit, recordFailedLogin, getClientIp, schoolClientCache, sendOwnerEmail });
 require('./finance')(app, auth);
+require('./pwa-addon')(app, { auth, masterDb, masterReady, resolveSchool, getSchoolClient, checkRateLimit, getClientIp, sendOwnerEmail });
 module.exports = app;
 if (process.env.NODE_ENV !== 'production') { app.listen(process.env.PORT || 3000, () => console.log('✅ Server is running on port 3000')); }
