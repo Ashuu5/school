@@ -162,6 +162,7 @@ module.exports = function registerSaasAddon(app, deps) {
   }
 
   async function triggerGithubApkBuild(schoolRow, req) {
+    if (app.locals.pwaGate && !(await app.locals.pwaGate.isApkEnabledForSchool(schoolRow))) return { skipped: true };
     const ghToken = process.env.GITHUB_TOKEN, repo = process.env.GITHUB_APK_REPO || 'Ashuu5/schoolhub-apk-builder', workflow = process.env.GITHUB_APK_WORKFLOW || 'build-apk.yml';
     if (!ghToken) throw new Error('Set GITHUB_TOKEN in Vercel Environment Variables.');
     const cfg = await getConfig(), portalUrl = resolvePlatformUrl(req, cfg);
@@ -183,6 +184,7 @@ module.exports = function registerSaasAddon(app, deps) {
   }
 
   async function ensureApkIfMissingOnRenew(sc, req) {
+    if (app.locals.pwaGate && !(await app.locals.pwaGate.isApkEnabledForSchool(sc))) return ' (APK disabled)';
     if (sc.apk_status === 'ready' || sc.apk_status === 'building') return ' (Existing APK active)';
     const rel = await checkApkReleaseReady(sc.slug);
     if (rel) { await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='ready' WHERE id=?", args: [sc.id] }); return ' (Existing APK active)'; }
@@ -221,7 +223,7 @@ module.exports = function registerSaasAddon(app, deps) {
       const nextDue = calcNextDueDate('', 'paid', cycle);
       await masterDb.execute({ sql: `INSERT INTO super_schools(name,slug,ref_code,admin_user,admin_pass,db_name,db_url,db_token,status,phone,email,country,ip_country,system_type,currency,monthly_fee,plan_status,plan_cycle,trial_ends_at,last_paid_date,next_due_date,apk_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [ps.name, ps.slug, ps.ref_code || '', `reg_${ps.slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', ps.phone || '', ps.email || '', tpl.country, ps.ip_country || '', ps.system_type, ps.currency || tpl.currency, ps.amount, 'paid', cycle, '', todayStr, nextDue, 'none', new Date().toISOString()] });
       scRow = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE slug=?', args: [ps.slug] })).rows[0];
-      try { await triggerGithubApkBuild(scRow, req); apkMsg = ' & APK Build started!'; } catch (err) { apkMsg = ` (${err.message})`; }
+      try { const ar = await triggerGithubApkBuild(scRow, req); apkMsg = ar?.skipped ? ' (PWA ready; APK OFF)' : ' & APK Build started!'; } catch (err) { apkMsg = ` (${err.message})`; }
     }
     await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", args: [scRow.id, scRow.name, cycleLabel(cycle), String(new Date().getFullYear()), ps.amount, todayStr, ps.pay_method, `Ref: ${ps.ref_code} | Trx: ${ps.trx_id}`, scRow.next_due_date, 'active', new Date().toISOString()] });
     await masterDb.execute({ sql: "UPDATE pending_signups SET status='approved', reviewed_at=?, approved_school_id=? WHERE id=?", args: [new Date().toISOString(), scRow.id, ps.id] });
