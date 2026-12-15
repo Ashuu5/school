@@ -432,8 +432,9 @@ module.exports = function registerPwaAddon(app, deps) {
       const origJson = res.json.bind(res);
       res.json = body => {
         if (body && body.school && body.apk) {
-          const eff = resolveEffectiveDist(body.school, cfg);
-          const urls = buildSchoolUrls(body.school.slug, body.school, cfg, base);
+          const fullSc = req.school || body.school;
+          const eff = resolveEffectiveDist(fullSc, cfg);
+          const urls = buildSchoolUrls(fullSc.slug || body.school.slug, fullSc, cfg, base);
           body.distribution = eff;
           body.pwa = { ...eff, ...urls };
           if (!eff.apk_enabled) body.apk = { ...body.apk, enabled: false, status: 'disabled', downloadUrl: '' };
