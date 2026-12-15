@@ -178,7 +178,8 @@
 
   // ---- SUPERADMIN DISTRIBUTION + DOMAIN + LIVE QR/LINKS PAGE ----
   function injectSuperAdminDistTab() {
-    if (!window.sess || window.sess.role !== 'SuperAdmin') return;
+    const sObj = typeof sess !== 'undefined' ? sess : window.sess;
+    if (!sObj || sObj.role !== 'SuperAdmin') return;
     const menu = document.querySelector('.sidebar-menu');
     if (menu && !menu.querySelector('[data-sa-pwa-dist="1"]')) {
       const b = document.createElement('div');
@@ -188,6 +189,16 @@
       b.onclick = () => window.saTab('PwaDistribution', b);
       menu.insertBefore(b, menu.lastElementChild);
     }
+    const hubGrid = document.querySelector('#sa-body .pc-hub-grid');
+    if (hubGrid && !hubGrid.querySelector('[data-hub-pwa-dist="1"]') && !Array.from(hubGrid.querySelectorAll('.pc-hub-title')).some(t => t.textContent.includes('PWA & APK Switches'))) {
+      const c = document.createElement('div');
+      c.className = 'pc-hub-card';
+      c.setAttribute('data-hub-pwa-dist', '1');
+      c.innerHTML = `<div class="pc-hub-icon">📦</div><div class="pc-hub-title">PWA &amp; APK Switches</div>`;
+      c.onclick = () => window.saTab('PwaDistribution', document.querySelector('[data-sa-pwa-dist="1"]'));
+      hubGrid.appendChild(c);
+    }
+  }
     const hubGrid = document.querySelector('#sa-body .pc-hub-grid');
     if (hubGrid && !hubGrid.querySelector('[data-hub-pwa-dist="1"]')) {
       const c = document.createElement('div');
