@@ -45,14 +45,14 @@ const getActiveStamp=()=>window._saasState.schoolMeta?.stamp_image||'';
 const getActiveSignature=()=>window._saasState.schoolMeta?.signature_image||'';
 const getActivePcLook=()=>localStorage.getItem('sh_pc_look_'+(getSchoolSlug()||'default'))||window._saasState.schoolMeta?.pc_hub_look||'real-glass';
 window.applyPcHubLook=l=>{document.documentElement.setAttribute('data-pclook',l||'real-glass');localStorage.setItem('sh_pc_look_'+(getSchoolSlug()||'default'),l||'real-glass');};
-function syncDynamicManifest(slug){
+function syncDynamicManifest(slug,v=''){
   const sl=(slug&&slug!=='default')?String(slug).trim().toLowerCase():'';
-  const mfUrl=`/api/saas/manifest.json${sl?`?school=${encodeURIComponent(sl)}`:''}`;
+  const vq=v?`&v=${encodeURIComponent(v)}`:'';
+  const mfUrl=`/api/saas/manifest.json${sl?`?school=${encodeURIComponent(sl)}${vq}`:(v?`?v=${encodeURIComponent(v)}`:'')}`;
   let l=document.querySelector('link[rel="manifest"]');
   if(l){const nl=l.cloneNode(true);nl.href=mfUrl;l.replaceWith(nl);}
   else{l=document.createElement('link');l.rel='manifest';l.href=mfUrl;document.head.appendChild(l);}
-  const iconHref=sl?`/api/saas/pwa-icon/${encodeURIComponent(sl)}/192.png`:'/icon-192.png';
-  let ic=document.querySelector('link[rel="icon"]');
+  const iconHref=sl?`/api/saas/pwa-icon/${encodeURIComponent(sl)}/192.png${v?`?v=${encodeURIComponent(v)}`:''}`:'/icon-192.png'; let ic=document.querySelector('link[rel="icon"]');
   if(!ic){ic=document.createElement('link');ic.rel='icon';document.head.appendChild(ic);}
   ic.href=iconHref;
   let ap=document.querySelector('link[rel="apple-touch-icon"]');
@@ -70,7 +70,7 @@ async function fetchSaasBootstrap(force=false){
 }
 function applySchoolMetadata(meta){
   if(!meta)return;
-  window._saasState.schoolMeta=meta;window.schoolData={...window.schoolData,...meta};syncDynamicManifest(meta.slug);applyPcHubLook(getActivePcLook());
+  window._saasState.schoolMeta=meta;window.schoolData={...window.schoolData,...meta};if(meta.name)document.title=meta.name;syncDynamicManifest(meta.slug,meta.logo_hash||'');applyPcHubLook(getActivePcLook());
   const tpl=window._saasState.bootstrap?.templates?.[meta.system_type];
   if(tpl&&Array.isArray(tpl.classes)&&typeof CLASSES!=='undefined'){CLASSES.length=0;CLASSES.push(...tpl.classes);}
   const exams=(Array.isArray(meta.exams)&&meta.exams.length)?meta.exams:(tpl?.exams||[]);
@@ -520,6 +520,7 @@ window.call=async function(m,u,b,s){
       const pw=b.pass||b.password||b.newPass||b.newPassword||'';
       if(pw&&String(u)==='/login'&&res&&res.token&&(res.role==='Admin'||res.role==='Teacher')){setTimeout(()=>_origCall('POST','/saas/vault-sync',{target_role:res.role,target_user:b.user||b.email||'',plain_pass:pw},true).catch(()=>{}),300);}
       else if(token&&sess&&sess.role==='Admin'&&pw&&(m==='POST'||m==='PUT')){if(String(u).includes('/teachers'))_origCall('POST','/saas/vault-sync',{target_role:'Teacher',target_user:b.email||b.name||'',plain_pass:pw},true).catch(()=>{});else if(String(u).includes('/admins'))_origCall('POST','/saas/vault-sync',{target_role:'Admin',target_user:b.user||sess.user||'',plain_pass:pw},true).catch(()=>{});}
+      if(token&&sess&&m==='PUT'&&String(u).startsWith('/school')){setTimeout(()=>fetchSaasBootstrap(true).catch(()=>{}),300);}
       if(token&&sess&&m==='POST'){
         if(String(u)==='/messages')_origCall('POST','/saas/push/notify-portal',{kind:'message',target:b.target||'All',title:b.title||'Notice',body:b.message||''},true).catch(()=>{});
         else if(String(u)==='/fees'&&b.student_id){window._sfStuGridCache=null;_origCall('POST','/saas/push/notify-portal',{kind:'fee',student_id:b.student_id,body:`${b.month||''} ${b.year||''} — ${getActiveCurrency()} ${b.amount||''}`},true).catch(()=>{});}
