@@ -1,5 +1,6 @@
 (function(){
-const _hasSchoolParam=!!(new URLSearchParams(location.search).get('school')||'').trim();
+const _bootSchoolSlug=(new URLSearchParams(location.search).get('school')||'').trim().toLowerCase();
+const _hasSchoolParam=!!_bootSchoolSlug;
 if(!sessionStorage.getItem('token')&&!_hasSchoolParam)document.documentElement.classList.add('saas-preboot-landing');
 const OFFICIAL_LOCK_TEXT='🔒 This School Portal is temporarily suspended by SchoolField Cloud Administration. Please contact SchoolField Billing & Support (WhatsApp: +923360905180) to restore access.';
 const formatOfficialLockMsg=m=>/school portal is locked by super admin/i.test(String(m||''))?OFFICIAL_LOCK_TEXT:String(m||'');
@@ -44,7 +45,21 @@ const getActiveStamp=()=>window._saasState.schoolMeta?.stamp_image||'';
 const getActiveSignature=()=>window._saasState.schoolMeta?.signature_image||'';
 const getActivePcLook=()=>localStorage.getItem('sh_pc_look_'+(getSchoolSlug()||'default'))||window._saasState.schoolMeta?.pc_hub_look||'real-glass';
 window.applyPcHubLook=l=>{document.documentElement.setAttribute('data-pclook',l||'real-glass');localStorage.setItem('sh_pc_look_'+(getSchoolSlug()||'default'),l||'real-glass');};
-function syncDynamicManifest(slug){const l=document.querySelector('link[rel="manifest"]');if(l)l.href=`/api/saas/manifest.json${slug?`?school=${encodeURIComponent(slug)}`:''}`;}
+function syncDynamicManifest(slug){
+  const sl=(slug&&slug!=='default')?String(slug).trim().toLowerCase():'';
+  const mfUrl=`/api/saas/manifest.json${sl?`?school=${encodeURIComponent(sl)}`:''}`;
+  let l=document.querySelector('link[rel="manifest"]');
+  if(l){const nl=l.cloneNode(true);nl.href=mfUrl;l.replaceWith(nl);}
+  else{l=document.createElement('link');l.rel='manifest';l.href=mfUrl;document.head.appendChild(l);}
+  const iconHref=sl?`/api/saas/pwa-icon/${encodeURIComponent(sl)}/192.png`:'/icon-192.png';
+  let ic=document.querySelector('link[rel="icon"]');
+  if(!ic){ic=document.createElement('link');ic.rel='icon';document.head.appendChild(ic);}
+  ic.href=iconHref;
+  let ap=document.querySelector('link[rel="apple-touch-icon"]');
+  if(!ap){ap=document.createElement('link');ap.rel='apple-touch-icon';document.head.appendChild(ap);}
+  ap.href=iconHref;
+}
+if(_bootSchoolSlug)syncDynamicManifest(_bootSchoolSlug);
 async function checkApkAutoUpdate(ver){if(!ver)return;const prev=localStorage.getItem('sh_app_ver');localStorage.setItem('sh_app_ver',ver);if(prev&&prev!==ver&&sessionStorage.getItem('sh_ver_reloaded')!==ver){sessionStorage.setItem('sh_ver_reloaded',ver);try{if('caches'in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}}catch(e){}location.reload();}}
 async function fetchSaasBootstrap(force=false){
   const sl=getSchoolSlug();

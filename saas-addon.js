@@ -559,8 +559,67 @@ res.setHeader('Cache-Control', 'no-store');
   app.use('/api/ping', async (req, res, next) => { try { await runSaasMaintenance(false); } catch (e) {} next(); });
   app.get('/api/saas/cron', async (req, res) => { const sec = process.env.CRON_SECRET; if (sec && req.headers.authorization !== `Bearer ${sec}` && req.query.secret !== sec) return res.status(401).json({ error: 'Unauthorized' }); try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
 
+  app.get('/api/saas/pwa-icon/:slug/:file', async (req, res) => {
+    try {
+      const slug = String(req.params.slug || '').trim().toLowerCase(), sz = Math.min(512, Math.max(48, parseInt(req.params.file, 10) || 192));
+      const sc = slug ? await resolveSchool({ query: { school: slug }, headers: req.headers }) : null;
+      let logo = '';
+      if (sc && sc.slug !== 'default') {
+        try { logo = (await (await getSchoolClient(sc)).execute('SELECT logo FROM school ORDER BY id ASC LIMIT 1')).rows[0]?.logo || ''; } catch (e) {}
+      }
+      const m = String(logo || '').match(/^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/i);
+      if (!m) return res.redirect(sz >= 400 ? '/icon-512.png' : '/icon-192.png');
+      let buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64'), mime = m[1].toLowerCase();
+      try {
+        const sharp = require('sharp');
+        buf = await sharp(buf).resize(sz, sz, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } }).png().toBuffer();
+        mime = 'image/png';
+      } catch (e) {}
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.send(buf);
+    } catch (e) { res.redirect('/icon-192.png'); }
+  });
+
   app.get('/api/saas/manifest.json', async (req, res) => {
-    try { const slug = req.query.school ? String(req.query.school).trim().toLowerCase() : '', schoolRow = slug ? await resolveSchool({ query: { school: slug }, headers: req.headers }) : await resolveSchool(req), appName = schoolRow ? schoolRow.name : 'SchoolField Portal', startUrl = schoolRow && schoolRow.slug && schoolRow.slug !== 'default' ? `/?school=${encodeURIComponent(schoolRow.slug)}` : '/'; res.setHeader('Content-Type', 'application/manifest+json'); res.json({ name: appName, short_name: String(appName).slice(0, 14), start_url: startUrl, scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F7F1E3', theme_color: '#19472F', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] }); } catch (e) { res.status(500).json({ error: e.message }); }
+    try {
+      const slug = req.query.school ? String(req.query.school).trim().toLowerCase() : '';
+      const schoolRow = slug ? await resolveSchool({ query: { school: slug }, headers: req.headers }) : await resolveSchool(req);
+      const appName = schoolRow ? schoolRow.name : 'SchoolField Portal';
+      const isCustom = !!(schoolRow && schoolRow.slug && schoolRow.slug !== 'default');
+      const startUrl = isCustom ? `/?school=${encodeURIComponent(schoolRow.slug)}` : '/';
+      let icons = [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }];
+      if (isCustom) {
+        try {
+          const logo = (await (await getSchoolClient(schoolRow)).execute('SELECT logo FROM school ORDER BY id ASC LIMIT 1')).rows[0]?.logo || '';
+          const m = String(logo).match(/^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/i);
+          if (m) {
+            const hash = crypto.createHash('sha1').update(logo).digest('hex').slice(0, 8);
+            let mime = m[1].toLowerCase(), hasSharp = false, szStr = '192x192';
+            try { require.resolve('sharp'); hasSharp = true; } catch (e) {}
+            if (hasSharp) {
+              icons = [
+                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/192.png?v=${hash}`, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/512.png?v=${hash}`, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+              ];
+            } else {
+              const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+              if (buf.length > 24 && buf.toString('ascii', 1, 4) === 'PNG') {
+                const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+                if (w >= 48 && h >= 48) szStr = `${w}x${h}`;
+              }
+              icons = [
+                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/192.png?v=${hash}`, sizes: szStr, type: mime, purpose: 'any' },
+                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/512.png?v=${hash}`, sizes: szStr, type: mime, purpose: 'any' }
+              ];
+            }
+          }
+        } catch (e) {}
+      }
+      res.setHeader('Content-Type', 'application/manifest+json');
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ id: startUrl, name: appName, short_name: String(appName).slice(0, 12), start_url: startUrl, scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F7F1E3', theme_color: '#19472F', icons });
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   app.get('/api/saas/qr/:slug', async (req, res) => {
