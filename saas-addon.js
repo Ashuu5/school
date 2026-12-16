@@ -45,11 +45,12 @@ module.exports = function registerSaasAddon(app, deps) {
     CUSTOM: { country: 'INTL', currency: '$', id_label: 'Parent Family ID', login_key_type: 'family_id', attendance_mode: 'daily', weekend_days: 'Saturday,Sunday', classes: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], exams: ['Term 1', 'Term 2', 'Mid-Term', 'Final Exam', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }], subjectsByClass: () => ['English', 'Mathematics', 'Science', 'Social Studies', 'Computer'] }
   };
 
-  function cycleMonths(c) { return c === 'yearly' ? 12 : (c === '6months' ? 6 : 1); }
+  function cycleMonths(c) { return c === '5years' ? 60 : (c === 'yearly' ? 12 : (c === '6months' ? 6 : 1)); }
   function addMonthsSafe(baseStr, months) { const [y, m, d] = String(baseStr).slice(0, 10).split('-').map(Number), dt = new Date(Date.UTC(y, (m - 1) + months, 1)), maxD = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(); dt.setUTCDate(Math.min(d || 1, maxD)); return dt.toISOString().slice(0, 10); }
   function calcNextDueDate(curDue, planStatus, cycle) { const todayStr = new Date().toISOString().slice(0, 10), cur = String(curDue || '').slice(0, 10), keep = (planStatus === 'paid' || planStatus === 'active') && cur && cur > todayStr; return addMonthsSafe(keep ? cur : todayStr, cycleMonths(cycle)); }
-  function cycleLabel(c) { return c === 'yearly' ? '1-Year Plan' : (c === '6months' ? '6-Month Plan' : `${MONTHS[new Date().getMonth()]}`); }
-  function calcPriceForCycle(pInfo, c) { const p = Number(pInfo?.price) || 4000; if (c === 'yearly') return Number(pInfo?.yearly_price) || p * 10; if (c === '6months') return Number(pInfo?.six_month_price) || Math.round(p * 5.2); return p; }
+  function cycleLabel(c) { return c === '5years' ? '5-Year Plan' : (c === 'yearly' ? '1-Year Plan' : (c === '6months' ? '6-Month Plan' : `${MONTHS[new Date().getMonth()]}`)); }
+  function calcPriceForCycle(pInfo, c) { const p = Number(pInfo?.price) || 4000; if (c === '5years') return Number(pInfo?.five_year_price) || p * 50; if (c === 'yearly') return Number(pInfo?.yearly_price) || p * 11; if (c === '6months') return Number(pInfo?.six_month_price) || p * 6; return p; }
+  function daysDiffFromToday(dateStr) { const d = String(dateStr || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; const t = new Date().toISOString().slice(0, 10); return Math.round((new Date(d + 'T00:00:00Z') - new Date(t + 'T00:00:00Z')) / 86400000); }
 
   let saasInitDone = false;
   async function ensureSaasMaster() {
@@ -64,7 +65,7 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS saas_push_subs(id INTEGER PRIMARY KEY AUTOINCREMENT, sub_key TEXT UNIQUE, role TEXT, school_id INTEGER, user_key TEXT, subscription TEXT, last_title TEXT, last_body TEXT, last_url TEXT, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_leads(id INTEGER PRIMARY KEY AUTOINCREMENT, lead_type TEXT, name TEXT, school_name TEXT, school_slug TEXT, whatsapp TEXT, country TEXT, system_type TEXT, email TEXT, created_at TEXT)`
     ], 'write');
-    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`]) { try { await masterDb.execute(sql); } catch (e) {} }
+    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN over_limit_spotted INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN over_limit_count INTEGER DEFAULT 0`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
   }
 
@@ -109,7 +110,11 @@ module.exports = function registerSaasAddon(app, deps) {
             if (maxSt > 0) {
               const curCnt = Number((await sdb.execute('SELECT COUNT(*) c FROM students')).rows[0]?.c || 0);
               const addCnt = arr ? arr.length : 1;
-              if (curCnt + addCnt > maxSt) return res.status(403).json({ error: `Student limit reached (${curCnt}/${maxSt} students allowed in your plan). Contact SchoolField to upgrade!` });
+              if (curCnt > maxSt) await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=1, over_limit_count=? WHERE id=?', args: [curCnt, sc.id] }).catch(() => {});
+              if (curCnt + addCnt > maxSt) {
+                await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=1, over_limit_count=? WHERE id=?', args: [Math.max(curCnt, curCnt + addCnt), sc.id] }).catch(() => {});
+                return res.status(403).json({ error: `Student limit reached (${curCnt}/${maxSt} students allowed in your plan). Upgrade plan in App & Billing!` });
+              }
             }
           }
           if ((meta?.login_key_type || 'cnic') === 'cnic') {
@@ -145,7 +150,7 @@ module.exports = function registerSaasAddon(app, deps) {
   function normalizePaymentMethod(m) { if (Array.isArray(m.fields)) return m; const f = []; if (m.account_value) f.push({ label: m.account_label || 'Account', value: m.account_value }); if (m.extra_note) f.push({ label: 'Details', value: m.extra_note }); return { ...m, fields: f }; }
   function buildDefaultTiers(p) {
     const base = Number(p?.price) || 4000, sf = Number(p?.setup_fee) || 0;
-    const mk = (id, name, maxS, mul) => { const pr = Math.round(base * mul); return { id, name, max_students: maxS, setup_fee: sf, price: pr, six_month_price: Math.round(pr * 5.2), yearly_price: pr * 10, polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' }; };
+    const mk = (id, name, maxS, mul) => { const pr = Math.round(base * mul); return { id, name, max_students: maxS, setup_fee: sf, price: pr, six_month_price: pr * 6, yearly_price: pr * 11, five_year_price: pr * 50, polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' }; };
     return [mk('t1', 'Starter (Up to 250)', 250, 1), mk('t2', 'Growth (Up to 600)', 600, 1.6), mk('t3', 'Campus (Up to 1500)', 1500, 2.5), mk('t4', 'Unlimited Campus', 0, 3.5)];
   }
   function resolveTierObj(cfg, sysKey, tierId = '') {
@@ -381,10 +386,25 @@ await masterDb.execute({ sql: "UPDATE super_schools SET name=?, phone=COALESCE(N
           } else if (cfg.auto_lock_expired && s.status !== 'locked') { await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] }); await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] }); summary.push(`Locked expired trial: ${s.slug}`); }
         }
       }
-      if ((s.plan_status === 'paid' || s.plan_status === 'unsubscribed') && s.next_due_date && s.next_due_date < todayStr && s.status !== 'locked' && (cfg.auto_lock_expired || s.plan_status === 'unsubscribed')) {
-        await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] });
-        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] });
-        summary.push(`Locked expired/unsubscribed: ${s.slug}`);
+      if ((s.plan_status === 'paid' || s.plan_status === 'unsubscribed') && s.next_due_date) {
+        const diffD = daysDiffFromToday(s.next_due_date);
+        if (diffD < -5 && s.status !== 'locked' && (cfg.auto_lock_expired || s.plan_status === 'unsubscribed')) {
+          await masterDb.execute({ sql: "UPDATE super_schools SET status='locked' WHERE id=?", args: [s.id] });
+          await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role!='SuperAdmin'", args: [s.id] });
+          summary.push(`Locked (>5d expired): ${s.slug}`);
+        } else if (diffD <= 5 && diffD >= -5 && s.status === 'active') {
+          try {
+            const logK = 'exp_notif_' + todayStr, rawL = await getKv(logK, '{}');
+            const mapL = JSON.parse(rawL || '{}'), ent = mapL[s.id] || { count: 0, lastTs: 0 };
+            if (ent.count < 3 && Date.now() - ent.lastTs >= 3 * 3600 * 1000) {
+              const title = diffD >= 0 ? `⚠️ Plan Expiring in ${diffD} Day(s)!` : `🚨 Plan Expired ${Math.abs(diffD)} Day(s) Ago!`;
+              const body = diffD >= 0 ? `Renew ${s.name} before ${s.next_due_date} to keep portal active.` : `Grace period ends in ${5 + diffD} day(s) — renew now!`;
+              sendWebPushToTargets("role='Admin' AND school_id=?", [s.id], title, body, `/?school=${s.slug}`).catch(() => {});
+              mapL[s.id] = { count: ent.count + 1, lastTs: Date.now() };
+              await setKv(logK, JSON.stringify(mapL));
+            }
+          } catch (e) {}
+        }
       }
       try { await (await getSchoolClient(s)).execute({ sql: 'DELETE FROM notifications WHERE date < ?', args: [new Date(Date.now() - Math.max(7, Number(cfg.log_retention_days) || 30) * 86400000).toISOString()] }); } catch (e) {}
     }
@@ -782,7 +802,25 @@ res.setHeader('Cache-Control', 'no-store');
         const cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
         onlineUsers = (await req.db.execute({ sql: "SELECT role, name, extra, last_seen FROM portal_presence WHERE role IN ('Parent','Teacher') AND last_seen>=? ORDER BY last_seen DESC LIMIT 100", args: [cut] }).catch(() => ({ rows: [] }))).rows;
       }
-      res.json({ unreadChats, latestChatId, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, latestAlertText, latestCompText, onlineUsers });
+      let expiryDaysLeft = null, nextDueDate = '', planStatus = '';
+      if (role === 'Admin' && req.school?.next_due_date && !['demo', 'trial'].includes(req.school.plan_status)) {
+        nextDueDate = String(req.school.next_due_date).slice(0, 10);
+        planStatus = req.school.plan_status || 'paid';
+        expiryDaysLeft = daysDiffFromToday(nextDueDate);
+        if (expiryDaysLeft <= 5 && expiryDaysLeft >= -5) {
+          try {
+            const todayStr = new Date().toISOString().slice(0, 10), logK = 'exp_notif_' + todayStr, mapL = JSON.parse(await getKv(logK, '{}') || '{}'), ent = mapL[req.school.id] || { count: 0, lastTs: 0 };
+            if (ent.count < 3 && Date.now() - ent.lastTs >= 3 * 3600 * 1000) {
+              const t = expiryDaysLeft >= 0 ? `⚠️ Plan Expiring in ${expiryDaysLeft} Day(s)!` : `🚨 Plan Expired (${5 + expiryDaysLeft}d Grace Left)`;
+              const b = `Valid until: ${nextDueDate}. Renew in App, QR & Payments!`;
+              sendWebPushToTargets("role='Admin' AND school_id=?", [req.school.id], t, b, `/?school=${req.school.slug}`).catch(() => {});
+              mapL[req.school.id] = { count: ent.count + 1, lastTs: Date.now() };
+              await setKv(logK, JSON.stringify(mapL));
+            }
+          } catch (e) {}
+        }
+      }
+      res.json({ unreadChats, latestChatId, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, latestAlertText, latestCompText, onlineUsers, expiryDaysLeft, nextDueDate, planStatus });
     } catch (e) { res.json({ unreadChats: 0, latestChatId: 0, latestCompId: 0, openCompCount: 0, unreadSupport: 0, latestSupportId: 0, latestBroadcastId: 0 }); }
   });
 
@@ -1154,7 +1192,7 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
         return res.json({ ok: 1, message: shouldLock ? `🚫 Unsubscribed & Locked (${expDate})` : `📅 Active until ${expDate}, then auto-unsubscribes & locks` });
       }
       if (action === 'subscribe') {
-        const cfg = await getConfig(), sys = system_type || sc.system_type || 'PK_BOARDS', cyc = ['monthly', '6months', 'yearly'].includes(plan_cycle) ? plan_cycle : (sc.plan_cycle || 'monthly'), pInfo = cfg.pricing[sys] || cfg.pricing.CUSTOM, fee = monthly_fee !== undefined && monthly_fee !== '' ? Number(monthly_fee) : (sc.monthly_fee || calcPriceForCycle(pInfo, cyc)), cur = pInfo?.currency || sc.currency || 'Rs.', ctry = pInfo?.country || sc.country || 'PK';
+        const cfg = await getConfig(), sys = system_type || sc.system_type || 'PK_BOARDS', cyc = ['monthly', '6months', 'yearly', '5years'].includes(plan_cycle) ? plan_cycle : (sc.plan_cycle || 'monthly'), pInfo = cfg.pricing[sys] || cfg.pricing.CUSTOM, fee = monthly_fee !== undefined && monthly_fee !== '' ? Number(monthly_fee) : (sc.monthly_fee || calcPriceForCycle(pInfo, cyc)), cur = pInfo?.currency || sc.currency || 'Rs.', ctry = pInfo?.country || sc.country || 'PK';
         const expDate = (custom_date && /^\d{4}-\d{2}-\d{2}$/.test(custom_date)) ? custom_date : calcNextDueDate(sc.next_due_date, sc.plan_status, cyc);
         await masterDb.execute({ sql: `UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, system_type=?, country=?, currency=?, monthly_fee=?, last_paid_date=?, next_due_date=? WHERE id=?`, args: [cyc, sys, ctry, cur, fee, todayStr, expDate, sid] });
         if (record_payment !== false) await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, cycleLabel(cyc), String(new Date().getFullYear()), fee, todayStr, 'SuperAdmin Assign', `Plan: ${sys} (${cyc})`, expDate, 'active', new Date().toISOString()] });
@@ -1297,7 +1335,7 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
           return res.status(403).json({ error: `India CBSE pricing is restricted to India. Detected region: ${ipCountry}. Please select your region or Global.` });
         }
       }
-      const tpl = SYSTEM_TEMPLATES[system_type] || SYSTEM_TEMPLATES.PK_BOARDS, tr = resolveTierObj(cfg, system_type, tier_id), priceInfo = tr.tier, cycle = ['monthly', '6months', 'yearly'].includes(billing_cycle) ? billing_cycle : 'monthly';
+      const tpl = SYSTEM_TEMPLATES[system_type] || SYSTEM_TEMPLATES.PK_BOARDS, tr = resolveTierObj(cfg, system_type, tier_id), priceInfo = tr.tier, cycle = ['monthly', '6months', 'yearly', '5years'].includes(billing_cycle) ? billing_cycle : 'monthly';
       const setupFee = (!isResubscribe && mode === 'direct_buy') ? (Number(priceInfo?.setup_fee) || 0) : 0;
       const planAmount = calcPriceForCycle(priceInfo, cycle), serverAmount = planAmount + setupFee, currency = priceInfo?.currency || tpl.currency, tierMaxSt = Number(priceInfo?.max_students) || 0;
 
@@ -1397,7 +1435,7 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
       if (!isAuto && !proof_image) return res.status(400).json({ error: 'Transaction Screenshot is required!' });
       if (!isSafeImageDataUrl(proof_image)) return res.status(400).json({ error: 'Invalid screenshot (max 3MB)' });
       if (cleanTrx && (await masterDb.execute({ sql: 'SELECT id FROM payment_requests WHERE LOWER(trx_id)=LOWER(?)', args: [cleanTrx] })).rows.length) return res.status(400).json({ error: 'Transaction ID already used!' });
-      const sc = req.school, tr = resolveTierObj(cfg, sc.system_type || 'PK_BOARDS', tier_id), priceInfo = tr.tier, cycle = ['monthly', '6months', 'yearly'].includes(billing_cycle) ? billing_cycle : 'monthly', serverAmt = calcPriceForCycle(priceInfo, cycle), tierMaxSt = Number(priceInfo?.max_students) || 0;
+      const sc = req.school, tr = resolveTierObj(cfg, sc.system_type || 'PK_BOARDS', tier_id), priceInfo = tr.tier, cycle = ['monthly', '6months', 'yearly', '5years'].includes(billing_cycle) ? billing_cycle : 'monthly', serverAmt = calcPriceForCycle(priceInfo, cycle), tierMaxSt = Number(priceInfo?.max_students) || 0;
       await masterDb.execute({ sql: 'INSERT INTO payment_requests(school_id,school_name,school_slug,country,system_type,tier_id,max_students,billing_cycle,amount,currency,method,trx_id,proof_image,note,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [sc.id, sc.name, sc.slug, sc.country || 'PK', sc.system_type || 'PK_BOARDS', priceInfo?.id || '', tierMaxSt, cycle, serverAmt, priceInfo.currency || sc.currency || 'Rs.', method || 'Payment', cleanTrx, proof_image || '', String(note || '').trim(), 'pending', new Date().toISOString()] });
       if (sendOwnerEmail) sendOwnerEmail(`💳 Renewal Payment (${cycle}): ${sc.name}`, `<p>School: <b>${sc.name}</b><br>Plan: ${cycle}<br>Method: ${method}<br>Trx: <b>${cleanTrx}</b></p>`).catch(() => {});
       sendWebPushToTargets("role='SuperAdmin'", [], `💳 Renewal Approval: ${sc.name}`, `${cycle} • ${priceInfo.currency || sc.currency} ${serverAmt}`, '/').catch(() => {});
@@ -1442,7 +1480,9 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
       const cfgPay = await getConfig(), trPay = pr.tier_id ? resolveTierObj(cfgPay, sc.system_type || 'PK_BOARDS', pr.tier_id) : null;
       const newMax = pr.tier_id ? (pr.max_students !== undefined && pr.max_students !== null ? Number(pr.max_students) : Number(trPay?.tier?.max_students || 0)) : Number(sc.max_students || 0);
       const newTierNm = trPay?.tier?.name || sc.tier_name || '';
-      await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, monthly_fee=?, max_students=?, tier_name=?, last_paid_date=?, next_due_date=? WHERE id=?", args: [cycle, pr.amount || sc.monthly_fee || 0, newMax, newTierNm, todayStr, nextDue, sc.id] });
+      let curStC = 0; try { curStC = Number((await (await getSchoolClient(sc)).execute('SELECT COUNT(*) c FROM students')).rows[0]?.c || 0); } catch (e) {}
+      const stillOver = (newMax > 0 && curStC > newMax) ? 1 : 0;
+      await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, monthly_fee=?, max_students=?, tier_name=?, over_limit_spotted=?, over_limit_count=?, last_paid_date=?, next_due_date=? WHERE id=?", args: [cycle, pr.amount || sc.monthly_fee || 0, newMax, newTierNm, stillOver, curStC, todayStr, nextDue, sc.id] });
       await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, cycleLabel(cycle), String(new Date().getFullYear()), amt, todayStr, methodLabel, `Order ${orderId || ''}`, nextDue, 'active', new Date().toISOString()] });
       await ensureApkIfMissingOnRenew(sc, req);
     }
@@ -1455,13 +1495,25 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
     try {
       await ensureSaasMaster();
       const cfg = await getConfig();
-      const schools = (await masterDb.execute('SELECT id, name, slug, ref_code, status, phone, email, country, ip_country, last_ip_country, last_ip_seen_at, max_students, system_type, currency, monthly_fee, plan_status, plan_cycle, trial_ends_at, next_due_date, last_paid_date, apk_status, created_at FROM super_schools ORDER BY id ASC')).rows;
+      const schools = (await masterDb.execute('SELECT id, name, slug, ref_code, status, phone, email, country, ip_country, last_ip_country, last_ip_seen_at, max_students, tier_name, over_limit_spotted, over_limit_count, system_type, currency, monthly_fee, plan_status, plan_cycle, trial_ends_at, next_due_date, last_paid_date, apk_status, created_at FROM super_schools ORDER BY id ASC')).rows;
       const pendingSignups = (await masterDb.execute("SELECT id, ref_code, name, slug, system_type, country, ip_country, currency, billing_cycle, amount, phone, email, logo, proof_image, admin_user, pay_method, trx_id, status, created_at FROM pending_signups WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows;
       const renewalRequests = (await masterDb.execute("SELECT * FROM payment_requests WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows;
       const allPayments = (await masterDb.execute("SELECT *, COALESCE(status,'active') AS status FROM school_payments ORDER BY id DESC LIMIT 500")).rows;
       const payBySchool = {};
       for (const p of allPayments) { if (!payBySchool[p.school_id]) payBySchool[p.school_id] = []; payBySchool[p.school_id].push(p); }
-      const enrichedSchools = schools.map(s => ({ ...s, bought_plans: payBySchool[s.id] || [] }));
+      const enrichedSchools = await Promise.all(schools.map(async s => {
+        let stC = Number(s.over_limit_count) || 0, spotted = Number(s.over_limit_spotted) || 0;
+        if (s.slug !== 'demo' && s.slug !== 'default') {
+          try {
+            stC = Number((await (await getSchoolClient(s)).execute('SELECT COUNT(*) c FROM students')).rows[0]?.c || 0);
+            if (Number(s.max_students) > 0 && stC > Number(s.max_students)) { spotted = 1; await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=1, over_limit_count=? WHERE id=?', args: [stC, s.id] }).catch(() => {}); }
+            else if (spotted && (Number(s.max_students) === 0 || stC <= Number(s.max_students))) { spotted = 0; await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=0, over_limit_count=? WHERE id=?', args: [stC, s.id] }).catch(() => {}); }
+          } catch (e) {}
+        }
+        const dExp = s.next_due_date ? daysDiffFromToday(s.next_due_date) : 9999;
+        const expState = s.status === 'locked' ? 'locked' : (s.next_due_date && dExp < 0 ? 'expired_grace' : (s.next_due_date && dExp <= 5 ? 'expiring_soon' : 'active'));
+        return { ...s, student_count: stC, over_limit_spotted: spotted, days_to_expiry: dExp, expiry_state: expState, bought_plans: payBySchool[s.id] || [] };
+      }));
       let demoStats = { students: 0, teachers: 0, records: 0, lastReset: await getKv('last_demo_reset_ts', '0') };
       const demoRow = enrichedSchools.find(s => s.slug === 'demo');
       if (demoRow) { try { const ddb = await getSchoolClient((await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [demoRow.id] })).rows[0]); const [sc, tc, rc] = await Promise.all([ddb.execute('SELECT COUNT(*) c FROM students'), ddb.execute('SELECT COUNT(*) c FROM teachers'), ddb.execute('SELECT COUNT(*) c FROM records')]); demoStats = { students: Number(sc.rows[0]?.c || 0), teachers: Number(tc.rows[0]?.c || 0), records: Number(rc.rows[0]?.c || 0), lastReset: demoStats.lastReset }; } catch (e) {} }
