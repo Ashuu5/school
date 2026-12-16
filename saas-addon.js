@@ -61,11 +61,65 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS pending_signups(id INTEGER PRIMARY KEY AUTOINCREMENT, ref_code TEXT UNIQUE, name TEXT, slug TEXT, system_type TEXT, country TEXT, currency TEXT, billing_cycle TEXT, amount REAL, phone TEXT, email TEXT, logo TEXT, admin_name TEXT, admin_user TEXT, admin_pass_hash TEXT, admin_pass_enc TEXT, pay_method TEXT, trx_id TEXT, proof_image TEXT, status TEXT DEFAULT 'pending', created_at TEXT, reviewed_at TEXT, approved_school_id INTEGER)`,
       `CREATE TABLE IF NOT EXISTS saas_support_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, visitor_key TEXT, school_name TEXT, school_slug TEXT, sender_role TEXT, sender_name TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_media(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, media_type TEXT, view_type TEXT DEFAULT 'pc', media_url TEXT, media_data TEXT, description TEXT, created_at TEXT)`,
-      `CREATE TABLE IF NOT EXISTS saas_push_subs(id INTEGER PRIMARY KEY AUTOINCREMENT, sub_key TEXT UNIQUE, role TEXT, school_id INTEGER, user_key TEXT, subscription TEXT, last_title TEXT, last_body TEXT, last_url TEXT, created_at TEXT)`
+      `CREATE TABLE IF NOT EXISTS saas_push_subs(id INTEGER PRIMARY KEY AUTOINCREMENT, sub_key TEXT UNIQUE, role TEXT, school_id INTEGER, user_key TEXT, subscription TEXT, last_title TEXT, last_body TEXT, last_url TEXT, created_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS saas_leads(id INTEGER PRIMARY KEY AUTOINCREMENT, lead_type TEXT, name TEXT, school_name TEXT, school_slug TEXT, whatsapp TEXT, country TEXT, system_type TEXT, email TEXT, created_at TEXT)`
     ], 'write');
     for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
   }
+
+  function normalizeWhatsapp(raw) {
+    let s = String(raw || '').trim().replace(/[\s\-()]/g, '');
+    if (s.startsWith('00')) s = '+' + s.slice(2);
+    else if (/^03\d{9}$/.test(s)) s = '+92' + s.slice(1);
+    else if (/^923\d{9}$/.test(s)) s = '+' + s;
+    else if (/^\d{10,15}$/.test(s) && !s.startsWith('+')) s = '+' + s;
+    const digits = s.replace(/\D/g, '');
+    return { ok: digits.length >= 10 && digits.length <= 15, value: s };
+  }
+
+  app.use('/api/login', async (req, res, next) => {
+    try {
+      if (req.method === 'POST' && req.body?.role === 'Parent') {
+        const sc = await resolveSchool(req);
+        if (sc) {
+          const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+          const meta = (await sdb.execute('SELECT login_key_type FROM school ORDER BY id ASC LIMIT 1')).rows[0];
+          if ((meta?.login_key_type || 'cnic') === 'cnic') {
+            const key = String(req.body.user || req.body.cnic || req.body.username || '').trim();
+            if (!/^\d{13}$/.test(key)) return res.status(400).json({ error: 'Parent CNIC must be exactly 13 digits (numbers only, no dashes).' });
+          }
+        }
+      }
+    } catch (e) {}
+    next();
+  });
+
+  app.use('/api/students', async (req, res, next) => {
+    try {
+      if (req.method === 'POST' || req.method === 'PUT') {
+        const sc = await resolveSchool(req);
+        if (sc) {
+          const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+          const meta = (await sdb.execute('SELECT login_key_type FROM school ORDER BY id ASC LIMIT 1')).rows[0];
+          if ((meta?.login_key_type || 'cnic') === 'cnic') {
+            const b = req.body || {};
+            const arr = Array.isArray(b.items) ? b.items : Array.isArray(b.students) ? b.students : Array.isArray(b.rows) ? b.rows : null;
+            if (arr) {
+              for (const row of arr) {
+                const c = String(row?.cnic || '').trim();
+                if (!/^\d{13}$/.test(c)) return res.status(400).json({ error: `Invalid CNIC for "${row?.name || 'student'}": Pakistan CNIC must be exactly 13 digits.` });
+              }
+            } else if ((req.method === 'POST' && b.name !== undefined) || b.cnic !== undefined) {
+              const c = String(b.cnic || '').trim();
+              if (!/^\d{13}$/.test(c)) return res.status(400).json({ error: 'Pakistan Parent CNIC must be exactly 13 digits (numbers only).' });
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    next();
+  });
 
   const schoolMetaReady = new WeakSet();
   async function ensureSchoolSaasMeta(db) {
@@ -1149,7 +1203,16 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
   app.post('/api/saas/demo-login', async (req, res) => {
     if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests.' });
     try {
+      await ensureSaasMaster();
       const cfg = await getConfig(), role = ['Admin', 'Teacher', 'Parent'].includes(req.body?.role) ? req.body.role : 'Admin', reqSys = String(req.body?.system_type || '').trim();
+      const leadName = String(req.body?.lead_name || '').trim(), waCheck = normalizeWhatsapp(req.body?.lead_whatsapp || ''), isSwitch = !!req.body?.is_switch;
+      if (!isSwitch) {
+        if (!leadName || !waCheck.ok) return res.status(400).json({ error: 'Enter your Name & valid WhatsApp number (with country code) to start Demo.' });
+        const sysUsed = SYSTEM_TEMPLATES[reqSys] ? reqSys : 'PK_BOARDS', ctry = SYSTEM_TEMPLATES[sysUsed]?.country || 'PK';
+        await masterDb.execute({ sql: 'INSERT INTO saas_leads(lead_type,name,school_name,school_slug,whatsapp,country,system_type,email,created_at) VALUES(?,?,?,?,?,?,?,?,?)', args: ['demo', leadName, 'Live Demo', 'demo', waCheck.value, ctry, sysUsed, '', new Date().toISOString()] }).catch(() => {});
+        if (sendOwnerEmail) sendOwnerEmail(`🧪 New 1-Hour Live Demo Lead: ${leadName}`, `<p><b>Type:</b> 1-Hour Live Demo (${role})<br><b>Name:</b> ${leadName}<br><b>WhatsApp:</b> <b>${waCheck.value}</b><br><b>System:</b> ${sysUsed} (${ctry})</p>`).catch(() => {});
+        sendWebPushToTargets("role='SuperAdmin'", [], `🧪 New Demo Lead: ${leadName}`, `${waCheck.value} • ${sysUsed}`, '/').catch(() => {});
+      }
       const { demoRow, demoDb, system_type } = await getOrCreateDemoSchool(true, reqSys), demoExpiresAt = Date.now() + (Number(cfg.demo_minutes) || 60) * 60 * 1000;
       if (role === 'Admin') { const a = (await demoDb.execute('SELECT * FROM admins ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Admin', school_id: demoRow.id, school_slug: 'demo', user_id: a.id, user_key: a.user, name: a.name || 'Demo Principal' }), role: 'Admin', name: a.name || 'Demo Principal', id: a.id, school: 'demo', system_type, demoExpiresAt }); }
       if (role === 'Teacher') { const tc = (await demoDb.execute('SELECT * FROM teachers ORDER BY id ASC LIMIT 1')).rows[0]; return res.json({ token: await createSession({ role: 'Teacher', school_id: demoRow.id, school_slug: 'demo', user_id: tc.id, user_key: tc.email, name: tc.name }), role: 'Teacher', name: tc.name, id: tc.id, school: 'demo', system_type, demoExpiresAt }); }
@@ -1219,13 +1282,20 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
         return res.json({ ok: 1, pendingVerification: true, ref_code: refCode, slug, amount: serverAmount, currency, billing_cycle: cycle, admin_user: admin_user.trim(), admin_pass, portal_url: `${resolvePlatformUrl(req, cfg)}/?school=${encodeURIComponent(slug)}`, checkout_url: autoUrl });
       }
 
+      const waTrial = normalizeWhatsapp(phone);
+      if (!waTrial.ok) return res.status(400).json({ error: 'Valid WhatsApp / Phone number (with country code) is required for 24-Hour Free Trial!' });
+      const dupTrialWa = await masterDb.execute({ sql: "SELECT id FROM saas_leads WHERE lead_type='trial' AND whatsapp=? LIMIT 1", args: [waTrial.value] }).catch(() => ({ rows: [] }));
+      if (dupTrialWa.rows.length) return res.status(400).json({ error: 'A 24-Hour Trial already exists for this WhatsApp number! Contact +923360905180 for support.' });
       const dbInfo = await provisionTursoDatabase(slug), schoolDb = createClient({ url: dbInfo.db_url, authToken: dbInfo.db_token || undefined });
       await initSchool(schoolDb, name.trim()); await ensureSchoolSaasMeta(schoolDb);
       await schoolDb.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=?, pass_enc=? WHERE user=?', args: [admin_user.trim(), (admin_name || 'Head Admin').trim(), bcrypt.hashSync(admin_pass, 10), encPwd(admin_pass), 'admin'] });
-      await schoolDb.execute({ sql: 'UPDATE school SET logo=?, phone=?, email=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)', args: [logo || '', (phone || '').trim(), (email || '').trim()] });
+      await schoolDb.execute({ sql: 'UPDATE school SET logo=?, phone=?, email=? WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)', args: [logo || '', waTrial.value, (email || '').trim()] });
       await applyTemplateToSchoolDb(schoolDb, system_type, name.trim(), { currency });
       const trialEndsAt = new Date(Date.now() + Math.max(1, Number(cfg.trial_hours) || 24) * 3600 * 1000).toISOString(), refCode = 'TR-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-      await masterDb.execute({ sql: `INSERT INTO super_schools(name,slug,ref_code,admin_user,admin_pass,db_name,db_url,db_token,status,phone,email,country,system_type,currency,monthly_fee,plan_status,plan_cycle,trial_ends_at,next_due_date,apk_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [name.trim(), slug, refCode, `reg_${slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', (phone || '').trim(), (email || '').trim(), tpl.country, system_type, currency, serverAmount, 'trial', 'monthly', trialEndsAt, trialEndsAt.slice(0, 10), 'none', new Date().toISOString()] });
+      await masterDb.execute({ sql: `INSERT INTO super_schools(name,slug,ref_code,admin_user,admin_pass,db_name,db_url,db_token,status,phone,email,country,ip_country,system_type,currency,monthly_fee,plan_status,plan_cycle,trial_ends_at,next_due_date,apk_status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [name.trim(), slug, refCode, `reg_${slug}_${Date.now()}`, 'n/a', dbInfo.db_name, dbInfo.db_url, dbInfo.db_token, 'active', waTrial.value, (email || '').trim(), tpl.country, ipCountry, system_type, currency, serverAmount, 'trial', 'monthly', trialEndsAt, trialEndsAt.slice(0, 10), 'none', new Date().toISOString()] });
+      await masterDb.execute({ sql: 'INSERT INTO saas_leads(lead_type,name,school_name,school_slug,whatsapp,country,system_type,email,created_at) VALUES(?,?,?,?,?,?,?,?,?)', args: ['trial', (admin_name || 'Trial Admin').trim(), name.trim(), slug, waTrial.value, tpl.country, system_type, (email || '').trim(), new Date().toISOString()] }).catch(() => {});
+      if (sendOwnerEmail) sendOwnerEmail(`⏳ New 24-Hour Trial Started: ${name.trim()} (${refCode})`, `<p><b>School:</b> ${name.trim()} (${slug})<br><b>Admin:</b> ${(admin_name || 'Head Admin').trim()}<br><b>WhatsApp:</b> <b>${waTrial.value}</b><br><b>Email:</b> ${(email || '-').trim()}<br><b>System:</b> ${system_type} (${tpl.country}) • IP: ${ipCountry || '-'}</p>`).catch(() => {});
+      sendWebPushToTargets("role='SuperAdmin'", [], `⏳ New 24h Trial: ${name.trim()}`, `${waTrial.value} • ${system_type}`, '/').catch(() => {});
       const scRow = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE slug=?', args: [slug] })).rows[0], admRow = (await schoolDb.execute('SELECT id FROM admins LIMIT 1')).rows[0];
       res.json({ ok: 1, pendingVerification: false, token: await createSession({ role: 'Admin', school_id: scRow.id, school_slug: slug, user_id: admRow.id, user_key: admin_user.trim(), name: (admin_name || 'Head Admin').trim() }), role: 'Admin', name: (admin_name || 'Head Admin').trim(), id: admRow.id, school: slug, ref_code: refCode, plan_status: 'trial', trial_ends_at: trialEndsAt, portal_url: `${resolvePlatformUrl(req, cfg)}/?school=${encodeURIComponent(slug)}` });
     } catch (e) { res.status(500).json({ error: e.message }); }
@@ -1356,7 +1426,8 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
       if (demoRow) { try { const ddb = await getSchoolClient((await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [demoRow.id] })).rows[0]); const [sc, tc, rc] = await Promise.all([ddb.execute('SELECT COUNT(*) c FROM students'), ddb.execute('SELECT COUNT(*) c FROM teachers'), ddb.execute('SELECT COUNT(*) c FROM records')]); demoStats = { students: Number(sc.rows[0]?.c || 0), teachers: Number(tc.rows[0]?.c || 0), records: Number(rc.rows[0]?.c || 0), lastReset: demoStats.lastReset }; } catch (e) {} }
       const paidSchools = enrichedSchools.filter(s => s.slug !== 'demo' && s.slug !== 'default'), trialSchools = enrichedSchools.filter(s => s.plan_status === 'trial');
       const boards = Object.entries(SYSTEM_TEMPLATES).map(([k, v]) => ({ key: k, label: cfg.pricing[k]?.label || k, country: v.country, currency: v.currency, id_label: v.id_label, weekend_days: v.weekend_days, classes: v.classes, exams: v.exams, grading: v.grading }));
-      res.json({ pendingSignups, renewalRequests, paidSchools, trialSchools, allPayments, demoRow, demoStats, boards, pricing: cfg.pricing });
+      const leads = (await masterDb.execute('SELECT * FROM saas_leads ORDER BY id DESC LIMIT 250').catch(() => ({ rows: [] }))).rows;
+      res.json({ pendingSignups, renewalRequests, paidSchools, trialSchools, allPayments, leads, demoRow, demoStats, boards, pricing: cfg.pricing });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
