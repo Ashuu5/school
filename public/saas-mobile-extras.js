@@ -414,6 +414,49 @@ function patchApkPrint(){
   };
 }
 
+(async function initAutoTopInstallBar(){
+  if(window.Android||window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)return;
+  if('serviceWorker'in navigator){
+    try{
+      const existing=await navigator.serviceWorker.getRegistration('/');
+      if(!existing)await navigator.serviceWorker.register('/api/saas/app-sw.js',{scope:'/'});
+    }catch(e){}
+  }
+  window._sfRenderTopInstallBar=()=>{
+    if(sessionStorage.getItem('sf_inst_off')==='1'||window.Android||window.matchMedia('(display-mode: standalone)').matches)return;
+    const isMob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    if(!isMob&&!window._sfDeferredInstall)return;
+    const slug=(new URLSearchParams(location.search).get('school')||'').trim().toLowerCase();
+    if(!slug||slug==='demo')return;
+    const ua=navigator.userAgent||'',isInApp=/FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger/i.test(ua),isIOS=/iPhone|iPad|iPod/i.test(ua);
+    const schoolName=window.schoolData?.name||slug.toUpperCase();
+    const iconUrl=slug!=='default'?`/api/saas/pwa-icon/${encodeURIComponent(slug)}/192.png`:'/icon-192.png';
+    let bar=document.getElementById('sf-top-install-bar');
+    if(!bar){
+      bar=document.createElement('div');bar.id='sf-top-install-bar';bar.className='no-print';
+      bar.style.cssText='position:sticky;top:0;z-index:999995;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:linear-gradient(135deg,#19472F,#0F2E1E);color:#FBF7EE;border-bottom:2px solid #C8A24A;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,0.2);';
+      document.body.prepend(bar);
+    }
+    let actionHtml='';
+    if(isInApp){
+      actionHtml=`<button type="button" id="sf-inst-copy" style="width:auto!important;margin:0!important;padding:6px 11px!important;border-radius:50px!important;background:#E5C878!important;color:#133423!important;font-weight:800!important;font-size:11.5px!important;">📋 Copy Link</button>`;
+    }else if(window._sfDeferredInstall){
+      actionHtml=`<button type="button" id="sf-inst-go" style="width:auto!important;margin:0!important;padding:6px 12px!important;border-radius:50px!important;background:#E5C878!important;color:#133423!important;font-weight:800!important;font-size:11.5px!important;">📲 Install App</button>`;
+    }else if(isIOS){
+      actionHtml=`<span style="background:rgba(255,255,255,0.14);padding:4px 9px;border-radius:50px;font-size:11px;color:#F5DF98;font-weight:700;">Share ⬆️ → Add to Home</span>`;
+    }else{
+      actionHtml=`<span style="background:rgba(255,255,255,0.14);padding:4px 9px;border-radius:50px;font-size:11px;color:#F5DF98;font-weight:700;">Menu ⋮ → Install App</span>`;
+    }
+    const subTxt=isInApp?'Open in Chrome / Safari to install':(isIOS?'Add to iPhone Home Screen':'Install official school app');
+    bar.innerHTML=`<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;"><img src="${iconUrl}" style="width:32px;height:32px;border-radius:8px;background:#fff;padding:2px;object-fit:contain;flex-shrink:0;"><div style="min-width:0;"><b style="display:block;color:#F5DF98;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(schoolName)}</b><small style="color:#E2ECE6;font-size:11px;">${subTxt}</small></div></div><div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${actionHtml}<button type="button" onclick="sessionStorage.setItem('sf_inst_off','1');this.closest('#sf-top-install-bar').remove();" style="width:24px!important;height:24px!important;min-width:24px!important;padding:0!important;margin:0!important;border-radius:50%!important;background:rgba(255,255,255,0.15)!important;color:#fff!important;font-size:12px!important;">✕</button></div>`;
+    const go=document.getElementById('sf-inst-go');
+    if(go)go.onclick=async()=>{try{window._sfDeferredInstall.prompt();const c=await window._sfDeferredInstall.userChoice;if(c?.outcome==='accepted')bar.remove();window._sfDeferredInstall=null;}catch(e){}};
+    const cp=document.getElementById('sf-inst-copy');
+    if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(location.href).then(()=>toast('📋 Link copied! Paste in Chrome or Safari to install.')).catch(()=>toast(location.href));};
+  };
+  setTimeout(window._sfRenderTopInstallBar,900);
+})();
+
 new MutationObserver(()=>{enhancePrintAndShareUi();patchApkPrint();}).observe(document.body,{childList:true,subtree:true});
 setTimeout(()=>{enhancePrintAndShareUi();patchApkPrint();},200);
 })();
