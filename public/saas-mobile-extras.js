@@ -255,6 +255,67 @@ function enhanceTeacherActivityAccordion(){
 }
 
 let vUid=0;
+function syncMonthWiseYearHeadings(){
+  document.querySelectorAll('h2,h3,h4,b,div').forEach(el=>{
+    if(el.children.length>1)return;
+    const t=el.textContent||'';
+    if(!/Month-wise\s*\(\d{4}\)/i.test(t))return;
+    const wrap=el.closest('.card,.modal-box,#p-body,#a-body')||el.parentElement?.parentElement;
+    const yrInp=wrap?.querySelector('input[type="number"]');
+    if(yrInp&&/^\d{4}$/.test(yrInp.value)){
+      const next=t.replace(/Month-wise\s*\(\d{4}\)/i,`Month-wise (${yrInp.value})`);
+      if(t!==next)el.textContent=next;
+      if(yrInp.dataset.sfYrBind!=='1'){
+        yrInp.dataset.sfYrBind='1';
+        yrInp.addEventListener('input',()=>setTimeout(syncMonthWiseYearHeadings,40));
+        yrInp.addEventListener('change',()=>setTimeout(syncMonthWiseYearHeadings,40));
+      }
+    }
+  });
+}
+
+function enhanceStudentFeeHistoryTables(){
+  document.querySelectorAll('table').forEach(tbl=>{
+    if(tbl.dataset.sfFeeGrp==='1')return;
+    const ths=Array.from(tbl.querySelectorAll('th')).map(x=>x.textContent.trim().toUpperCase());
+    if(!(ths.includes('MONTH')&&ths.includes('YEAR')&&ths.includes('AMOUNT')&&ths.includes('DATE')))return;
+    const trs=Array.from(tbl.querySelectorAll('tr')).filter(r=>!r.querySelector('th')&&r.querySelectorAll('td').length>=5);
+    if(trs.length<2)return;
+    tbl.dataset.sfFeeGrp='1';
+    const mIdx=ths.indexOf('MONTH'),yIdx=ths.indexOf('YEAR'),cIdx=ths.indexOf('CLASS'),aIdx=ths.indexOf('AMOUNT'),dIdx=ths.indexOf('DATE'),bIdx=ths.indexOf('BY');
+    const cur=(window._saasState?.schoolMeta?.currency||window.schoolData?.currency||'Rs.');
+    const groups=new Map();
+    trs.forEach(tr=>{
+      const tds=tr.querySelectorAll('td');
+      const m=tds[mIdx]?.textContent?.trim()||'',y=tds[yIdx]?.textContent?.trim()||'',cl=cIdx>=0?(tds[cIdx]?.textContent?.trim()||''):'';
+      const key=`${m}||${y}||${cl}`;
+      if(!groups.has(key))groups.set(key,{m,y,cl,rows:[]});
+      const amtTxt=tds[aIdx]?.textContent?.trim()||'0',amt=parseFloat(amtTxt.replace(/[^0-9.]/g,''))||0;
+      const dt=tds[dIdx]?.textContent?.trim()||'-',by=bIdx>=0?(tds[bIdx]?.textContent?.trim()||'-'):'-';
+      const rcBtn=tr.querySelector('button[onclick*="Receipt"],button:not(.red)'),delBtn=tr.querySelector('button.red,button[onclick*="Del"],button[onclick*="delete"]');
+      groups.get(key).rows.push({tr,amt,amtTxt,dt,by,rcBtn,delBtn});
+    });
+    const tb=tbl.querySelector('tbody')||tbl;
+    groups.forEach(g=>{
+      if(g.rows.length<=1)return;
+      const total=g.rows.reduce((s,x)=>s+x.amt,0);
+      const first=g.rows[0],firstTds=first.tr.querySelectorAll('td');
+      firstTds[mIdx].innerHTML=`<b>${esc(g.m)}</b> <span class="badge info">${g.rows.length}x</span>`;
+      firstTds[aIdx].innerHTML=`<b>${esc(cur)} ${total.toLocaleString()}</b>`;
+      firstTds[dIdx].innerHTML=`<small>${g.rows.map(x=>`${esc(x.dt)} (${esc(cur)} ${x.amt.toLocaleString()})`).join('<br>')}</small>`;
+      if(bIdx>=0)firstTds[bIdx].textContent=[...new Set(g.rows.map(x=>x.by))].join(', ');
+      if(first.delBtn){
+        const newDel=first.delBtn.cloneNode(true);
+        newDel.onclick=()=>{
+          openModalBox(`<h3 style="margin-top:0;">🗑️ Manage ${esc(g.m)} ${esc(g.y)} Payments</h3><p style="font-size:12.5px;color:#64748b;">Select which installment to delete:</p>${g.rows.map((r,ri)=>`<div class="doc-card" style="justify-content:space-between;"><span><b>${esc(r.dt)}</b> — ${esc(cur)} ${r.amt.toLocaleString()} (${esc(r.by)})</span><button type="button" class="red btn-xs" id="sf-del-inst-${ri}">🗑️ Del</button></div>`).join('')}<button type="button" class="gray w-100" style="margin-top:10px;" onclick="this.closest('.modal-overlay').remove()">Close</button>`,'460px');
+          g.rows.forEach((r,ri)=>{const b=document.getElementById('sf-del-inst-'+ri);if(b)b.onclick=()=>{document.querySelector('.modal-overlay')?.remove();r.delBtn?.click();};});
+        };
+        first.delBtn.replaceWith(newDel);
+      }
+      g.rows.slice(1).forEach(r=>r.tr.style.display='none');
+    });
+  });
+}
 function enhancePrintAndShareUi(){
   const card=document.getElementById('saas-country-card');
   if(card){const row=card.querySelector('#sc-sys-type')?.closest('.row');if(row)row.style.display='none';}
@@ -269,6 +330,8 @@ function enhancePrintAndShareUi(){
     }
   });
   enhanceTeacherActivityAccordion();
+  syncMonthWiseYearHeadings();
+  enhanceStudentFeeHistoryTables();
   const pa=document.getElementById('print-area');if(pa)enhanceCombinedMonthlyVoucher(pa);
   document.querySelectorAll('[id^="print-"], .receipt-box').forEach(el=>{
     if(el.id==='sf-apk-print-host')return;
