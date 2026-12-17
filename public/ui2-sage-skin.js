@@ -10,37 +10,47 @@
       st.textContent = `
 @media (min-width: 1024px) {
   html[data-pclook="${LOOK_ID}"] body {
-    background: linear-gradient(180deg, #E3EBE5 0%, #EDF2EE 100%) !important;
-    background-attachment: fixed !important;
+    background: #E3EAE4 !important;
+    background-image: none !important;
     color: #18221D !important;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* Curved folder-tab style topbar + floating white pills */
+  /* 1. Curved Folder-Tab Header Bar (#admin-pc-topbar, #sa-pc-topbar) */
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar,
   html[data-pclook="${LOOK_ID}"] #sa-pc-topbar {
-    background: var(--theme-dark, #3F5A4F) !important;
+    background: var(--theme-dark, #465E54) !important;
     background-image: none !important;
     border: none !important;
     border-radius: 22px !important;
-    padding: 10px 16px !important;
-    box-shadow: 0 8px 24px rgba(24, 34, 29, 0.10) !important;
+    padding: 8px 16px 0 12px !important;
+    align-items: flex-end !important;
+    box-shadow: 0 6px 20px rgba(24, 34, 29, 0.08) !important;
     backdrop-filter: none !important;
+    margin-bottom: 16px !important;
   }
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar > div:first-child,
   html[data-pclook="${LOOK_ID}"] #sa-pc-topbar > div:first-child {
-    background: #F4F7F4 !important;
+    background: #E3EAE4 !important;
     color: #18221D !important;
-    padding: 7px 16px !important;
-    border-radius: 16px !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08) !important;
+    padding: 10px 20px 12px !important;
+    border-radius: 18px 18px 0 0 !important;
+    box-shadow: none !important;
+    position: relative;
   }
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar > div:first-child b,
   html[data-pclook="${LOOK_ID}"] #sa-pc-topbar > div:first-child b {
     color: #18221D !important;
+    font-size: 16px !important;
   }
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar > div:first-child div,
   html[data-pclook="${LOOK_ID}"] #sa-pc-topbar > div:first-child div {
     color: #55665D !important;
+  }
+  html[data-pclook="${LOOK_ID}"] #admin-pc-topbar > div:last-child,
+  html[data-pclook="${LOOK_ID}"] #sa-pc-topbar > div:last-child {
+    padding-bottom: 10px !important;
   }
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar button,
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar select,
@@ -64,40 +74,70 @@
   }
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar button.green,
   html[data-pclook="${LOOK_ID}"] #sa-pc-topbar button.green {
-    background: var(--theme-mid, #233D32) !important;
+    background: var(--theme-mid, #243E33) !important;
     color: #FFFFFF !important;
     border-color: transparent !important;
   }
 
-  /* Main container & crisp white cards */
-  html[data-pclook="${LOOK_ID}"] .card,
-  html[data-pclook="${LOOK_ID}"] .sa-hero-head {
-    background: #F6F9F7 !important;
+  /* 2. Teacher & Parent Sidebar Rail (matches sage topbar) */
+  html[data-pclook="${LOOK_ID}"] .sidebar {
+    background: var(--theme-dark, #465E54) !important;
     background-image: none !important;
-    border: 1px solid #D6E0D9 !important;
-    border-radius: 24px !important;
-    box-shadow: 0 10px 30px rgba(24, 34, 29, 0.05) !important;
+    border-right: 1px solid #C8D4CC !important;
+    box-shadow: none !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .sidebar-item {
+    border-radius: 999px !important;
+    margin: 3px 10px !important;
+    padding: 9px 14px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: #E8EFEA !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .sidebar-item.active {
+    background: #FFFFFF !important;
+    color: #18221D !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10) !important;
+  }
+
+  /* 3. Global Cards & Sections (every feature) */
+  html[data-pclook="${LOOK_ID}"] .card,
+  html[data-pclook="${LOOK_ID}"] .sh-modal-card {
+    background: #F5F8F6 !important;
+    background-image: none !important;
+    border: 1px solid #CFDAD2 !important;
+    border-radius: 22px !important;
+    box-shadow: 0 6px 22px rgba(24, 34, 29, 0.05) !important;
     color: #18221D !important;
   }
+  html[data-pclook="${LOOK_ID}"] .card h2,
+  html[data-pclook="${LOOK_ID}"] .card h3,
+  html[data-pclook="${LOOK_ID}"] .card h4 {
+    color: #18221D !important;
+    letter-spacing: -0.01em;
+  }
   html[data-pclook="${LOOK_ID}"] .sa-hero-head {
-    background: var(--theme-dark, #3F5A4F) !important;
-    color: #F4F7F4 !important;
+    background: var(--theme-dark, #465E54) !important;
+    background-image: none !important;
     border: none !important;
+    border-radius: 20px !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 6px 20px rgba(24, 34, 29, 0.08) !important;
   }
   html[data-pclook="${LOOK_ID}"] .sa-hero-head h2 { color: #FFFFFF !important; }
 
-  /* Stat / KPI cards */
+  /* 4. KPI Stat Strip & Chips */
   html[data-pclook="${LOOK_ID}"] .kpi-card,
   html[data-pclook="${LOOK_ID}"] .stat-chip {
     background: #FFFFFF !important;
     background-image: none !important;
-    border: 1px solid #DCE5DF !important;
+    border: 1px solid #D5E0D8 !important;
     border-radius: 18px !important;
-    box-shadow: 0 2px 10px rgba(24, 34, 29, 0.04) !important;
+    box-shadow: 0 2px 8px rgba(24, 34, 29, 0.04) !important;
   }
   html[data-pclook="${LOOK_ID}"] .kpi-card small,
   html[data-pclook="${LOOK_ID}"] .stat-chip small {
-    color: #63736A !important;
+    color: #64746B !important;
     font-weight: 600 !important;
   }
   html[data-pclook="${LOOK_ID}"] .kpi-card b,
@@ -106,112 +146,174 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Module hub cards (clean minimal white + soft sage icon tile) */
+  /* 5. Hub Cards */
   html[data-pclook="${LOOK_ID}"] .pc-hub-card {
     background: #FFFFFF !important;
     background-image: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    border: 1px solid #DCE5DF !important;
+    border: 1px solid #D5E0D8 !important;
     border-radius: 18px !important;
-    box-shadow: 0 3px 12px rgba(24, 34, 29, 0.04) !important;
+    box-shadow: 0 2px 10px rgba(24, 34, 29, 0.04) !important;
     padding: 18px 14px !important;
   }
   html[data-pclook="${LOOK_ID}"] .pc-hub-card::after { display: none !important; }
   html[data-pclook="${LOOK_ID}"] .pc-hub-card:hover {
-    border-color: #7BA892 !important;
-    box-shadow: 0 10px 24px rgba(24, 34, 29, 0.08) !important;
+    border-color: #6FA38B !important;
+    box-shadow: 0 8px 22px rgba(24, 34, 29, 0.08) !important;
   }
   html[data-pclook="${LOOK_ID}"] .pc-hub-icon {
     background: #E8F0EB !important;
     background-image: none !important;
-    color: var(--theme-mid, #234134) !important;
-    border: 1px solid #D0DDD4 !important;
+    color: var(--theme-mid, #233D32) !important;
+    border: 1px solid #CEDCD3 !important;
     border-radius: 14px !important;
     box-shadow: none !important;
   }
   html[data-pclook="${LOOK_ID}"] .pc-hub-title {
-    color: #1C2B24 !important;
+    color: #18221D !important;
     font-weight: 600 !important;
   }
 
-  /* Chart widgets, banners & doc cards */
-  html[data-pclook="${LOOK_ID}"] .chart-card,
-  html[data-pclook="${LOOK_ID}"] .doc-card,
-  html[data-pclook="${LOOK_ID}"] .pc-uni-search-results {
-    background: #FFFFFF !important;
-    border: 1px solid #DCE5DF !important;
-    border-radius: 18px !important;
-    box-shadow: 0 2px 12px rgba(24, 34, 29, 0.04) !important;
-  }
-  html[data-pclook="${LOOK_ID}"] #admin-online-users-box {
-    background: #F4F9F6 !important;
-    border: 1px solid #BBD2C5 !important;
-    border-radius: 16px !important;
-  }
-  html[data-pclook="${LOOK_ID}"] .theme-filter-bar {
-    background: #EFF4F0 !important;
+  /* 6. Global Pill Buttons Across Every Feature */
+  html[data-pclook="${LOOK_ID}"] button:not(.pw-eye-btn):not(.ep-robot-btn):not(.sh-mob-notif-close):not(.sf-wa-icon-btn):not(.sf-wa-send-btn):not(.sf-msg-del):not(.sf-att-item):not(.theme-option),
+  html[data-pclook="${LOOK_ID}"] .btn-export,
+  html[data-pclook="${LOOK_ID}"] .share-btn {
+    border-radius: 999px !important;
+    background: var(--theme-mid, #243E33) !important;
     background-image: none !important;
-    border: 1px solid #D5E0D8 !important;
-    border-radius: 16px !important;
+    color: #FFFFFF !important;
+    border: 1px solid transparent !important;
+    box-shadow: 0 2px 6px rgba(24, 34, 29, 0.08) !important;
+    text-shadow: none !important;
+    font-weight: 600 !important;
+  }
+  html[data-pclook="${LOOK_ID}"] button.gray,
+  html[data-pclook="${LOOK_ID}"] button.btn-xs:not(.green):not(.red):not(.blue) {
+    background: #FFFFFF !important;
+    color: #1D2B24 !important;
+    border: 1px solid #CFDAD2 !important;
+    box-shadow: 0 1px 4px rgba(24, 34, 29, 0.05) !important;
+  }
+  html[data-pclook="${LOOK_ID}"] button.green,
+  html[data-pclook="${LOOK_ID}"] .share-btn.wa {
+    background: var(--theme-mid, #243E33) !important;
+    color: #FFFFFF !important;
+  }
+  html[data-pclook="${LOOK_ID}"] button.red {
+    background: #FDF2F2 !important;
+    color: #B91C1C !important;
+    border: 1px solid #FECACA !important;
+    box-shadow: none !important;
+  }
+  html[data-pclook="${LOOK_ID}"] button.blue {
+    background: #EFF6FF !important;
+    color: #1D4ED8 !important;
+    border: 1px solid #BFDBFE !important;
+    box-shadow: none !important;
   }
 
-  /* Pill tabs, inputs & progress bars */
-  html[data-pclook="${LOOK_ID}"] .tabs {
-    gap: 6px;
-    border-bottom: none !important;
-  }
+  /* 7. Pills, Badges, Tabs & Attendance Controls */
+  html[data-pclook="${LOOK_ID}"] .tabs { gap: 6px !important; border-bottom: none !important; }
   html[data-pclook="${LOOK_ID}"] .tabs .tab {
     background: #FFFFFF !important;
-    border: 1px solid #D5E0D8 !important;
+    border: 1px solid #CFDAD2 !important;
     border-radius: 999px !important;
-    color: #2B3B33 !important;
+    color: #24382F !important;
     padding: 7px 16px !important;
     font-weight: 600 !important;
   }
   html[data-pclook="${LOOK_ID}"] .tabs .tab.active {
-    background: var(--theme-mid, #233D32) !important;
+    background: var(--theme-mid, #243E33) !important;
     color: #FFFFFF !important;
     border-color: transparent !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .badge { border-radius: 999px !important; font-weight: 700 !important; }
+  html[data-pclook="${LOOK_ID}"] .badge.ok { background: #D7F3E3 !important; color: #166534 !important; border: 1px solid #A7E3C1 !important; }
+  html[data-pclook="${LOOK_ID}"] .badge.lock { background: #FEE2E2 !important; color: #991B1B !important; border: 1px solid #FECACA !important; }
+  html[data-pclook="${LOOK_ID}"] .badge.leave { background: #FEF3C7 !important; color: #92400E !important; border: 1px solid #FDE68A !important; }
+  html[data-pclook="${LOOK_ID}"] .badge.info { background: #E6EFE9 !important; color: #243E33 !important; border: 1px solid #CFDAD2 !important; }
+  html[data-pclook="${LOOK_ID}"] .att-btn { border-radius: 999px !important; }
+
+  /* 8. Filter Bars, Inputs, Selects & Search */
+  html[data-pclook="${LOOK_ID}"] .theme-filter-bar,
+  html[data-pclook="${LOOK_ID}"] .top-notice-banner,
+  html[data-pclook="${LOOK_ID}"] .msg.info {
+    background: #EBF1EC !important;
+    background-image: none !important;
+    border: 1px solid #CFDAD2 !important;
+    border-radius: 16px !important;
+    color: #1D2B24 !important;
   }
   html[data-pclook="${LOOK_ID}"] .custom-input,
   html[data-pclook="${LOOK_ID}"] .custom-select {
     background: #FFFFFF !important;
-    border: 1px solid #D2DDD6 !important;
+    border: 1px solid #CFDAD2 !important;
     border-radius: 14px !important;
     color: #18221D !important;
   }
   html[data-pclook="${LOOK_ID}"] input[placeholder*="Search"] {
     border-radius: 999px !important;
   }
-  html[data-pclook="${LOOK_ID}"] .bar-track {
-    background: #E5ECE7 !important;
-  }
-  html[data-pclook="${LOOK_ID}"] .bar-fill {
-    background: var(--theme-light, #5B9F80) !important;
-  }
 
-  /* Clean minimal tables */
-  html[data-pclook="${LOOK_ID}"] .table-wrap {
+  /* 9. Charts, Activity Cards, Doc Cards, Chat & Tables */
+  html[data-pclook="${LOOK_ID}"] .chart-card,
+  html[data-pclook="${LOOK_ID}"] .doc-card,
+  html[data-pclook="${LOOK_ID}"] .sf-cls-section,
+  html[data-pclook="${LOOK_ID}"] .sf-act-card,
+  html[data-pclook="${LOOK_ID}"] .pc-uni-search-results,
+  html[data-pclook="${LOOK_ID}"] .chat-window,
+  html[data-pclook="${LOOK_ID}"] .chat-sidebar {
+    background: #FFFFFF !important;
+    border: 1px solid #D5E0D8 !important;
+    border-radius: 20px !important;
+    box-shadow: 0 2px 10px rgba(24, 34, 29, 0.04) !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .sf-act-card,
+  html[data-pclook="${LOOK_ID}"] .chat-sidebar {
+    background: #F6F9F7 !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .sf-act-row,
+  html[data-pclook="${LOOK_ID}"] .chat-contact {
+    background: #FFFFFF !important;
     border: 1px solid #DCE5DF !important;
+    border-radius: 14px !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .chat-win-head {
+    background: var(--theme-dark, #465E54) !important;
+    border-bottom: 1px solid #CFDAD2 !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .chat-messages {
+    background: #EFF4F0 !important;
+  }
+  html[data-pclook="${LOOK_ID}"] #admin-online-users-box {
+    background: #F3F8F5 !important;
+    border: 1px solid #BDD2C5 !important;
+    border-radius: 16px !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .bar-track { background: #E4ECE6 !important; }
+  html[data-pclook="${LOOK_ID}"] .bar-fill { background: #5B9F80 !important; }
+
+  html[data-pclook="${LOOK_ID}"] .table-wrap {
+    border: 1px solid #D5E0D8 !important;
     border-radius: 16px !important;
     background: #FFFFFF !important;
+    overflow: hidden;
   }
   html[data-pclook="${LOOK_ID}"] table th {
     background: #F1F6F3 !important;
-    color: #233D32 !important;
-    border-color: #E2EAE5 !important;
+    color: #243E33 !important;
+    border-color: #E1EAE4 !important;
+    font-weight: 700 !important;
   }
   html[data-pclook="${LOOK_ID}"] table td {
     border-color: #E8EFEA !important;
-    color: #1D2B24 !important;
+    color: #18221D !important;
   }
-
-  /* Dropdown menus */
   html[data-pclook="${LOOK_ID}"] .pc-theme-menu {
     background: #FFFFFF !important;
-    border: 1px solid #D2DDD6 !important;
-    border-radius: 16px !important;
+    border: 1px solid #CFDAD2 !important;
+    border-radius: 18px !important;
     box-shadow: 0 14px 32px rgba(24, 34, 29, 0.14) !important;
   }
 }
