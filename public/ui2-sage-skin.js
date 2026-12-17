@@ -2,6 +2,13 @@
   try {
     const LOOK_ID = 'sage-clinical';
     const LOOK_LABEL = '🌿 Modern Sage Pill';
+    const ALL_LOOKS = [
+      { id: 'sage-clinical', name: '🌿 Modern Sage Pill' },
+      { id: 'real-glass', name: '💎 Real Crystal Glass' },
+      { id: 'liquid-chrome', name: '🪞 Liquid Chrome Gloss' },
+      { id: 'royal-velvet', name: '👑 Royal Smoked Glass' },
+      { id: 'aurora-pearl', name: '✨ Aurora Pearl Gloss' }
+    ];
     const mqDesktop = window.matchMedia('(min-width: 1024px)');
 
     if (!document.getElementById('ui2-sage-skin-css')) {
@@ -55,12 +62,13 @@
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar button,
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar select,
   html[data-pclook="${LOOK_ID}"] #sa-pc-topbar button,
-  html[data-pclook="${LOOK_ID}"] #sa-pc-topbar select {
+  html[data-pclook="${LOOK_ID}"] #sa-pc-topbar select,
+  html[data-pclook="${LOOK_ID}"] #ui2-sidebar-look {
     background: #FFFFFF !important;
     background-color: #FFFFFF !important;
     background-image: none !important;
     color: #1A2922 !important;
-    border: 1px solid rgba(24, 34, 29, 0.10) !important;
+    border: 1px solid rgba(24, 34, 29, 0.12) !important;
     border-radius: 999px !important;
     padding: 7px 14px !important;
     font-weight: 600 !important;
@@ -69,7 +77,8 @@
     text-shadow: none !important;
   }
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar select,
-  html[data-pclook="${LOOK_ID}"] #sa-pc-topbar select {
+  html[data-pclook="${LOOK_ID}"] #sa-pc-topbar select,
+  html[data-pclook="${LOOK_ID}"] #ui2-sidebar-look {
     padding-right: 28px !important;
   }
   html[data-pclook="${LOOK_ID}"] #admin-pc-topbar button.green,
@@ -77,6 +86,11 @@
     background: var(--theme-mid, #243E33) !important;
     color: #FFFFFF !important;
     border-color: transparent !important;
+  }
+  .ui2-sidebar-look-wrap {
+    margin-top: 8px;
+    display: flex;
+    justify-content: center;
   }
 
   /* 2. Teacher & Parent Sidebar Rail (matches sage topbar) */
@@ -316,6 +330,28 @@
     border-radius: 18px !important;
     box-shadow: 0 14px 32px rgba(24, 34, 29, 0.14) !important;
   }
+
+  /* 10. Parent Portal Child Cards, Fee Pills & Notices */
+  html[data-pclook="${LOOK_ID}"] #p-body .card div[onclick*="openStudentProfile"] {
+    background: #FFFFFF !important;
+    background-image: none !important;
+    border: 1px solid #D5E0D8 !important;
+    border-radius: 20px !important;
+    box-shadow: 0 2px 10px rgba(24, 34, 29, 0.04) !important;
+  }
+  html[data-pclook="${LOOK_ID}"] #p-body .card div[onclick*="openStudentProfile"] > div:last-child {
+    background: var(--theme-mid, #243E33) !important;
+    background-image: none !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .top-notice-msg {
+    background: #FFFFFF !important;
+    border: 1px solid #D5E0D8 !important;
+    border-radius: 14px !important;
+  }
+  html[data-pclook="${LOOK_ID}"] .month-fee-pill {
+    border-radius: 14px !important;
+  }
+}
 }
 `;
       document.head.appendChild(st);
@@ -326,18 +362,32 @@
       return 'sh_pc_look_' + slug;
     }
 
+    function setLookValue(val) {
+      const v = val || LOOK_ID;
+      if (typeof window.applyPcHubLook === 'function') window.applyPcHubLook(v);
+      else {
+        document.documentElement.setAttribute('data-pclook', v);
+        localStorage.setItem(getLookKey(), v);
+      }
+      document.querySelectorAll('#admin-pc-topbar select, #sa-pc-topbar select, #ui2-sidebar-look').forEach(s => { s.value = v; });
+    }
+
     function syncLookDropdownAndDefault() {
       if (!mqDesktop.matches) return;
       const key = getLookKey();
-      const saved = localStorage.getItem(key);
-      if (!saved) {
-        if (typeof window.applyPcHubLook === 'function') window.applyPcHubLook(LOOK_ID);
-        else {
-          document.documentElement.setAttribute('data-pclook', LOOK_ID);
-          localStorage.setItem(key, LOOK_ID);
-        }
+      const oneTimeKey = 'ui2_sage_defaulted_v1';
+      if (!localStorage.getItem(oneTimeKey)) {
+        localStorage.setItem(oneTimeKey, '1');
+        setLookValue(LOOK_ID);
       }
+      const saved = localStorage.getItem(key);
+      if (!saved) setLookValue(LOOK_ID);
       const curLook = localStorage.getItem(key) || document.documentElement.getAttribute('data-pclook') || LOOK_ID;
+      if (document.documentElement.getAttribute('data-pclook') !== curLook) {
+        document.documentElement.setAttribute('data-pclook', curLook);
+      }
+
+      // 1) Admin & SuperAdmin topbar selects
       document.querySelectorAll('#admin-pc-topbar select, #sa-pc-topbar select').forEach(sel => {
         if (!Array.from(sel.options).some(o => o.value === LOOK_ID)) {
           const opt = document.createElement('option');
@@ -349,6 +399,22 @@
           sel.value = curLook;
         }
       });
+
+      // 2) Teacher & Parent sidebar look selector
+      const sbHdr = document.querySelector('.sidebar .sidebar-header');
+      if (sbHdr && !document.getElementById('ui2-sidebar-look')) {
+        const wrap = document.createElement('div');
+        wrap.className = 'ui2-sidebar-look-wrap';
+        const sel = document.createElement('select');
+        sel.id = 'ui2-sidebar-look';
+        sel.className = 'custom-select m0';
+        sel.style.width = 'auto';
+        sel.innerHTML = ALL_LOOKS.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+        sel.value = curLook;
+        sel.onchange = e => setLookValue(e.target.value);
+        wrap.appendChild(sel);
+        sbHdr.appendChild(wrap);
+      }
     }
 
     const appEl = document.getElementById('app');
