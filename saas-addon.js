@@ -59,6 +59,19 @@ ME_SA: { country: 'ME', currency: 'SAR', id_label: 'Iqama / National ID', login_
   function addMonthsSafe(baseStr, months) { const [y, m, d] = String(baseStr).slice(0, 10).split('-').map(Number), dt = new Date(Date.UTC(y, (m - 1) + months, 1)), maxD = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(); dt.setUTCDate(Math.min(d || 1, maxD)); return dt.toISOString().slice(0, 10); }
   function calcNextDueDate(curDue, planStatus, cycle) { const todayStr = new Date().toISOString().slice(0, 10), cur = String(curDue || '').slice(0, 10), keep = (planStatus === 'paid' || planStatus === 'active') && cur && cur > todayStr; return addMonthsSafe(keep ? cur : todayStr, cycleMonths(cycle)); }
   function cycleLabel(c) { return c === '5years' ? '5-Year Plan' : (c === 'yearly' ? '1-Year Plan' : (c === '6months' ? '6-Month Plan' : `${MONTHS[new Date().getMonth()]}`)); }
+  function calcDiscountedCycle(base1M, c, disc) {
+    const p = Number(base1M) || 4000, d = disc || DEFAULT_CONFIG.discounts;
+    if (d.mode === 'percent') {
+      if (c === '5years') return Math.max(0, Math.round(p * 60 * (1 - (Number(d.five_year_pct) || 0) / 100)));
+      if (c === 'yearly') return Math.max(0, Math.round(p * 12 * (1 - (Number(d.yearly_pct) || 0) / 100)));
+      if (c === '6months') return Math.max(0, Math.round(p * 6 * (1 - (Number(d.six_month_pct) || 0) / 100)));
+      return p;
+    }
+    if (c === '5years') return Math.max(0, Math.round(p * Math.max(1, 60 - (Number(d.five_year_val) ?? 10))));
+    if (c === 'yearly') return Math.max(0, Math.round(p * Math.max(1, 12 - (Number(d.yearly_val) ?? 1))));
+    if (c === '6months') return Math.max(0, Math.round(p * Math.max(1, 6 - (Number(d.six_month_val) || 0))));
+    return p;
+  }
   function calcPriceForCycle(pInfo, c) { const p = Number(pInfo?.price) || 4000; if (c === '5years') return Number(pInfo?.five_year_price) || p * 50; if (c === 'yearly') return Number(pInfo?.yearly_price) || p * 11; if (c === '6months') return Number(pInfo?.six_month_price) || p * 6; return p; }
   function daysDiffFromToday(dateStr) { const d = String(dateStr || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 9999; const t = new Date().toISOString().slice(0, 10); return Math.round((new Date(d + 'T00:00:00Z') - new Date(t + 'T00:00:00Z')) / 86400000); }
 
@@ -158,9 +171,9 @@ ME_SA: { country: 'ME', currency: 'SAR', id_label: 'Iqama / National ID', login_
   }
 
   function normalizePaymentMethod(m) { if (Array.isArray(m.fields)) return m; const f = []; if (m.account_value) f.push({ label: m.account_label || 'Account', value: m.account_value }); if (m.extra_note) f.push({ label: 'Details', value: m.extra_note }); return { ...m, fields: f }; }
-  function buildDefaultTiers(p) {
+  function buildDefaultTiers(p, disc) {
     const base = Number(p?.price) || 4000, sf = Number(p?.setup_fee) || 0;
-    const mk = (id, name, maxS, mul) => { const pr = Math.round(base * mul); return { id, name, max_students: maxS, setup_fee: sf, price: pr, six_month_price: pr * 6, yearly_price: pr * 11, five_year_price: pr * 50, polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' }; };
+    const mk = (id, name, maxS, mul) => { const pr = Math.round(base * mul); return { id, name, max_students: maxS, setup_fee: sf, price: pr, six_month_price: calcDiscountedCycle(pr, '6months', disc), yearly_price: calcDiscountedCycle(pr, 'yearly', disc), five_year_price: calcDiscountedCycle(pr, '5years', disc), polar_url: '', polar_6m_url: '', polar_yearly_url: '', paddle_url: '', paddle_6m_url: '', paddle_yearly_url: '' }; };
     return [mk('t1', 'Starter (Up to 250)', 250, 1), mk('t2', 'Growth (Up to 600)', 600, 1.6), mk('t3', 'Campus (Up to 1500)', 1500, 2.5), mk('t4', 'Unlimited Campus', 0, 3.5)];
   }
   function resolveTierObj(cfg, sysKey, tierId = '') {
@@ -168,7 +181,7 @@ ME_SA: { country: 'ME', currency: 'SAR', id_label: 'Iqama / National ID', login_
     const t = (tierId ? tiers.find(x => x.id === tierId) : null) || tiers[0] || p;
     return { p, tiers, tier: { ...p, ...t, currency: p.currency, country: p.country, checkout_mode: p.checkout_mode } };
   }
-  async function getConfig() { await ensureSaasMaster(); const r = await masterDb.execute({ sql: "SELECT value FROM saas_config WHERE key='main'" }); const baseCfg = JSON.parse(JSON.stringify(DEFAULT_CONFIG)); try { const s = r.rows.length ? JSON.parse(r.rows[0].value || '{}') : {}, mp = {}; for (const [k, d] of Object.entries(DEFAULT_CONFIG.pricing)) { const merged = { ...d, ...(s.pricing?.[k] || {}) }; if (!Array.isArray(merged.tiers) || !merged.tiers.length) merged.tiers = buildDefaultTiers(merged); mp[k] = merged; } const rp = Array.isArray(s.custom_payments) ? s.custom_payments : baseCfg.custom_payments; return { ...baseCfg, ...s, custom_payments: rp.map(normalizePaymentMethod), pricing: mp }; } catch (e) { for (const k of Object.keys(baseCfg.pricing)) baseCfg.pricing[k].tiers = buildDefaultTiers(baseCfg.pricing[k]); return baseCfg; } }
+  async function getConfig() { await ensureSaasMaster(); const r = await masterDb.execute({ sql: "SELECT value FROM saas_config WHERE key='main'" }); const baseCfg = JSON.parse(JSON.stringify(DEFAULT_CONFIG)); try { const s = r.rows.length ? JSON.parse(r.rows[0].value || '{}') : {}, mp = {}; for (const [k, d] of Object.entries(DEFAULT_CONFIG.pricing)) { const merged = { ...d, ...(s.pricing?.[k] || {}) }; if (!Array.isArray(merged.tiers) || !merged.tiers.length) merged.tiers = buildDefaultTiers(merged, s.discounts || baseCfg.discounts); mp[k] = merged; } const rp = Array.isArray(s.custom_payments) ? s.custom_payments : baseCfg.custom_payments; return { ...baseCfg, ...s, custom_payments: rp.map(normalizePaymentMethod), pricing: mp }; } catch (e) { for (const k of Object.keys(baseCfg.pricing)) baseCfg.pricing[k].tiers = buildDefaultTiers(baseCfg.pricing[k], baseCfg.discounts); return baseCfg; } }
   async function saveConfig(cfg) { await ensureSaasMaster(); await masterDb.execute({ sql: "INSERT OR REPLACE INTO saas_config(key,value) VALUES('main',?)", args: [JSON.stringify(cfg)] }); }
   async function getKv(k, fb = '') { await ensureSaasMaster(); const r = await masterDb.execute({ sql: 'SELECT value FROM saas_config WHERE key=?', args: [k] }); return r.rows.length ? r.rows[0].value : fb; }
   async function setKv(k, v) { await ensureSaasMaster(); await masterDb.execute({ sql: 'INSERT OR REPLACE INTO saas_config(key,value) VALUES(?,?)', args: [k, String(v)] }); }
