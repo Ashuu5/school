@@ -7,8 +7,7 @@ const OFFICIAL_LOCK_TEXT='🔒 This School Portal is temporarily suspended by Sc
 const formatOfficialLockMsg=m=>/school portal is locked by super admin/i.test(String(m||''))?OFFICIAL_LOCK_TEXT:String(m||'');
 
 
-
-const PC_HUB_LOOKS=[{id:'real-glass',name:'💎 Real Crystal Glass'},{id:'pro-dark-erp',name:'🖤 Dark Pro ERP (Executive)'},{id:'pro-light-bento',name:'☀️ White SaaS Bento ERP'},{id:'mac-dock',name:'🛸 2040 Bottom Floating Dock'}];
+const PC_HUB_LOOKS=[{id:'real-glass',name:'💎 Real Crystal Glass'},{id:'pro-dark-erp',name:'🖤 Dark Pro ERP (Executive)'},{id:'pro-light-bento',name:'☀️ White SaaS Bento ERP'},{id:'mac-dock',name:'🛸 Floating Capsule Dock'},{id:'pill-capsule',name:'💊 Capsule Pills Hub'}];
 
 const RESULT_DESIGNS=[{id:'classic-royal',name:'👑 1. Royal Academic'},{id:'modern-dashboard',name:'📊 2. Modern Scoreboard Card'},{id:'board-transcript',name:'📜 3. Official Board Transcript'},{id:'certificate-ribbon',name:'🏆 4. Gold Certificate Award'},{id:'minimal-grid',name:'📄 5. Executive Swiss Minimal'}];
 const VOUCHER_DESIGNS=[{id:'classic-official',name:'🧾 1. Classic Official'},{id:'modern-invoice',name:'💎 2. Modern Split Invoice'},{id:'strip-express',name:'⚡ 3. Express Compact Slip'},{id:'gold-challan',name:'🏆 4. Gold Framed Challan'},{id:'corporate-clean',name:'📄 5. Corporate Monochrome'}];
