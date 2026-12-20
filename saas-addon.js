@@ -11,7 +11,12 @@ module.exports = function registerSaasAddon(app, deps) {
   function decPwd(e) { if (!e || !String(e).includes(':')) return ''; try { const [ivH, dH, tH] = String(e).split(':'), d = crypto.createDecipheriv('aes-256-gcm', VAULT_KEY, Buffer.from(ivH, 'hex')); d.setAuthTag(Buffer.from(tH, 'hex')); return d.update(dH, 'hex', 'utf8') + d.final('utf8'); } catch (err) { return ''; } }
 
   const DEFAULT_CONFIG = {
+
     platform_url: process.env.APP_BASE_URL || '', free_trial_enabled: false, discounts: { six_month_pct: 0, yearly_pct: 8.33, five_year_pct: 16.67 }, trial_hours: 24, demo_minutes: 60, auto_lock_expired: true, strict_country_pricing: true, trial_delete_after_days: 3, log_retention_days: 30,
+
+    platform_url: process.env.APP_BASE_URL || '', free_trial_enabled: false, trial_hours: 24, demo_minutes: 60, auto_lock_expired: true, strict_country_pricing: true, trial_delete_after_days: 3, log_retention_days: 30,
+    promo_banner: { enabled: false, title: '', subtitle: '', cta_text: '💎 Grab Offer', pc_image: '', mobile_image: '' },
+
     polar_webhook_secret: process.env.POLAR_WEBHOOK_SECRET || '', paddle_webhook_secret: process.env.PADDLE_WEBHOOK_SECRET || '',
     custom_payments: [
       { id: 'pk_ep', scope: 'PK', gateway: 'easypaisa', type: 'manual', title: 'EasyPaisa', checkout_url: '', enabled: true, fields: [{ label: 'Mobile Number', value: '03165090716' }, { label: 'Account Title', value: 'SchoolField' }] },
@@ -778,7 +783,7 @@ res.setHeader('Cache-Control', 'no-store');
         schoolMeta = { slug: schoolRow.slug, logo_hash, ref_code: schoolRow.ref_code || '', name: schoolRow.name, status: schoolRow.status, plan_status: schoolRow.plan_status || 'active', plan_cycle: schoolRow.plan_cycle || 'monthly', trial_ends_at: schoolRow.trial_ends_at || '', apk_status: schoolRow.apk_status || 'none', country: row.country || schoolRow.country || 'PK', system_type: row.system_type || schoolRow.system_type || 'PK_BOARDS', currency: row.currency || schoolRow.currency || 'Rs.', id_label: row.id_label || 'Parent CNIC', login_key_type: row.login_key_type || 'cnic', attendance_mode: row.attendance_mode || 'daily', period_count: Number(row.period_count) || 8, result_template: row.result_template || 'classic-royal', voucher_template: row.voucher_template || 'classic-official', stamp_image: row.stamp_image || '', signature_image: row.signature_image || '', pc_hub_look: row.pc_hub_look || 'real-glass', exams: exams.length ? exams : (SYSTEM_TEMPLATES[row.system_type || 'PK_BOARDS']?.exams || []), weekend_days: row.weekend_days || 'Sunday' };
       }
       const [mediaRows, activeCountRes] = await Promise.all([masterDb.execute('SELECT * FROM saas_media ORDER BY id DESC LIMIT 30').catch(() => ({ rows: [] })), masterDb.execute("SELECT COUNT(*) c FROM super_schools WHERE slug!='demo' AND status='active'").catch(() => ({ rows: [{ c: 1 }] }))]);
-      res.json({ app_version: APP_VERSION, brandLogo, platform_url: resolvePlatformUrl(req, cfg), free_trial_enabled: !!cfg.free_trial_enabled, trial_hours: cfg.trial_hours || 24, demo_minutes: cfg.demo_minutes || 60, pricing: cfg.pricing, activeSchoolsCount: Number(activeCountRes.rows[0]?.c || 1), media: mediaRows.rows, templates: Object.fromEntries(Object.entries(SYSTEM_TEMPLATES).map(([k, v]) => [k, { country: v.country, currency: v.currency, id_label: v.id_label, login_key_type: v.login_key_type, attendance_mode: v.attendance_mode, classes: v.classes, exams: v.exams, grading: v.grading }])), schoolMeta });
+      res.json({ app_version: APP_VERSION, brandLogo, platform_url: resolvePlatformUrl(req, cfg), promo_banner: cfg.promo_banner?.enabled ? cfg.promo_banner : null, free_trial_enabled: !!cfg.free_trial_enabled, trial_hours: cfg.trial_hours || 24, demo_minutes: cfg.demo_minutes || 60, pricing: cfg.pricing, activeSchoolsCount: Number(activeCountRes.rows[0]?.c || 1), media: mediaRows.rows, templates: Object.fromEntries(Object.entries(SYSTEM_TEMPLATES).map(([k, v]) => [k, { country: v.country, currency: v.currency, id_label: v.id_label, login_key_type: v.login_key_type, attendance_mode: v.attendance_mode, classes: v.classes, exams: v.exams, grading: v.grading }])), schoolMeta });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -1316,6 +1321,19 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
       res.json({ ok: 1, message: `Started APK rebuild for ${count} school(s)!` });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+app.post('/api/saas/sales-apply', async (req, res) => {
+    if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests. Wait 15 minutes.' });
+    try {
+      await ensureSaasMaster();
+      const { name, whatsapp, email = '', city_country = '', experience = '' } = req.body || {};
+      const cleanName = String(name || '').trim(), wa = normalizeWhatsapp(whatsapp), cleanCity = String(city_country || '').trim(), cleanEmail = String(email || '').trim(), cleanExp = String(experience || '').trim();
+      if (!cleanName || !wa.ok || !cleanCity) return res.status(400).json({ error: 'Name, valid WhatsApp (with country code) & City/Country are required!' });
+      await masterDb.execute({ sql: 'INSERT INTO saas_leads(lead_type,name,school_name,school_slug,whatsapp,country,system_type,email,created_at) VALUES(?,?,?,?,?,?,?,?,?)', args: ['sales_partner', cleanName, cleanCity, cleanExp.slice(0, 120), wa.value, cleanCity, 'Sales Partner Application', cleanEmail, new Date().toISOString()] });
+      if (sendOwnerEmail) sendOwnerEmail(`🤝 New Sales Partner Application: ${cleanName}`, `<p><b>Name:</b> ${cleanName}<br><b>WhatsApp:</b> <b>${wa.value}</b><br><b>Email:</b> ${cleanEmail || '-'}<br><b>City/Country:</b> ${cleanCity}<br><b>Experience / Note:</b><br>${cleanExp || '-'}</p>`).catch(() => {});
+      sendWebPushToTargets("role='SuperAdmin'", [], `🤝 Sales Partner Request: ${cleanName}`, `${wa.value} • ${cleanCity}`, '/').catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 
   app.post('/api/saas/demo-login', async (req, res) => {
     if (!(await checkRateLimit(getClientIp(req)))) return res.status(429).json({ error: 'Too many requests.' });
@@ -1630,7 +1648,7 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
 
   app.post('/api/saas/superadmin/demo-reset', auth(['SuperAdmin']), async (req, res) => { try { await resetDemoData((await getOrCreateDemoSchool(false)).demoDb); res.json({ ok: 1, message: 'Demo Reset!' }); } catch (e) { res.status(500).json({ error: e.message }); } });
   app.get('/api/saas/superadmin/config', auth(['SuperAdmin']), async (req, res) => { try { res.json(await getConfig()); } catch (e) { res.status(500).json({ error: e.message }); } });
-  app.put('/api/saas/superadmin/config', auth(['SuperAdmin']), async (req, res) => { try { const updated = { ...(await getConfig()), ...req.body }; await saveConfig(updated); res.json({ ok: 1, config: updated }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.put('/api/saas/superadmin/config', auth(['SuperAdmin']), async (req, res) => { try { const pb = req.body?.promo_banner; if (pb && ((!isSafeImageDataUrl(pb.pc_image)) || (!isSafeImageDataUrl(pb.mobile_image)))) return res.status(400).json({ error: 'Invalid banner image (max 3MB PNG/JPG/WEBP)' }); const updated = { ...(await getConfig()), ...req.body }; await saveConfig(updated); res.json({ ok: 1, config: updated }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
   app.post('/api/saas/superadmin/payments/:id/approve', auth(['SuperAdmin']), async (req, res) => {
     try {
