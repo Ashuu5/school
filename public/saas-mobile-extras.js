@@ -290,7 +290,7 @@ function enhanceStudentFeeHistoryTables(){
       const m=tds[mIdx]?.textContent?.trim()||'',y=tds[yIdx]?.textContent?.trim()||'',cl=cIdx>=0?(tds[cIdx]?.textContent?.trim()||''):'';
       const key=`${m}||${y}||${cl}`;
       if(!groups.has(key))groups.set(key,{m,y,cl,rows:[]});
-      const amtTxt=tds[aIdx]?.textContent?.trim()||'0',amt=parseFloat(amtTxt.replace(/^[^\d]+/,'').replace(/,/g,'').replace(/[^0-9.]/g,''))||0;
+      const amtTxt=tds[aIdx]?.textContent?.trim()||'0',amt=parseFloat(amtTxt.replace(/[^0-9.]/g,''))||0;
       const dt=tds[dIdx]?.textContent?.trim()||'-',by=bIdx>=0?(tds[bIdx]?.textContent?.trim()||'-'):'-';
       const rcBtn=tr.querySelector('button[onclick*="Receipt"],button:not(.red)'),delBtn=tr.querySelector('button.red,button[onclick*="Del"],button[onclick*="delete"]');
       groups.get(key).rows.push({tr,amt,amtTxt,dt,by,rcBtn,delBtn});
