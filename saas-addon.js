@@ -1647,7 +1647,7 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
       const todayStr = new Date().toISOString().slice(0, 10), cycle = pr.billing_cycle || 'monthly', nextDue = calcNextDueDate(sc.next_due_date, sc.plan_status, cycle);
       await masterDb.execute({ sql: "UPDATE payment_requests SET status='approved', reviewed_at=? WHERE id=?", args: [new Date().toISOString(), pr.id] });
       await masterDb.execute({ sql: "UPDATE super_schools SET status='active', plan_status='paid', plan_cycle=?, last_paid_date=?, next_due_date=? WHERE id=?", args: [cycle, todayStr, nextDue, sc.id] });
-      await masterDb.execute({ sql: "INSERT INTO await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,sales_code,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, sc.sales_code || '', cycleLabel(cycle), String(new Date().getFullYear()), pr.amount || sc.monthly_fee || 0, todayStr, pr.method, `Trx: ${pr.trx_id}`, nextDue, 'active', new Date().toISOString()] });
+      await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,sales_code,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, sc.sales_code || '', cycleLabel(cycle), String(new Date().getFullYear()), pr.amount || sc.monthly_fee || 0, todayStr, pr.method, `Trx: ${pr.trx_id}`, nextDue, 'active', new Date().toISOString()] });
       sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], `✅ Plan Approved (${cycle})`, `Valid until ${nextDue}`, `/?school=${sc.slug}`).catch(() => {});
       const apkMsg = await ensureApkIfMissingOnRenew(sc, req);
       res.json({ ok: 1, message: `Approved (${cycle}) — Valid until ${nextDue}${apkMsg}` });
@@ -1707,5 +1707,4 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.post('/api/saas/superadmin/run-cleanup', auth(['SuperAdmin']), async (req, res) => { try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
-};
 };
