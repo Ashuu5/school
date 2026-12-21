@@ -157,12 +157,15 @@ function showPersistentNotif(idKey,icon,title,body,onOpen,notifImgUrl=''){
   let stack=document.getElementById('sh-notif-stack');
   if(!stack){stack=document.createElement('div');stack.id='sh-notif-stack';stack.className='no-print';document.body.appendChild(stack);}
   const ex=stack.querySelector(`[data-nkey="${idKey}"]`);if(ex)ex.remove();
+  const isSup=String(idKey||'').startsWith('sup_')||String(idKey||'').startsWith('sa_')||sess?.role==='SuperAdmin'||!sess?.school||sess.school==='default';
+  const vq=window._saasState?.schoolMeta?.logo_hash?`?v=${encodeURIComponent(window._saasState.schoolMeta.logo_hash)}`:'';
+  const imgSrc=notifImgUrl||(isSup?'/icon-192.png':`/api/saas/pwa-icon/${encodeURIComponent(sess.school)}/192.png${vq}`);
   const el=document.createElement('div');el.className='sh-mob-notif';el.dataset.nkey=idKey;
-  el.innerHTML=`<div style="font-size:22px;line-height:1;">${icon}</div><div style="flex:1;cursor:pointer;"><b style="font-size:13px;color:#F5DF98;display:block;">${esc(title)}</b><div style="font-size:12px;color:#E2E8F0;margin-top:2px;">${esc(body)}</div></div><button type="button" class="sh-mob-notif-close" onclick="this.parentElement.remove()">✕</button>`;
+  el.innerHTML=`<img src="${esc(imgSrc)}" style="width:34px;height:34px;border-radius:9px;background:#fff;padding:2px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'"><div style="flex:1;cursor:pointer;"><b style="font-size:13px;color:#F5DF98;display:block;">${esc(title)}</b><div style="font-size:12px;color:#E2E8F0;margin-top:2px;">${esc(body)}</div></div><button type="button" class="sh-mob-notif-close" onclick="this.parentElement.remove()">✕</button>`;
   if(onOpen)el.children[1].onclick=()=>{el.remove();onOpen();};
   stack.appendChild(el);
   try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){}
-  playAlertTone();showOsNotification(`${icon} ${title}`,body,idKey,notifImgUrl);
+  playAlertTone();showOsNotification(`${icon} ${title}`,body,idKey,imgSrc);
 }
 
 function getVisitorKey(){let k=localStorage.getItem('sh_visitor_key');if(!k){k='vis_'+Math.random().toString(36).slice(2,10);localStorage.setItem('sh_visitor_key',k);}return k;}
@@ -434,11 +437,12 @@ async function pollPortalAlerts(){
       }
     };
     window._saasPaintOnlineAndExpiry(d);
-    if(p._ready){
-      if(d.latestChatId>p.latestChatId)showPersistentNotif('chat_'+d.latestChatId,'💬','New Chat Message',d.latestAlertText||'Unread message received',()=>sess.role==='Admin'?aTab('Chat'):sess.role==='Teacher'?tTab('Chat'):window._saasParentTab('Chat'));
-      if(d.latestCompId>p.latestCompId)showPersistentNotif('comp_'+d.latestCompId,'📢','New Complaint Update',d.latestCompText||'Open Complaints tab',()=>sess.role==='Admin'?aTab('Complaints'):window._saasParentTab('Complaints'));
-      if(d.latestSupportId>p.latestSupportId)showPersistentNotif('sup_'+d.latestSupportId,'🤖','SuperAdmin Support Reply','Click to open Support Assistant',()=>window._saasToggleRobotChat());
-      if(d.latestBroadcastId>p.latestBroadcastId)showPersistentNotif('brd_'+d.latestBroadcastId,'📣','New School Notice','Check Messages & Documents',null);
+   if(p._ready){
+      const scNm=window.schoolData?.name||'School Portal';
+      if(d.latestChatId>p.latestChatId)showPersistentNotif('chat_'+d.latestChatId,'💬',scNm+' — New Chat',d.latestAlertText||'Unread message received',()=>sess.role==='Admin'?aTab('Chat'):sess.role==='Teacher'?tTab('Chat'):window._saasParentTab('Chat'));
+      if(d.latestCompId>p.latestCompId)showPersistentNotif('comp_'+d.latestCompId,'📢',scNm+' — Complaint Update',d.latestCompText||'Open Complaints tab',()=>sess.role==='Admin'?aTab('Complaints'):window._saasParentTab('Complaints'));
+      if(d.latestSupportId>p.latestSupportId)showPersistentNotif('sup_'+d.latestSupportId,'🤖','SchoolField Support','New reply from SchoolField Support',()=>window._saasToggleRobotChat(),'/icon-192.png');
+      if(d.latestBroadcastId>p.latestBroadcastId)showPersistentNotif('brd_'+d.latestBroadcastId,'📣',scNm+' — School Notice','Check Messages & Documents',null);
     }
   }
   window._saasState.alerts={...d,_ready:true};

@@ -479,16 +479,16 @@ await masterDb.execute({ sql: "UPDATE super_schools SET name=?, phone=COALESCE(N
           sdb.execute({ sql: "SELECT id, title, message FROM school_messages WHERE target IN ('All','Parent') AND created_at>=? ORDER BY id DESC LIMIT 2", args: [cutoff] }).catch(() => ({ rows: [] })),
           sdb.execute({ sql: "SELECT id, student_name, subject, status, response FROM school_complaints WHERE parent_cnic=? AND COALESCE(parent_read,0)=0 ORDER BY id DESC LIMIT 3", args: [userKey] }).catch(() => ({ rows: [] }))
         ]);
-        ch.rows.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message || 'New media message', url: `/?school=${sc.slug}`, icon: scIcon }));
-        msgs.rows.forEach(m => alerts.push({ id: `pm_${m.id}`, title: `📣 ${m.title || 'School Notice'}`, body: m.message, url: `/?school=${sc.slug}`, icon: scIcon }));
-        cmps.rows.forEach(k => alerts.push({ id: `pk_${k.id}_${k.status}`, title: `📢 Complaint ${k.status}: ${k.student_name}`, body: k.response || k.subject, url: `/?school=${sc.slug}`, icon: scIcon }));
+        ch.rows.forEach(c => alerts.push({ id: `pc_${c.id}`, title: `💬 ${sc.name} • ${c.sender_name || 'Admin'}`, body: c.message || 'New media message', url: `/?school=${sc.slug}`, icon: scIcon }));
+        msgs.rows.forEach(m => alerts.push({ id: `pm_${m.id}`, title: `📣 ${sc.name} • ${m.title || 'Notice'}`, body: m.message, url: `/?school=${sc.slug}`, icon: scIcon }));
+        cmps.rows.forEach(k => alerts.push({ id: `pk_${k.id}_${k.status}`, title: `📢 ${sc.name} • Complaint ${k.status}: ${k.student_name}`, body: k.response || k.subject, url: `/?school=${sc.slug}`, icon: scIcon }));
       } else if (role === 'Teacher' && userKey) {
         const tc = (await sdb.execute({ sql: 'SELECT id FROM teachers WHERE id=? OR LOWER(email)=LOWER(?) LIMIT 1', args: [Number(userKey) || 0, userKey] }).catch(() => ({ rows: [] }))).rows[0];
         const msgs = (await sdb.execute({ sql: "SELECT id, title, message FROM school_messages WHERE target IN ('All','Teacher') AND created_at>=? ORDER BY id DESC LIMIT 2", args: [cutoff] }).catch(() => ({ rows: [] }))).rows;
-        msgs.forEach(m => alerts.push({ id: `tm_${m.id}`, title: `📣 ${m.title || 'School Notice'}`, body: m.message, url: `/?school=${sc.slug}`, icon: scIcon }));
+        msgs.forEach(m => alerts.push({ id: `tm_${m.id}`, title: `📣 ${sc.name} • ${m.title || 'Notice'}`, body: m.message, url: `/?school=${sc.slug}`, icon: scIcon }));
         if (tc) {
           const ch = (await sdb.execute({ sql: "SELECT id, sender_name, message FROM school_chats WHERE room_type='admin_teacher' AND teacher_id=? AND sender_role='Admin' AND is_read=0 ORDER BY id DESC LIMIT 3", args: [tc.id] }).catch(() => ({ rows: [] }))).rows;
-          ch.rows.forEach(c => alerts.push({ id: `tc_${c.id}`, title: `💬 ${c.sender_name || 'School Admin'}`, body: c.message || 'New media message', url: `/?school=${sc.slug}`, icon: scIcon }));
+          ch.rows.forEach(c => alerts.push({ id: `tc_${c.id}`, title: `💬 ${sc.name} • ${c.sender_name || 'Admin'}`, body: c.message || 'New media message', url: `/?school=${sc.slug}`, icon: scIcon }));
         }
       } else if (role === 'Admin') {
         const [ch, sup, cmps] = await Promise.all([
@@ -496,9 +496,9 @@ await masterDb.execute({ sql: "UPDATE super_schools SET name=?, phone=COALESCE(N
           masterDb.execute({ sql: "SELECT id, sender_name, message FROM saas_support_chats WHERE school_id=? AND sender_role='SuperAdmin' AND is_read=0 ORDER BY id DESC LIMIT 2", args: [sc.id] }).catch(() => ({ rows: [] })),
           sdb.execute("SELECT id, student_name, subject FROM school_complaints WHERE COALESCE(admin_read,0)=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] }))
         ]);
-        ch.rows.forEach(c => alerts.push({ id: `ac_${c.id}`, title: `💬 ${c.sender_name}`, body: c.message || 'New media message', url: `/?school=${sc.slug}`, icon: scIcon }));
+        ch.rows.forEach(c => alerts.push({ id: `ac_${c.id}`, title: `💬 ${sc.name} • ${c.sender_name}`, body: c.message || 'New media message', url: `/?school=${sc.slug}`, icon: scIcon }));
         sup.rows.forEach(s => alerts.push({ id: `as_${s.id}`, title: '🤖 SchoolField Support', body: s.message || 'New media message', url: `/?school=${sc.slug}`, icon: sfIcon }));
-        cmps.rows.forEach(k => alerts.push({ id: `ak_${k.id}`, title: `📢 New Complaint: ${k.student_name}`, body: k.subject, url: `/?school=${sc.slug}`, icon: scIcon }));
+        cmps.rows.forEach(k => alerts.push({ id: `ak_${k.id}`, title: `📢 ${sc.name} • Complaint: ${k.student_name}`, body: k.subject, url: `/?school=${sc.slug}`, icon: scIcon }));
       } else if (role === 'SuperAdmin') {
         const [sup, p1, p2] = await Promise.all([
           masterDb.execute("SELECT id, school_name, school_slug, sender_name, message FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0 ORDER BY id DESC LIMIT 3").catch(() => ({ rows: [] })),
@@ -954,12 +954,11 @@ res.setHeader('Cache-Control', 'no-store');
       await req.db.execute({ sql: 'INSERT INTO school_chats(room_type,parent_cnic,parent_name,teacher_id,teacher_name,sender_role,sender_name,message,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,?)', args: [room_type, parent_cnic, req.sess.role === 'Parent' ? sName : (req.body.parent_name || ''), tid, req.sess.role === 'Teacher' ? sName : (req.body.teacher_name || ''), req.sess.role, sName, msg, mType, mData, now] });
       const preview = msg || (mType === 'image' ? '📷 Image' : '🎤 Voice Message');
       await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${sName} (${req.sess.role})`, `💬 Chat Message (${room_type === 'admin_parent' ? 'Parent' : 'Teacher'}): "${preview.slice(0, 80)}"`, now] }).catch(() => {});
-      const scIcon = (req.school?.slug && req.school.slug !== 'default') ? `/api/saas/pwa-icon/${encodeURIComponent(req.school.slug)}/192.png` : '/icon-192.png';
-    if (req.sess.role === 'Admin') {
-      if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 Message from School Admin`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
-      if (room_type === 'admin_teacher' && tid) sendWebPushToTargets("role='Teacher' AND school_id=?", [req.sess.school_id], `💬 Message from School Admin`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
-    
-      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 Chat from ${sName}`, preview, `/?school=${req.school?.slug || ''}`).catch(() => {});
+      const scName = req.school?.name || 'School Portal', scIcon = (req.school?.slug && req.school.slug !== 'default') ? `/api/saas/pwa-icon/${encodeURIComponent(req.school.slug)}/192.png` : '/icon-192.png';
+      if (req.sess.role === 'Admin') {
+        if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 ${scName} (Admin)`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
+        if (room_type === 'admin_teacher' && tid) sendWebPushToTargets("role='Teacher' AND school_id=?", [req.sess.school_id], `💬 ${scName} (Admin)`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
+      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 ${sName} • ${scName}`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -1053,8 +1052,8 @@ app.post('/api/saas/chat/mark-all-read', auth(['Admin']), async (req, res) => {
       await masterDb.execute({ sql: 'INSERT INTO saas_support_chats(school_id,visitor_key,school_name,school_slug,sender_role,sender_name,message,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,?)', args: [sid, vk, sname, sslug, req.sess.role, req.sess.name || req.sess.user || req.sess.role, msg, mType, mData, new Date().toISOString()] });
       const preview = msg || (mType === 'image' ? '📷 Image' : '🎤 Voice Message');
       const scIcon = (sslug && sslug !== 'default' && sslug !== 'visitor') ? `/api/saas/pwa-icon/${encodeURIComponent(sslug)}/192.png` : '/icon-192.png';
-    if (req.sess.role === 'Admin') { if (sendOwnerEmail) sendOwnerEmail(`💬 Support Chat from ${sname} (${sslug})`, `<p><b>${req.sess.name || 'Admin'}</b>:<br>${preview}</p>`).catch(() => {}); sendWebPushToTargets("role='SuperAdmin'", [], `🤖 Support Chat: ${sname}`, preview, (sslug && sslug !== 'default') ? `/?school=${sslug}` : '/', scIcon).catch(() => {}); }
-    else if (sid > 0) sendWebPushToTargets("role='Admin' AND school_id=?", [sid], `🤖 Support Reply`, preview, `/?school=${sslug}`, '/icon-192.png').catch(() => {});
+      if (req.sess.role === 'Admin') { if (sendOwnerEmail) sendOwnerEmail(`💬 Support Chat from ${sname} (${sslug})`, `<p><b>${req.sess.name || 'Admin'}</b>:<br>${preview}</p>`).catch(() => {}); sendWebPushToTargets("role='SuperAdmin'", [], `🤖 ${sname}`, preview, (sslug && sslug !== 'default') ? `/?school=${sslug}` : '/', scIcon).catch(() => {}); }
+      else if (sid > 0) sendWebPushToTargets("role='Admin' AND school_id=?", [sid], `🤖 SchoolField Support`, preview, `/?school=${sslug}`, '/icon-192.png').catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
