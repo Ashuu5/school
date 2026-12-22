@@ -2192,10 +2192,7 @@ window._sfOpenSaveAsModal=(defName,blobPromise,mimeHint='application/octet-strea
   const extMatch=cleanDef.match(/(\.[a-z0-9]{1,6})$/i),ext=extMatch?extMatch[1]:'';
   const baseName=ext?cleanDef.slice(0,-ext.length):cleanDef;
   window._sfPendingSaveJob={blobPromise,ext,mimeHint};
-  const isApk=!!window.Android?.saveBase64File,hasPicker=typeof window.showSaveFilePicker==='function'&&!window.Android;
-  const locText=isApk
-    ?'Android Folder Picker khulega jahan aap apna folder select kar sakte hain.'
-    :(hasPicker?'Apni marzi ka folder choose karein ya Downloads/ mein save karein.':'Files / Drive folder choose karein ya direct Downloads/ mein save karein.');
+  const isApk=!!window.Android?.saveBase64File;
   const ov=document.createElement('div');
   ov.id='sf-saveas-overlay';
   ov.style.cssText='position:fixed;inset:0;z-index:2147483645;background:rgba(15,23,42,0.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
@@ -2205,12 +2202,9 @@ window._sfOpenSaveAsModal=(defName,blobPromise,mimeHint='application/octet-strea
       <button type="button" class="gray btn-xs" style="width:auto!important;margin:0!important;" onclick="window._sfCloseSaveAsModal()">✕</button>
     </div>
     <label style="font-size:12px;font-weight:700;color:#153324;display:block;margin-bottom:4px;">📝 File Name <span style="color:#dc2626;">*</span></label>
-    <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
+    <div style="display:flex;align-items:center;gap:6px;margin-bottom:14px;">
       <input id="sf-dl-fname" class="custom-input m0" style="flex:1;" value="${esc(baseName)}" placeholder="Apni marzi ka file name likhein...">
       ${ext?`<span class="badge info" style="padding:9px 11px;font-size:12px;font-weight:800;">${esc(ext.toUpperCase())}</span>`:''}
-    </div>
-    <div style="background:#FAF6EC;border:1px solid #E2D9C2;border-radius:12px;padding:9px 11px;font-size:11.5px;color:#475569;margin-bottom:12px;">
-      <b>📁 File Location:</b> ${esc(locText)}
     </div>
     <div style="display:flex;flex-direction:column;gap:8px;">
       <button type="button" class="green w-100" onclick="window._sfConfirmSaveDownload('smart')">📂 Choose Folder &amp; Export</button>
@@ -2221,6 +2215,25 @@ window._sfOpenSaveAsModal=(defName,blobPromise,mimeHint='application/octet-strea
   document.body.appendChild(ov);
   setTimeout(()=>{const i=document.getElementById('sf-dl-fname');if(i){i.focus();i.select();}},60);
 };
+async function sfFixExportHtmlBlob(blob,fname){
+  try{
+    const mt=String(blob?.type||'').toLowerCase(),isDoc=/\.doc$/i.test(fname)||mt.includes('msword'),isXls=/\.xls$/i.test(fname)||mt.includes('ms-excel');
+    if(!isDoc&&!isXls&&!mt.includes('text/html'))return blob;
+    let html=await blob.text();
+    html=html.replace(/&amp;(amp|lt|gt|quot|#39|#039);/gi,'&$1;');
+    if(isDoc){
+      let lg=window.schoolData?.logo||window._saasState?.schoolMeta?.logo||'';
+      if(lg&&lg.startsWith('/'))lg=location.origin+lg;
+      const fixCss='<style>h1,h2,h3{text-align:center!important;}table{width:100%!important;border-collapse:collapse!important;}th{white-space:nowrap!important;padding:6px 5px!important;font-size:11px!important;}td{padding:5px!important;font-size:11px!important;word-break:normal!important;overflow-wrap:normal!important;}</style>';
+      html=/<\/head>/i.test(html)?html.replace(/<\/head>/i,fixCss+'</head>'):(fixCss+html);
+      if(lg&&!/<img\b/i.test(html)){
+        const logoDiv=`<div style="text-align:center;margin:0 auto 8px;"><img src="${lg}" width="72" height="72" style="width:72px;height:72px;object-fit:contain;display:inline-block;"></div>`;
+        html=/<body[^>]*>/i.test(html)?html.replace(/<body[^>]*>/i,m=>m+logoDiv):(logoDiv+html);
+      }
+    }
+    return new Blob([html.startsWith('\uFEFF')?html:('\uFEFF'+html)],{type:blob.type||'application/msword'});
+  }catch(e){return blob;}
+}
 window._sfConfirmSaveDownload=async mode=>{
   const job=window._sfPendingSaveJob;if(!job)return;
   let raw=($('#sf-dl-fname')?.value||'').trim().replace(/[\\/:*?"<>|]/g,'_');
@@ -2228,7 +2241,9 @@ window._sfConfirmSaveDownload=async mode=>{
   let fname=raw;
   if(job.ext&&!fname.toLowerCase().endsWith(job.ext.toLowerCase()))fname+=job.ext;
   try{
-    const blob=await job.blobPromise,mime=blob.type||job.mimeHint||'application/octet-stream';
+    let blob=await job.blobPromise;
+    blob=await sfFixExportHtmlBlob(blob,fname);
+    const mime=blob.type||job.mimeHint||'application/octet-stream';
     if(window.Android?.saveBase64File){
       await new Promise((res,rej)=>{
         const fr=new FileReader();
@@ -2278,6 +2293,14 @@ function sfGetBlobFromHref(href){
 }
 if(!window._sfGlobalDlHooked){
   window._sfGlobalDlHooked=true;
+  if(typeof window.toast==='function'&&!window._sfToastWrapped){
+    window._sfToastWrapped=true;
+    const _origToast=window.toast;
+    window.toast=function(msg,tp){
+      if(Date.now()<(window._sfSuppressDlToastUntil||0)&&/download|export/i.test(String(msg||'')))return;
+      return _origToast.apply(this,arguments);
+    };
+  }
   const handleAnchorDl=a=>{
     if(window._sfBypassDlPrompt)return false;
     const fn=a.getAttribute('download')||a.download||'';
@@ -2285,7 +2308,11 @@ if(!window._sfGlobalDlHooked){
     if(!href||href.includes('/api/apk/')||/\.apk(\?|$)/i.test(href))return false;
     const isDl=!!fn||a.hasAttribute('download')||href.startsWith('blob:')||href.startsWith('data:')||href.includes('download=1');
     if(!isDl)return false;
-    const useName=fn||('SchoolField_'+Date.now());
+    const now=Date.now();
+    if(window._sfLastDlHref===href&&(now-(window._sfLastDlTs||0))<400)return true;
+    window._sfLastDlHref=href;window._sfLastDlTs=now;
+    window._sfSuppressDlToastUntil=now+900;
+    const useName=fn||('SchoolField_'+now);
     window._sfOpenSaveAsModal(useName,sfGetBlobFromHref(href));
     return true;
   };
@@ -2303,6 +2330,7 @@ if(!window._sfGlobalDlHooked){
   window.open=function(u){
     const su=String(u||'');
     if(!window._sfBypassDlPrompt&&(su.startsWith('blob:')||su.startsWith('data:')||su.includes('download=1'))&&!/\.apk(\?|$)/i.test(su)){
+      window._sfSuppressDlToastUntil=Date.now()+900;
       window._sfOpenSaveAsModal('SchoolField_'+Date.now(),sfGetBlobFromHref(su));
       return null;
     }
@@ -2311,7 +2339,7 @@ if(!window._sfGlobalDlHooked){
   document.addEventListener('click',e=>{
     if(window._sfBypassDlPrompt)return;
     const a=e.target?.closest?.('a[download],a[href^="blob:"],a[href^="data:"]');if(!a)return;
-    if(handleAnchorDl(a)){e.preventDefault();e.stopPropagation();}
+    if(handleAnchorDl(a)){e.preventDefault();e.stopImmediatePropagation();}
   },true);
 }
 let _mutBusy=false;
