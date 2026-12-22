@@ -423,7 +423,7 @@ async function pollPortalAlerts(){
     const hsb=document.getElementById('hub-badge-SaSupport');if(hsb){hsb.textContent=d.unreadSupport||'';hsb.style.display=d.unreadSupport?'inline-block':'none';}
     const hab=document.getElementById('hub-badge-SaApprovals');if(hab){hab.textContent=d.pendingApprovals||'';hab.style.display=d.pendingApprovals?'inline-block':'none';}
     if(p._ready){
-      if(d.latestSupportId>p.latestSupportId&&d.latestMsg){const scSl=d.latestMsg.school_slug,scImg=(scSl&&scSl!=='visitor'&&scSl!=='default')?`/api/saas/pwa-icon/${encodeURIComponent(scSl)}/192.png`:'/icon-192.png';showPersistentNotif('sa_sup_'+d.latestSupportId,'🤖',`Support Chat (${d.latestMsg.school_name})`,d.latestMsg.message,()=>saTab('SaasSupportChats'),scImg);}
+      if(d.latestSupportId>p.latestSupportId&&d.latestMsg){const lm=d.latestMsg,scSl=lm.school_slug,scImg=(scSl&&scSl!=='visitor'&&scSl!=='default')?`/api/saas/pwa-icon/${encodeURIComponent(scSl)}/192.png`:'/icon-192.png';showPersistentNotif('sa_sup_'+d.latestSupportId,'🤖',`Support Chat (${lm.school_name})`,lm.message,async()=>{await saTab('SaasSupportChats');window._saOpenSupThread(Number(lm.school_id)>0?'school':'visitor',Number(lm.school_id)||0,lm.visitor_key||'',lm.school_name||lm.sender_name||'Chat');},scImg);}
       if(d.latestSignupId>p.latestSignupId)showPersistentNotif('sa_sgn_'+d.latestSignupId,'🆕','New School Signup Approval',d.latestSignupText||'Click to verify & activate',()=>saTab('SaasOverview'));
       if(d.latestRenewalId>p.latestRenewalId)showPersistentNotif('sa_ren_'+d.latestRenewalId,'💳','New Subscription Renewal',d.latestRenewalText||'Click to review & approve',()=>saTab('SaasOverview'));
     }
@@ -434,6 +434,7 @@ async function pollPortalAlerts(){
     setB('hub-badge-Complaints',d.openCompCount,'inline-block');
     setB('adm-chat-menu-badge',d.unreadChats);
     setB('adm-comp-menu-badge',d.openCompCount);
+    setB('hub-badge-Notifications',d.unreadNotifications,'inline-block');
     setB('tch-chat-menu-badge',d.unreadChats);
     setB('par-chat-menu-badge',d.unreadChats);
     setB('par-comp-menu-badge',d.openCompCount);
@@ -451,7 +452,7 @@ async function pollPortalAlerts(){
     window._saasPaintOnlineAndExpiry(d);
    if(p._ready){
       const scNm=window.schoolData?.name||'School Portal';
-      if(d.latestChatId>p.latestChatId)showPersistentNotif('chat_'+d.latestChatId,'💬',scNm+' — New Chat',d.latestAlertText||'Unread message received',()=>sess.role==='Admin'?aTab('Chat'):sess.role==='Teacher'?tTab('Chat'):window._saasParentTab('Chat'));
+      if(d.latestChatId>p.latestChatId){const cm=d.latestChatMeta;showPersistentNotif('chat_'+d.latestChatId,'💬',scNm+' — New Chat',d.latestAlertText||'Unread message received',async()=>{if(sess.role==='Admin'){await aTab('Chat');if(cm)window._saasOpenChatRoom(cm.room_type,cm.parent_cnic||'',cm.parent_name||cm.sender_name||'',cm.teacher_id||null,cm.teacher_name||cm.sender_name||'');}else if(sess.role==='Teacher')tTab('Chat');else window._saasParentTab('Chat');});}
       if(d.latestCompId>p.latestCompId)showPersistentNotif('comp_'+d.latestCompId,'📢',scNm+' — Complaint Update',d.latestCompText||'Open Complaints tab',()=>sess.role==='Admin'?aTab('Complaints'):window._saasParentTab('Complaints'));
       if(d.latestSupportId>p.latestSupportId)showPersistentNotif('sup_'+d.latestSupportId,'🤖','SchoolField Support','New reply from SchoolField Support',()=>window._saasToggleRobotChat(),'/icon-192.png');
       if(d.latestBroadcastId>p.latestBroadcastId)showPersistentNotif('brd_'+d.latestBroadcastId,'📣',scNm+' — School Notice','Check Messages & Documents',null);
@@ -562,7 +563,7 @@ async function autoDownloadMonthlyNotifications(){
     setTimeout(()=>openModalBox('<h3 style="margin-top:0;">📥 1st of Month Notifications Backup Ready</h3><p style="font-size:13px;color:#334155;"><b>'+esc(logMonth)+' '+logYear+'</b> notifications have been automatically downloaded in <b>Excel (.XLS)</b>. Do you also want to download in <b>Word</b> or <b>Notepad</b>?</p><div style="display:flex;flex-direction:column;gap:8px;"><button type="button" class="btn-xs" onclick="window._saasExportAllNotifications(\'word\')">📄 Download Word (.DOC)</button><button type="button" class="btn-xs" onclick="window._saasExportAllNotifications(\'txt\')">📝 Download Notepad (.TXT)</button><button type="button" class="green btn-xs" onclick="window._saasExportAllNotifications(\'word\');setTimeout(()=>window._saasExportAllNotifications(\'txt\'),500)">⬇️ Download Both (Word + Notepad)</button><button type="button" class="gray btn-xs" onclick="this.closest(\'.modal-overlay\').remove()">Close</button></div>','430px'),600);
   }catch(e){}
 }const _origAdminPanelFn=window.adminPanel;
-if(typeof _origAdminPanelFn==='function'){window.adminPanel=async function(){await _origAdminPanelFn();enhanceAllPortalsSidebars();pollPortalAlerts();subscribePushInBackground(true);autoDownloadMonthlyNotifications();if(window.innerWidth>=993){const d=document.querySelector('[data-saas-dash-tab="1"]');if(d)aTab('Dashboard',d);}};}
+if(typeof _origAdminPanelFn==='function'){window.adminPanel=async function(){await _origAdminPanelFn();enhanceAllPortalsSidebars();pollPortalAlerts();subscribePushInBackground(true);autoDownloadMonthlyNotifications();const sp=new URLSearchParams(location.search),cr=sp.get('chat_room');if(cr){await aTab('Chat');window._saasOpenChatRoom(cr,sp.get('chat_cnic')||'', '',sp.get('chat_tid')?Number(sp.get('chat_tid')):null,'');}else if(window.innerWidth>=993){const d=document.querySelector('[data-saas-dash-tab="1"]');if(d)aTab('Dashboard',d);}};}
 if(typeof window.teacherPanel==='function'){const _otP=window.teacherPanel;window.teacherPanel=async function(){await _otP();enhanceAllPortalsSidebars();pollPortalAlerts();subscribePushInBackground(true);};}
 if(typeof window.parentPanel==='function'){const _opP=window.parentPanel;window.parentPanel=async function(){await _opP();enhanceAllPortalsSidebars();pollPortalAlerts();subscribePushInBackground(true);};}
 
@@ -759,7 +760,7 @@ async function renderAdminGraphicalDashboard(){
     allSidebar.forEach((el,idx)=>{
       if(el.dataset.saasDashTab==='1'||el.dataset.saasNotifBtn==='1'||el.textContent.includes('Search Students'))return;
       const raw=el.textContent.trim(),parts=raw.split(' '),icon=parts[0]||'📌',label=parts.slice(1).join(' ')||raw,cat=getHubCardCategory(raw);
-      const badgeHtml=raw.includes('Complaints')?`<span class="pc-hub-badge" id="hub-badge-Complaints" style="display:${an.openComplaints?'inline-block':'none'}">${an.openComplaints||''}</span>`:raw.includes('Parent & Staff Chat')?`<span class="pc-hub-badge" id="hub-badge-Chat" style="display:${al.unreadChats?'inline-block':'none'}">${al.unreadChats||''}</span>`:'';
+      const badgeHtml=raw.includes('Complaints')?`<span class="pc-hub-badge" id="hub-badge-Complaints" style="display:${an.openComplaints?'inline-block':'none'}">${an.openComplaints||''}</span>`:raw.includes('Parent & Staff Chat')?`<span class="pc-hub-badge" id="hub-badge-Chat" style="display:${al.unreadChats?'inline-block':'none'}">${al.unreadChats||''}</span>`:raw.includes('Notifications')?`<span class="pc-hub-badge" id="hub-badge-Notifications" style="display:${al.unreadNotifications?'inline-block':'none'}">${al.unreadNotifications||''}</span>`:'';
       cardsHtml+=`<div class="pc-hub-card" data-cat="${cat}" onclick="window._saasOpenHubCard(${idx})">${badgeHtml}<div class="pc-hub-icon">${esc(icon)}</div><div class="pc-hub-title">${esc(label)}</div></div>`;
     });
     b.innerHTML=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;"><h2 class="m0">🚀 School Command Hub & Analytics</h2><div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;justify-content:flex-end;min-width:260px;"><input class="custom-input m0" style="max-width:300px;" placeholder="🔍 Search Students or Teachers..." oninput="window._saasUniversalSearch(this.value)"><select class="custom-select m0" style="width:auto;min-width:170px;" onchange="window._saasFilterHubDropdown(this.value)"><option value="all">🧩 All Modules</option><option value="students">🎓 Students & Attendance</option><option value="teachers">👨‍🏫 Teachers & Salaries</option><option value="finance">💰 Fees & Accounts</option><option value="academics">📚 Classes, Subjects & Exams</option><option value="comm">💬 Chat, Complaints & Docs</option><option value="settings">⚙️ Settings & App</option></select></div></div><div id="pc-uni-search-res" class="pc-uni-search-results" style="display:none;"></div><div id="admin-expiry-banner"></div><div id="admin-online-users-box" class="doc-card" style="display:block;background:#EEF6F0;border-color:#16a34a;margin-bottom:14px;"><b>🟢 Online & Recent Parents / Teachers</b> <small style="color:#475569;">(Refreshing...)</small></div><div class="kpi-grid"><div class="kpi-card"><small>🎓 Students</small><b>${an.totalStudents}</b><small>${an.lockedCount} Locked</small></div><div class="kpi-card"><small>👨‍🏫 Teachers</small><b>${an.totalTeachers}</b><small>Att: ${esc(getActiveAttMode().toUpperCase())}</small></div><div class="kpi-card"><small>💵 ${esc(fm.month)} Fees</small><b style="color:#16a34a;">${esc(cur)} ${fm.totalCollected.toLocaleString()}</b><small>${fm.paidStudents} Paid / ${fm.unpaidStudents} Due</small></div><div class="kpi-card"><small>💰 Salaries Paid</small><b style="color:#d97706;">${esc(cur)} ${fm.salariesPaid.toLocaleString()}</b><small>Open Complaints: ${an.openComplaints}</small></div></div><h3 style="margin:6px 0 12px;">🧩 School Modules</h3><div class="pc-hub-grid" id="pc-hub-grid">${cardsHtml}</div><div class="chart-grid"><div class="chart-card"><h3 style="margin-top:0;">🗓️ Today's Attendance</h3><div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="${r}" fill="none" stroke="#EAE0C8" stroke-width="13"/><circle cx="55" cy="55" r="${r}" fill="none" stroke="var(--theme-mid)" stroke-width="13" stroke-dasharray="${pDash} ${c}" transform="rotate(-90 55 55)" stroke-linecap="round"/><text x="55" y="60" text-anchor="middle" font-size="18" font-weight="800" fill="var(--theme-text)">${attPct}%</text></svg><div style="flex:1;min-width:130px;font-size:13px;"><div style="margin-bottom:5px;"><span class="badge ok">✅ Present: ${att.present}</span></div><div style="margin-bottom:5px;"><span class="badge lock">❌ Absent: ${att.absent}</span></div><div><span class="badge leave">🟡 Leave: ${att.leave}</span></div></div></div><div style="margin-top:12px;"><div class="bar-row-head"><span>💵 Fee Collection (${esc(fm.month)})</span><span>${feePct}%</span></div><div class="bar-track"><div class="bar-fill" style="width:${feePct}%;background:linear-gradient(90deg,#16a34a,#10b981);"></div></div></div></div><div class="chart-card"><h3 style="margin-top:0;">🏫 Students by Class</h3>${(an.classBreakdown||[]).slice(0,7).map(cb=>`<div class="bar-row"><div class="bar-row-head"><span>Class ${esc(cb.class)}</span><span>${cb.count}</span></div><div class="bar-track"><div class="bar-fill" style="width:${Math.round((cb.count/maxCls)*100)}%;"></div></div></div>`).join('')||'<div class="msg info">No students yet.</div>'}</div></div>${fin&&fin.months?`<div class="chart-card"><h3 style="margin-top:0;">📈 Yearly Income vs Expense (${esc(fin.year)})</h3><div style="display:grid;grid-template-columns:repeat(12,1fr);gap:8px;align-items:end;height:140px;padding-top:10px;">${(()=>{const mx=Math.max(1,...fin.months.map(m=>Math.max(m.totalCollection,m.totalExpense)));return fin.months.map(m=>`<div style="display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;" title="${m.month}: Income ${cur} ${m.totalCollection} | Expense ${cur} ${m.totalExpense}"><div style="display:flex;gap:3px;align-items:flex-end;height:100px;"><div style="width:8px;height:${Math.round((m.totalCollection/mx)*100)}%;background:#16a34a;border-radius:4px 4px 0 0;min-height:3px;"></div><div style="width:8px;height:${Math.round((m.totalExpense/mx)*100)}%;background:#dc2626;border-radius:4px 4px 0 0;min-height:3px;"></div></div><small style="font-size:10px;margin-top:4px;font-weight:700;">${m.month.slice(0,3)}</small></div>`).join('');})()}</div><div style="display:flex;gap:14px;justify-content:center;font-size:12px;margin-top:8px;"><span>🟢 Income (${esc(cur)} ${fin.totals.totalCollection.toLocaleString()})</span><span>🔴 Expense (${esc(cur)} ${fin.totals.totalExpense.toLocaleString()})</span></div></div>`:''}</div>`;
@@ -922,6 +923,7 @@ window.aTab=async function(name,el){
 if(name==='TeacherActivity'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminActivityCards();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='DownloadHistory'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');renderAdminDownloadHistory();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='AppBilling'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminAppBilling();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
+  if(name==='Notifications'){const nb=document.getElementById('hub-badge-Notifications');if(nb){nb.textContent='';nb.style.display='none';}if(window._saasState?.alerts)window._saasState.alerts.unreadNotifications=0;}
   const res=await _origATab(name,el);
   if(sess&&sess.role==='Admin'&&$('#a-body')&&!$('#a-body .sh-pc-back'))$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);
   if(name==='Settings')injectCountryAttendanceAndTemplateSettings();
@@ -2227,28 +2229,31 @@ function sfDirectApkDownload(fn,href){
 }
 if(!window._sfGlobalDlHooked){
   window._sfGlobalDlHooked=true;
+  const handleAnchorDl=a=>{
+    if(window._sfBypassDlPrompt)return false;
+    const fn=a.getAttribute('download')||a.download||'';
+    if(!fn&&!a.hasAttribute('download'))return false;
+    const href=a.getAttribute('href')||a.href||'';
+    if(!href.startsWith('blob:')&&!href.startsWith('data:')&&!href.includes('download=1'))return false;
+    const useName=fn||('SchoolField_'+Date.now());
+    if(window.Android?.saveBase64File)sfDirectApkDownload(useName,href);
+    else window._sfOpenSaveAsModal(useName,sfGetBlobFromHref(href));
+    return true;
+  };
   const _origAClick=HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click=function(){
-    if(!window._sfBypassDlPrompt&&this.hasAttribute('download')){
-      const href=this.getAttribute('href')||'';
-      if(href.startsWith('blob:')||href.startsWith('data:')||href.includes('download=1')){
-        const fn=this.getAttribute('download')||('SchoolField_'+Date.now());
-        if(window.Android?.saveBase64File)sfDirectApkDownload(fn,href);
-        else window._sfOpenSaveAsModal(fn,sfGetBlobFromHref(href));
-        return;
-      }
-    }
+    if(handleAnchorDl(this))return;
     return _origAClick.apply(this,arguments);
+  };
+  const _origADisp=HTMLAnchorElement.prototype.dispatchEvent;
+  HTMLAnchorElement.prototype.dispatchEvent=function(ev){
+    if(ev&&ev.type==='click'&&handleAnchorDl(this))return true;
+    return _origADisp.apply(this,arguments);
   };
   document.addEventListener('click',e=>{
     if(window._sfBypassDlPrompt)return;
     const a=e.target?.closest?.('a[download]');if(!a)return;
-    const href=a.getAttribute('href')||'';
-    if(!href.startsWith('blob:')&&!href.startsWith('data:')&&!href.includes('download=1'))return;
-    e.preventDefault();e.stopPropagation();
-    const fn=a.getAttribute('download')||('SchoolField_'+Date.now());
-    if(window.Android?.saveBase64File)sfDirectApkDownload(fn,href);
-    else window._sfOpenSaveAsModal(fn,sfGetBlobFromHref(href));
+    if(handleAnchorDl(a)){e.preventDefault();e.stopPropagation();}
   },true);
 }
 let _mutBusy=false;

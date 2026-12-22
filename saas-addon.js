@@ -171,7 +171,7 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS school_complaints(id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, student_name TEXT, student_class TEXT, student_roll TEXT, parent_cnic TEXT, parent_name TEXT, filed_by_role TEXT, filed_by_name TEXT, category TEXT, priority TEXT DEFAULT 'Normal', subject TEXT, description TEXT, status TEXT DEFAULT 'Open', response TEXT, responded_by TEXT, created_at TEXT, updated_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS portal_presence(user_key TEXT PRIMARY KEY, role TEXT, name TEXT, extra TEXT, last_seen TEXT)`
     ], 'write');
-    for (const s of ['ALTER TABLE school_chats ADD COLUMN is_read INTEGER DEFAULT 0', "ALTER TABLE school_chats ADD COLUMN media_type TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN media_data TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN hidden_for TEXT DEFAULT ''", 'ALTER TABLE school_complaints ADD COLUMN admin_read INTEGER DEFAULT 0', 'ALTER TABLE school_complaints ADD COLUMN parent_read INTEGER DEFAULT 0']) { try { await db.execute(s); } catch (e) {} }
+    for (const s of ['ALTER TABLE school_chats ADD COLUMN is_read INTEGER DEFAULT 0', "ALTER TABLE school_chats ADD COLUMN media_type TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN media_data TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN hidden_for TEXT DEFAULT ''", 'ALTER TABLE school_complaints ADD COLUMN admin_read INTEGER DEFAULT 0', 'ALTER TABLE school_complaints ADD COLUMN parent_read INTEGER DEFAULT 0', 'ALTER TABLE school ADD COLUMN notif_last_read_id INTEGER DEFAULT 0']) { try { await db.execute(s); } catch (e) {} }
     schoolMetaReady.add(db);
   }
 
@@ -840,7 +840,7 @@ res.setHeader('Cache-Control', 'no-store');
         const [uRows, pend1, pend2] = await Promise.all([masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })), masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM pending_signups WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })), masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM payment_requests WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] }))]);
         const latest = Number(uRows.rows[0]?.m || 0), latestSignupId = Number(pend1.rows[0]?.m || 0), latestRenewalId = Number(pend2.rows[0]?.m || 0);
         let latestMsg = null, latestSignupText = '', latestRenewalText = '';
-        if (latest) latestMsg = (await masterDb.execute({ sql: 'SELECT sender_name, school_name, school_slug, message FROM saas_support_chats WHERE id=?', args: [latest] })).rows[0] || null;
+        if (latest) latestMsg = (await masterDb.execute({ sql: 'SELECT school_id, visitor_key, sender_name, school_name, school_slug, message FROM saas_support_chats WHERE id=?', args: [latest] })).rows[0] || null;
         if (latestSignupId) { const ps = (await masterDb.execute({ sql: 'SELECT name, billing_cycle, currency, amount FROM pending_signups WHERE id=?', args: [latestSignupId] })).rows[0]; if (ps) latestSignupText = `${ps.name} (${ps.billing_cycle} • ${ps.currency} ${ps.amount})`; }
         if (latestRenewalId) { const pr = (await masterDb.execute({ sql: 'SELECT school_name, billing_cycle, currency, amount FROM payment_requests WHERE id=?', args: [latestRenewalId] })).rows[0]; if (pr) latestRenewalText = `${pr.school_name} (${pr.billing_cycle} • ${pr.currency} ${pr.amount})`; }
         const p1 = Number(pend1.rows[0]?.c || 0), p2 = Number(pend2.rows[0]?.c || 0);
@@ -853,11 +853,11 @@ res.setHeader('Cache-Control', 'no-store');
       }
       const pKey = `${role}:${String(req.sess.cnic || req.sess.id || req.sess.user || '')}`;
       req.db.execute({ sql: 'INSERT INTO portal_presence(user_key,role,name,extra,last_seen) VALUES(?,?,?,?,?) ON CONFLICT(user_key) DO UPDATE SET name=excluded.name, extra=excluded.extra, last_seen=excluded.last_seen', args: [pKey, role, String(req.sess.name || req.sess.user || role), role === 'Parent' ? String(req.sess.cnic || '') : '', nowIso] }).catch(() => {});
-      let unreadChats = 0, latestChatId = 0, latestCompId = 0, openCompCount = 0, unreadSupport = 0, latestSupportId = 0, latestBroadcastId = 0, latestAlertText = '', latestCompText = '', onlineUsers = [];
+      let unreadChats = 0, latestChatId = 0, latestChatMeta = null, latestCompId = 0, openCompCount = 0, unreadSupport = 0, latestSupportId = 0, latestBroadcastId = 0, unreadNotifications = 0, latestAlertText = '', latestCompText = '', onlineUsers = [];
       if (role === 'Admin') {
-        const [c1, c2, s1] = await Promise.all([req.db.execute("SELECT COUNT(*) c, MAX(id) m FROM school_chats WHERE sender_role!='Admin' AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })), req.db.execute("SELECT MAX(id) m, SUM(CASE WHEN COALESCE(admin_read,0)=0 THEN 1 ELSE 0 END) o FROM school_complaints").catch(() => ({ rows: [{ m: 0, o: 0 }] })), masterDb.execute({ sql: "SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE school_id=? AND sender_role!='Admin' AND is_read=0", args: [req.sess.school_id] }).catch(() => ({ rows: [{ c: 0, m: 0 }] }))]);
-        unreadChats = Number(c1.rows[0]?.c || 0); latestChatId = Number(c1.rows[0]?.m || 0); latestCompId = Number(c2.rows[0]?.m || 0); openCompCount = Number(c2.rows[0]?.o || 0); unreadSupport = Number(s1.rows[0]?.c || 0); latestSupportId = Number(s1.rows[0]?.m || 0);
-        if (latestChatId) { const lm = (await req.db.execute({ sql: 'SELECT sender_name, message FROM school_chats WHERE id=?', args: [latestChatId] })).rows[0]; if (lm) latestAlertText = `${lm.sender_name}: ${lm.message}`; }
+        const [c1, c2, s1, n1] = await Promise.all([req.db.execute("SELECT COUNT(*) c, MAX(id) m FROM school_chats WHERE sender_role!='Admin' AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })), req.db.execute("SELECT MAX(id) m, SUM(CASE WHEN COALESCE(admin_read,0)=0 THEN 1 ELSE 0 END) o FROM school_complaints").catch(() => ({ rows: [{ m: 0, o: 0 }] })), masterDb.execute({ sql: "SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE school_id=? AND sender_role!='Admin' AND is_read=0", args: [req.sess.school_id] }).catch(() => ({ rows: [{ c: 0, m: 0 }] })), req.db.execute("SELECT COUNT(*) c FROM notifications WHERE id>COALESCE((SELECT notif_last_read_id FROM school ORDER BY id ASC LIMIT 1),0) AND message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'").catch(() => ({ rows: [{ c: 0 }] }))]);
+        unreadChats = Number(c1.rows[0]?.c || 0); latestChatId = Number(c1.rows[0]?.m || 0); latestCompId = Number(c2.rows[0]?.m || 0); openCompCount = Number(c2.rows[0]?.o || 0); unreadSupport = Number(s1.rows[0]?.c || 0); latestSupportId = Number(s1.rows[0]?.m || 0); unreadNotifications = Number(n1.rows[0]?.c || 0);
+        if (latestChatId) { const lm = (await req.db.execute({ sql: 'SELECT room_type, parent_cnic, parent_name, teacher_id, teacher_name, sender_role, sender_name, message FROM school_chats WHERE id=?', args: [latestChatId] })).rows[0]; if (lm) { latestAlertText = `${lm.sender_name}: ${lm.message}`; latestChatMeta = lm; } }
         if (latestCompId) { const lc = (await req.db.execute({ sql: 'SELECT student_name, student_class, subject FROM school_complaints WHERE id=?', args: [latestCompId] })).rows[0]; if (lc) latestCompText = `${lc.student_name} (${lc.student_class}): ${lc.subject}`; }
       } else if (role === 'Parent') {
         const [c1, c2, m1] = await Promise.all([req.db.execute({ sql: "SELECT COUNT(*) c, MAX(id) m FROM school_chats WHERE room_type='admin_parent' AND parent_cnic=? AND sender_role='Admin' AND is_read=0", args: [String(req.sess.cnic)] }).catch(() => ({ rows: [{ c: 0, m: 0 }] })), req.db.execute({ sql: "SELECT MAX(id) m, SUM(CASE WHEN COALESCE(parent_read,0)=0 THEN 1 ELSE 0 END) o FROM school_complaints WHERE parent_cnic=?", args: [String(req.sess.cnic)] }).catch(() => ({ rows: [{ m: 0, o: 0 }] })), req.db.execute("SELECT MAX(id) m FROM school_messages WHERE target IN ('All','Parent')").catch(() => ({ rows: [{ m: 0 }] }))]);
@@ -893,7 +893,7 @@ res.setHeader('Cache-Control', 'no-store');
       }
       const scMetaRow = (await req.db.execute('SELECT name, currency, system_type, attendance_mode, result_template, voucher_template FROM school ORDER BY id ASC LIMIT 1').catch(() => ({ rows: [{}] }))).rows[0] || {};
 const school_sig = `${req.school?.status || ''}|${req.school?.plan_status || ''}|${scMetaRow.name || ''}|${scMetaRow.currency || ''}|${scMetaRow.system_type || ''}|${scMetaRow.attendance_mode || ''}|${scMetaRow.result_template || ''}|${scMetaRow.voucher_template || ''}`;
-res.json({ unreadChats, latestChatId, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, latestAlertText, latestCompText, onlineUsers, expiryDaysLeft, nextDueDate, planStatus, school_sig });
+res.json({ unreadChats, latestChatId, latestChatMeta, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, unreadNotifications, latestAlertText, latestCompText, onlineUsers, expiryDaysLeft, nextDueDate, planStatus, school_sig });
     } catch (e) { res.json({ unreadChats: 0, latestChatId: 0, latestCompId: 0, openCompCount: 0, unreadSupport: 0, latestSupportId: 0, latestBroadcastId: 0 }); }
   });
 
@@ -961,7 +961,7 @@ res.json({ unreadChats, latestChatId, latestCompId, openCompCount, unreadSupport
       if (req.sess.role === 'Admin') {
         if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 ${scName} (Admin)`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
         if (room_type === 'admin_teacher' && tid) sendWebPushToTargets("role='Teacher' AND school_id=?", [req.sess.school_id], `💬 ${scName} (Admin)`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
-      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 ${sName} • ${scName}`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
+      } else sendWebPushToTargets("role='Admin' AND school_id=?", [req.sess.school_id], `💬 ${sName} • ${scName}`, preview, `/?school=${req.school?.slug || ''}&chat_room=${room_type}&chat_cnic=${encodeURIComponent(parent_cnic || '')}&chat_tid=${tid || ''}`, scIcon).catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -1055,7 +1055,7 @@ app.post('/api/saas/chat/mark-all-read', auth(['Admin']), async (req, res) => {
       await masterDb.execute({ sql: 'INSERT INTO saas_support_chats(school_id,visitor_key,school_name,school_slug,sender_role,sender_name,message,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,0,?)', args: [sid, vk, sname, sslug, req.sess.role, req.sess.name || req.sess.user || req.sess.role, msg, mType, mData, new Date().toISOString()] });
       const preview = msg || (mType === 'image' ? '📷 Image' : '🎤 Voice Message');
       const scIcon = (sslug && sslug !== 'default' && sslug !== 'visitor') ? `/api/saas/pwa-icon/${encodeURIComponent(sslug)}/192.png` : '/icon-192.png';
-      if (req.sess.role === 'Admin') { if (sendOwnerEmail) sendOwnerEmail(`💬 Support Chat from ${sname} (${sslug})`, `<p><b>${req.sess.name || 'Admin'}</b>:<br>${preview}</p>`).catch(() => {}); sendWebPushToTargets("role='SuperAdmin'", [], `🤖 ${sname}`, preview, (sslug && sslug !== 'default') ? `/?school=${sslug}` : '/', scIcon).catch(() => {}); }
+      if (req.sess.role === 'Admin') { if (sendOwnerEmail) sendOwnerEmail(`💬 Support Chat from ${sname} (${sslug})`, `<p><b>${req.sess.name || 'Admin'}</b>:<br>${preview}</p>`).catch(() => {}); sendWebPushToTargets("role='SuperAdmin'", [], `🤖 ${sname}`, preview, `/?sup_sid=${sid}&sup_vk=${encodeURIComponent(vk || '')}`, scIcon).catch(() => {}); }
       else if (sid > 0) sendWebPushToTargets("role='Admin' AND school_id=?", [sid], `🤖 SchoolField Support`, preview, `/?school=${sslug}`, '/icon-192.png').catch(() => {});
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
@@ -1674,7 +1674,18 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => { try { const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim(); let sql = "SELECT * FROM notifications WHERE message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'", args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset); res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 }); } catch (e) { res.json({ rows: [], retentionDays: 30 }); } });
+  app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim();
+      const baseWhere = "message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'";
+      if (offset === 0 && !date) await req.db.execute(`UPDATE school SET notif_last_read_id=COALESCE((SELECT MAX(id) FROM notifications WHERE ${baseWhere}), notif_last_read_id) WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`).catch(() => {});
+      let sql = `SELECT * FROM notifications WHERE ${baseWhere}`, args = [];
+      if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); }
+      sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset);
+      res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 });
+    } catch (e) { res.json({ rows: [], retentionDays: 30 }); }
+  });
   app.get('/api/saas/notifications-export', auth(['Admin']), async (req, res) => { try { const date = String(req.query.date || '').trim(), q = String(req.query.q || '').trim().toLowerCase(); let sql = "SELECT id, actor_name, message, date FROM notifications WHERE message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'", args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 5000'; let rows = (await req.db.execute({ sql, args })).rows; if (q) rows = rows.filter(r => `${r.actor_name} ${r.message} ${r.date}`.toLowerCase().includes(q)); res.json({ rows }); } catch (e) { res.json({ rows: [] }); } });
 
   async function activateAutoGatewayOrder(slug, refCode, cycle, methodLabel, orderId, paidAmt, req) {
