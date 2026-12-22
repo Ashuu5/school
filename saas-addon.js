@@ -1707,7 +1707,8 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
       const salesNameMap = new Map(salesRows.map(x => [String(x.code || '').toUpperCase(), x.name]));
       const pendingSignups = (await masterDb.execute("SELECT id, ref_code, sales_code, name, slug, system_type, country, ip_country, currency, billing_cycle, amount, phone, email, logo, proof_image, admin_user, pay_method, trx_id, status, created_at FROM pending_signups WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows.map(p => ({ ...p, sales_partner_name: salesNameMap.get(String(p.sales_code || '').toUpperCase()) || '' }));
       const renewalRequests = (await masterDb.execute("SELECT * FROM payment_requests WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows;
-      const schoolCurMap = new Map(schools.map(s => [Number(s.id), s.currency || (cfg.pricing?.[s.system_type]?.currency) || 'Rs.']));
+      const getPkgCur = s => cfg.pricing?.[s.system_type]?.currency || (s.country === 'PK' ? 'Rs.' : s.currency) || 'Rs.';
+      const schoolCurMap = new Map(schools.map(s => [Number(s.id), getPkgCur(s)]));
       const allPayments = (await masterDb.execute("SELECT *, COALESCE(status,'active') AS status FROM school_payments ORDER BY id DESC LIMIT 500")).rows.map(p => ({ ...p, currency: schoolCurMap.get(Number(p.school_id)) || 'Rs.' }));
       const payBySchool = {};
       for (const p of allPayments) { if (!payBySchool[p.school_id]) payBySchool[p.school_id] = []; payBySchool[p.school_id].push(p); }
@@ -1723,7 +1724,9 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
         const isTrial = s.plan_status === 'trial';
         const dExp = (!isTrial && s.next_due_date) ? daysDiffFromToday(s.next_due_date) : 9999;
         const expState = s.status === 'locked' ? 'locked' : (isTrial ? 'trial' : (s.next_due_date && dExp < 0 ? 'expired_grace' : (s.next_due_date && dExp <= 5 ? 'expiring_soon' : 'active')));
-        return { ...s, sales_partner_name: salesNameMap.get(String(s.sales_code || '').toUpperCase()) || '', student_count: stC, over_limit_spotted: spotted, days_to_expiry: dExp, expiry_state: expState, bought_plans: payBySchool[s.id] || [] };
+        const effCur = getPkgCur(s);
+        if (s.currency !== effCur) await masterDb.execute({ sql: 'UPDATE super_schools SET currency=? WHERE id=?', args: [effCur, s.id] }).catch(() => {});
+        return { ...s, currency: effCur, sales_partner_name: salesNameMap.get(String(s.sales_code || '').toUpperCase()) || '', student_count: stC, over_limit_spotted: spotted, days_to_expiry: dExp, expiry_state: expState, bought_plans: payBySchool[s.id] || [] };
       }));
       let demoStats = { students: 0, teachers: 0, records: 0, lastReset: await getKv('last_demo_reset_ts', '0') };
       const demoRow = enrichedSchools.find(s => s.slug === 'demo');
@@ -1756,8 +1759,8 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
       if (pb && ((!isSafeImageDataUrl(pb.pc_image)) || (!isSafeImageDataUrl(pb.mobile_image)))) return res.status(400).json({ error: 'Invalid banner image (max 3MB PNG/JPG/WEBP)' });
       const prev = await getConfig(), updated = { ...prev, ...req.body };
       for (const [k, p] of Object.entries(updated.pricing || {})) {
-        if (p?.currency && prev.pricing?.[k]?.currency !== p.currency) {
-          await masterDb.execute({ sql: 'UPDATE super_schools SET currency=? WHERE system_type=?', args: [p.currency, k] }).catch(() => {});
+        if (p?.currency) {
+          await masterDb.execute({ sql: "UPDATE super_schools SET currency=? WHERE system_type=? AND COALESCE(currency,'')!=?", args: [p.currency, k, p.currency] }).catch(() => {});
         }
       }
       await saveConfig(updated);
