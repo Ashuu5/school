@@ -423,7 +423,7 @@ function patchApkPrint(){
     }catch(e){}
   }
   window._sfRenderTopInstallBar=()=>{
-    if(sessionStorage.getItem('sf_inst_off')==='1'||window.Android||window.matchMedia('(display-mode: standalone)').matches)return;
+    if(window.Android||window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)return;
     const isMob=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     if(!isMob&&!window._sfDeferredInstall)return;
     const slug=(new URLSearchParams(location.search).get('school')||'').trim().toLowerCase();
@@ -440,17 +440,22 @@ function patchApkPrint(){
     let actionHtml='';
     if(isInApp){
       actionHtml=`<button type="button" id="sf-inst-copy" style="width:auto!important;margin:0!important;padding:6px 11px!important;border-radius:50px!important;background:#E5C878!important;color:#133423!important;font-weight:800!important;font-size:11.5px!important;">📋 Copy Link</button>`;
-    }else if(window._sfDeferredInstall){
-      actionHtml=`<button type="button" id="sf-inst-go" style="width:auto!important;margin:0!important;padding:6px 12px!important;border-radius:50px!important;background:#E5C878!important;color:#133423!important;font-weight:800!important;font-size:11.5px!important;">📲 Install App</button>`;
-    }else if(isIOS){
-      actionHtml=`<span style="background:rgba(255,255,255,0.14);padding:4px 9px;border-radius:50px;font-size:11px;color:#F5DF98;font-weight:700;">Share ⬆️ → Add to Home</span>`;
     }else{
-      actionHtml=`<span style="background:rgba(255,255,255,0.14);padding:4px 9px;border-radius:50px;font-size:11px;color:#F5DF98;font-weight:700;">Menu ⋮ → Install App</span>`;
+      actionHtml=`<button type="button" id="sf-inst-go" style="width:auto!important;margin:0!important;padding:6px 12px!important;border-radius:50px!important;background:#E5C878!important;color:#133423!important;font-weight:800!important;font-size:11.5px!important;">📲 Install App</button>`;
     }
-    const subTxt=isInApp?'Open in Chrome / Safari to install':(isIOS?'Add to iPhone Home Screen':'Install official school app');
-    bar.innerHTML=`<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;"><img src="${iconUrl}" style="width:32px;height:32px;border-radius:8px;background:#fff;padding:2px;object-fit:contain;flex-shrink:0;"><div style="min-width:0;"><b style="display:block;color:#F5DF98;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(schoolName)}</b><small style="color:#E2ECE6;font-size:11px;">${subTxt}</small></div></div><div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${actionHtml}<button type="button" onclick="sessionStorage.setItem('sf_inst_off','1');this.closest('#sf-top-install-bar').remove();" style="width:24px!important;height:24px!important;min-width:24px!important;padding:0!important;margin:0!important;border-radius:50%!important;background:rgba(255,255,255,0.15)!important;color:#fff!important;font-size:12px!important;">✕</button></div>`;
+    const subTxt=isInApp?'Open in Chrome / Safari to install':(isIOS?'Tap Share ⬆️ → Add to Home Screen':'Install official school app');
+    bar.innerHTML=`<div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;"><img src="${iconUrl}" style="width:32px;height:32px;border-radius:8px;background:#fff;padding:2px;object-fit:contain;flex-shrink:0;"><div style="min-width:0;"><b style="display:block;color:#F5DF98;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(schoolName)}</b><small style="color:#E2ECE6;font-size:11px;">${subTxt}</small></div></div><div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${actionHtml}<button type="button" onclick="this.closest('#sf-top-install-bar').remove();" style="width:24px!important;height:24px!important;min-width:24px!important;padding:0!important;margin:0!important;border-radius:50%!important;background:rgba(255,255,255,0.15)!important;color:#fff!important;font-size:12px!important;">✕</button></div>`;
     const go=document.getElementById('sf-inst-go');
-    if(go)go.onclick=async()=>{try{window._sfDeferredInstall.prompt();const c=await window._sfDeferredInstall.userChoice;if(c?.outcome==='accepted')bar.remove();window._sfDeferredInstall=null;}catch(e){}};
+    if(go)go.onclick=async()=>{
+      if(window._sfDeferredInstall){
+        try{
+          await window._sfDeferredInstall.prompt();
+          const c=await window._sfDeferredInstall.userChoice;
+          if(c?.outcome==='accepted'){bar.remove();window._sfDeferredInstall=null;return;}
+        }catch(e){}
+      }
+      openModalBox('<h3 style="margin-top:0;">📲 Install '+esc(schoolName)+'</h3><p style="font-size:13px;color:#334155;">'+(isIOS?'1. Tap the <b>Share ⬆️</b> button at bottom of Safari.<br>2. Tap <b>Add to Home Screen</b>.':'1. Tap browser menu <b>⋮</b> (top right).<br>2. Tap <b>Install app</b> or <b>Add to Home screen</b>.')+'</p><button type="button" class="green w-100" onclick="this.closest(\'.modal-overlay\').remove()">OK</button>','380px');
+    };
     const cp=document.getElementById('sf-inst-copy');
     if(cp)cp.onclick=()=>{navigator.clipboard?.writeText(location.href).then(()=>toast('📋 Link copied! Paste in Chrome or Safari to install.')).catch(()=>toast(location.href));};
   };

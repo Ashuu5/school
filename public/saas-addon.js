@@ -2163,59 +2163,45 @@ window._sfLogDownload=(fileName,folderPath,sizeBytes=0,source='Export',isAuto=fa
 };
 function renderAdminDownloadHistory(){
   const b=$('#a-body');if(!b)return;
-  const rows=window._sfGetDownloadHistory(),q=($('#sf-dlh-q')?.value||'').trim().toLowerCase(),dt=$('#sf-dlh-dt')?.value||'';
-  const filt=rows.filter(r=>(!dt||r.date===dt)&&(!q||`${r.fileName} ${r.folderPath} ${r.source} ${r.isAuto?'auto':''}`.toLowerCase().includes(q)));
   if(!document.getElementById('sf-dlh-wrap')){
-    b.innerHTML='<div class="card" id="sf-dlh-wrap"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><div><h2 class="m0">📥 School Download History</h2><small style="color:#64748b;">Saved locally on your device (0 KB database load) • Shows latest renamed filenames, Auto backups &amp; dates</small></div><button type="button" class="red btn-xs" onclick="if(confirm(\'Clear local download history?\')){localStorage.removeItem(\''+sfDlHistKey()+'\');renderAdminDownloadHistory();}">🗑️ Clear History</button></div><div class="row theme-filter-bar"><input id="sf-dlh-q" class="custom-input" placeholder="🔍 Search filename, AUTO or folder..." oninput="renderAdminDownloadHistory()"><input id="sf-dlh-dt" type="date" class="custom-input" onchange="renderAdminDownloadHistory()"></div><div class="table-wrap"><table><thead><tr><th>#</th><th>Type</th><th>Latest File Name</th><th>Save Path / Folder</th><th>Date &amp; Time</th><th>Size</th></tr></thead><tbody id="sf-dlh-tbody"></tbody></table></div></div>';
+    b.innerHTML='<div class="card" id="sf-dlh-wrap"><div style="margin-bottom:10px;"><h2 class="m0">📥 School Download History <small id="sf-dlh-cnt" style="font-size:13px;color:#64748b;"></small></h2><small style="color:#64748b;">Saved locally on your device (0 KB database load) • Latest renamed filenames, Auto backups &amp; dates</small></div><div class="row theme-filter-bar"><input id="sf-dlh-q" class="custom-input" placeholder="🔍 Search filename, AUTO or folder..." oninput="renderAdminDownloadHistory()"><div style="display:flex;gap:6px;align-items:center;"><input id="sf-dlh-dt" type="date" class="custom-input m0" oninput="renderAdminDownloadHistory()" onchange="renderAdminDownloadHistory()"><button type="button" class="gray btn-xs" onclick="const d=document.getElementById(\'sf-dlh-dt\');if(d)d.value=\'\';renderAdminDownloadHistory();">All Dates</button></div></div><div class="table-wrap"><table><thead><tr><th>#</th><th>Type</th><th>Latest File Name</th><th>Save Path / Folder</th><th>Date &amp; Time</th><th>Size</th></tr></thead><tbody id="sf-dlh-tbody"></tbody></table></div></div>';
   }
+  const rows=window._sfGetDownloadHistory(),q=(document.getElementById('sf-dlh-q')?.value||'').trim().toLowerCase(),dt=(document.getElementById('sf-dlh-dt')?.value||'').trim();
+  const filt=rows.filter(r=>(!dt||String(r.date||'').slice(0,10)===dt)&&(!q||`${r.fileName} ${r.folderPath} ${r.source} ${r.isAuto?'auto':''}`.toLowerCase().includes(q)));
+  const cntEl=document.getElementById('sf-dlh-cnt');if(cntEl)cntEl.textContent='('+filt.length+' / '+rows.length+')';
   const tb=document.getElementById('sf-dlh-tbody');if(!tb)return;
-  tb.innerHTML=filt.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+(r.isAuto||r.source==='AUTO'?'<span class="badge ok">🤖 AUTO</span>':'<span class="badge info">📥 '+esc(r.source||'Manual')+'</span>')+'</td><td><b>'+esc(r.fileName)+'</b></td><td><span class="badge info">📁 '+esc(r.folderPath)+'</span></td><td>'+esc(r.date)+' <small>'+esc(r.time)+'</small></td><td>'+formatBytes(r.sizeBytes)+'</td></tr>').join('')||'<tr><td colspan="6">No downloaded files recorded for this filter.</td></tr>';
-}
-window._sfOpenSaveAsModal=(defName,blobPromise,mimeHint='application/octet-stream')=>{
+  tb.innerHTML=filt.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+(r.isAuto||r.source==='AUTO'?'<span class="badge ok">🤖 AUTO</span>':'<span class="badge info">📥 '+esc(r.source||'Manual')+'</span>')+'</td><td><b>'+esc(r.fileName)+'</b></td><td><span class="badge info">📁 '+esc(r.folderPath)+'</span></td><td>'+esc(r.date)+' <small>'+esc(r.time)+'</small></td><td>'+formatBytes(r.sizeBytes)+'</td></tr>').join('')||'<tr><td colspan="6">No downloaded files found'+(dt?' for '+esc(dt):'')+'.</td></tr>';
+}	window._sfOpenSaveAsModal=(defName,blobPromise,mimeHint='application/octet-stream')=>{
   const extMatch=String(defName||'').match(/(\.[a-z0-9]{1,6})$/i),ext=extMatch?extMatch[1]:'';
-  const defPath=localStorage.getItem('sf_last_dl_path')||'Downloads/SchoolField/';
-  const hasPicker=typeof window.showSaveFilePicker==='function'&&!window.Android;
   window._sfPendingSaveJob={blobPromise,ext,mimeHint};
-  openModalBox('<h3 style="margin-top:0;">💾 Rename &amp; Choose Save Location</h3><p style="font-size:12px;color:#64748b;">Set your file name and folder location before saving:</p><label style="font-size:11.5px;">📝 File Name ('+(ext?ext.toUpperCase():'File')+')</label><input id="sf-dl-fname" class="custom-input" value="'+esc(defName)+'"><label style="font-size:11.5px;">📁 Save Path / Folder</label><div class="row" style="margin-bottom:10px;"><select id="sf-dl-psel" class="custom-select m0" onchange="if(this.value!==\'custom\')$(\'#sf-dl-path\').value=this.value;"><option value="Downloads/SchoolField/">Downloads/SchoolField/</option><option value="Downloads/SchoolField/Reports/">Downloads/SchoolField/Reports/</option><option value="Downloads/SchoolField/Vouchers/">Downloads/SchoolField/Vouchers/</option><option value="Downloads/SchoolField/Notifications/">Downloads/SchoolField/Notifications/</option><option value="Documents/SchoolField/">Documents/SchoolField/</option><option value="custom">Custom Path...</option></select><input id="sf-dl-path" class="custom-input m0" value="'+esc(defPath)+'" placeholder="Folder path"></div><div style="display:flex;flex-direction:column;gap:8px;">'+(hasPicker?'<button type="button" class="green w-100" onclick="window._sfConfirmSaveDownload(\'picker\')">📂 Choose Folder &amp; Save (PC Save As...)</button><button type="button" class="btn-xs" onclick="window._sfConfirmSaveDownload(\'default\')">⬇️ Quick Download to Default Folder</button>':'<button type="button" class="green w-100" onclick="window._sfConfirmSaveDownload(\'default\')">⬇️ Save &amp; Download Now</button>')+(navigator.share?'<button type="button" class="btn-xs" onclick="window._sfConfirmSaveDownload(\'share\')">📤 Share / Save to Files App</button>':'')+'<button type="button" class="gray w-100" onclick="this.closest(\'.modal-overlay\').remove()">Cancel</button></div>','470px');
+  openModalBox('<h3 style="margin-top:0;">💾 Export File</h3><label style="font-size:11.5px;">📝 File Name ('+(ext?ext.toUpperCase():'File')+')</label><input id="sf-dl-fname" class="custom-input" value="'+esc(defName)+'"><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"><button type="button" class="green w-100" onclick="window._sfConfirmSaveDownload(\'smart\')">📂 Choose Folder &amp; Save</button><button type="button" class="gray w-100" onclick="this.closest(\'.modal-overlay\').remove()">Cancel</button></div>','430px');
 };
 window._sfConfirmSaveDownload=async mode=>{
   const job=window._sfPendingSaveJob;if(!job)return;
   let fname=($('#sf-dl-fname')?.value||'').trim()||('SchoolField_Export_'+Date.now()+job.ext);
   if(job.ext&&!fname.toLowerCase().endsWith(job.ext.toLowerCase()))fname+=job.ext;
-  const fpath=($('#sf-dl-path')?.value||'Downloads/SchoolField/').trim();
-  localStorage.setItem('sf_last_dl_path',fpath);
   try{
     const blob=await job.blobPromise,mime=blob.type||job.mimeHint||'application/octet-stream';
-    if(mode==='picker'&&typeof window.showSaveFilePicker==='function'){
+    if(typeof window.showSaveFilePicker==='function'&&!window.Android){
       const handle=await window.showSaveFilePicker({suggestedName:fname});
       const wr=await handle.createWritable();await wr.write(blob);await wr.close();
-      window._sfLogDownload(handle.name||fname,fpath,blob.size,'PC Save As',false);
+      window._sfLogDownload(handle.name||fname,'Selected Folder',blob.size,'PC Save As',false);
       document.querySelector('.modal-overlay')?.remove();return toast('✅ Saved: '+(handle.name||fname));
     }
-    if(mode==='share'&&navigator.share){
-      const file=new File([blob],fname,{type:mime});
-      if(!navigator.canShare||navigator.canShare({files:[file]})){
-        await navigator.share({files:[file],title:fname});
-        window._sfLogDownload(fname,fpath,blob.size,'Share / Files',false);
-        document.querySelector('.modal-overlay')?.remove();return;
-      }
-    }
-    if(window.Android?.saveBase64File){
-      const fr=new FileReader();
-      fr.onloadend=()=>{
-        try{
-          if(window.Android.saveBase64FileWithPath)window.Android.saveBase64FileWithPath(fname,mime,fr.result,fpath);
-          else window.Android.saveBase64File(fname,mime,fr.result);
-        }catch(e){window.Android.saveBase64File(fname,mime,fr.result);}
-        window._sfLogDownload(fname,fpath,blob.size,'APK',false);
-        document.querySelector('.modal-overlay')?.remove();toast('✅ Saved: '+fname);
-      };
-      fr.readAsDataURL(blob);return;
+    if(navigator.share&&!window.Android){
+      try{
+        const file=new File([blob],fname,{type:mime});
+        if(!navigator.canShare||navigator.canShare({files:[file]})){
+          await navigator.share({files:[file],title:fname});
+          window._sfLogDownload(fname,'Device Files / Folder',blob.size,'PWA Save',false);
+          document.querySelector('.modal-overlay')?.remove();return toast('✅ Saved: '+fname);
+        }
+      }catch(shErr){if(shErr?.name==='AbortError')return;}
     }
     window._sfBypassDlPrompt=true;
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>{window._sfBypassDlPrompt=false;},300);
-    window._sfLogDownload(fname,fpath,blob.size,(window.matchMedia('(display-mode: standalone)').matches?'PWA':'PC'),false);
+    window._sfLogDownload(fname,'Downloads/',blob.size,(window.matchMedia('(display-mode: standalone)').matches?'PWA':'PC'),false);
     document.querySelector('.modal-overlay')?.remove();toast('✅ Downloaded: '+fname);
   }catch(e){if(e?.name!=='AbortError')toast(e?.message||'Download failed','error');}
 };
