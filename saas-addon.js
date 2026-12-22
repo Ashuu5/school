@@ -957,7 +957,6 @@ res.json({ unreadChats, latestChatId, latestCompId, openCompCount, unreadSupport
       const parent_cnic = req.sess.role === 'Parent' ? String(req.sess.cnic) : String(req.body.parent_cnic || '').trim(), tid = req.sess.role === 'Teacher' ? Number(req.sess.id) : (req.body.teacher_id ? Number(req.body.teacher_id) : null), sName = req.sess.name || req.sess.user || req.sess.role, now = new Date().toISOString();
       await req.db.execute({ sql: 'INSERT INTO school_chats(room_type,parent_cnic,parent_name,teacher_id,teacher_name,sender_role,sender_name,message,media_type,media_data,is_read,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,0,?)', args: [room_type, parent_cnic, req.sess.role === 'Parent' ? sName : (req.body.parent_name || ''), tid, req.sess.role === 'Teacher' ? sName : (req.body.teacher_name || ''), req.sess.role, sName, msg, mType, mData, now] });
       const preview = msg || (mType === 'image' ? '📷 Image' : '🎤 Voice Message');
-      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [`${sName} (${req.sess.role})`, `💬 Chat Message (${room_type === 'admin_parent' ? 'Parent' : 'Teacher'}): "${preview.slice(0, 80)}"`, now] }).catch(() => {});
       const scName = req.school?.name || 'School Portal', scIcon = (req.school?.slug && req.school.slug !== 'default') ? `/api/saas/pwa-icon/${encodeURIComponent(req.school.slug)}/192.png` : '/icon-192.png';
       if (req.sess.role === 'Admin') {
         if (room_type === 'admin_parent' && parent_cnic) sendWebPushToTargets("role='Parent' AND school_id=? AND user_key=?", [req.sess.school_id, parent_cnic], `💬 ${scName} (Admin)`, preview, `/?school=${req.school?.slug || ''}`, scIcon).catch(() => {});
@@ -1675,8 +1674,8 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
-  app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => { try { const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim(); let sql = 'SELECT * FROM notifications WHERE 1=1', args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset); res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 }); } catch (e) { res.json({ rows: [], retentionDays: 30 }); } });
-  app.get('/api/saas/notifications-export', auth(['Admin']), async (req, res) => { try { const date = String(req.query.date || '').trim(), q = String(req.query.q || '').trim().toLowerCase(); let sql = 'SELECT id, actor_name, message, date FROM notifications WHERE 1=1', args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 5000'; let rows = (await req.db.execute({ sql, args })).rows; if (q) rows = rows.filter(r => `${r.actor_name} ${r.message} ${r.date}`.toLowerCase().includes(q)); res.json({ rows }); } catch (e) { res.json({ rows: [] }); } });
+  app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => { try { const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim(); let sql = "SELECT * FROM notifications WHERE message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'", args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset); res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 }); } catch (e) { res.json({ rows: [], retentionDays: 30 }); } });
+  app.get('/api/saas/notifications-export', auth(['Admin']), async (req, res) => { try { const date = String(req.query.date || '').trim(), q = String(req.query.q || '').trim().toLowerCase(); let sql = "SELECT id, actor_name, message, date FROM notifications WHERE message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'", args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 5000'; let rows = (await req.db.execute({ sql, args })).rows; if (q) rows = rows.filter(r => `${r.actor_name} ${r.message} ${r.date}`.toLowerCase().includes(q)); res.json({ rows }); } catch (e) { res.json({ rows: [] }); } });
 
   async function activateAutoGatewayOrder(slug, refCode, cycle, methodLabel, orderId, paidAmt, req) {
     if (!refCode && !slug) return;
@@ -1857,7 +1856,8 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
       const cfg = await getConfig();
       const year = String(req.query.year || new Date().getFullYear()).trim();
       const month = String(req.query.month || 'ALL').trim();
-      const ymPrefix = month !== 'ALL' ? `${year}-${month.padStart(2, '0')}` : `${year}-`;
+      const exactDate = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.date || '').trim()) ? String(req.query.date).trim() : '';
+      const ymPrefix = exactDate || (month !== 'ALL' ? `${year}-${month.padStart(2, '0')}` : `${year}-`);
       const [schoolsRes, paysRes, wdsRes, teamRes, ledRes] = await Promise.all([
         masterDb.execute('SELECT id, name, slug, country, system_type, currency, status FROM super_schools'),
         masterDb.execute("SELECT * FROM school_payments WHERE COALESCE(status,'active')='active' ORDER BY id DESC"),
@@ -1871,7 +1871,7 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
       const activeDbs = schoolsRes.rows.filter(s => s.slug !== 'demo' && s.slug !== 'default' && s.status === 'active').length;
       const totalDbs = schoolsRes.rows.filter(s => s.slug !== 'demo' && s.slug !== 'default').length;
       const dbPerSchool = Number(cfg.db_cost_per_school) || 0, dbBase = Number(cfg.db_base_cost) || 0, dbCur = cfg.db_cost_currency || '$';
-      const monthsMul = month !== 'ALL' ? 1 : 12;
+      const monthsMul = exactDate ? (1 / 30) : (month !== 'ALL' ? 1 : 12);
       const autoDbExpense = Math.round(((activeDbs * dbPerSchool) + dbBase) * monthsMul * 100) / 100;
 
       const addCur = (obj, c, v) => { const k = c || '$'; obj[k] = Math.round(((obj[k] || 0) + (Number(v) || 0)) * 100) / 100; };
@@ -1882,9 +1882,11 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
 
       const schoolPayments = [];
       for (const py of paysRes.rows) {
+        const sc = scMap.get(Number(py.school_id));
+        if (!sc || sc.slug === 'demo' || sc.slug === 'default') continue;
         const dt = String(py.paid_date || py.created_at || '');
         if (!dt.startsWith(ymPrefix)) continue;
-        const sc = scMap.get(Number(py.school_id)), cur = getScCur(sc);
+        const cur = getScCur(sc);
         addCur(schoolIncomeByCur, cur, py.amount);
         if (py.sales_code) {
           const pct = pctMap.get(String(py.sales_code).toUpperCase()) ?? (Number(cfg.sales_commission_pct) || 20);
