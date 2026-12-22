@@ -515,6 +515,7 @@ function enhanceAllPortalsSidebars(){
     addA('data-saas-exams-tab','📝 Manage Exams','ExamsManage',subEl?subEl.nextSibling:null);
 addA('data-saas-act-tab','📋 Teacher Activity & Marks','TeacherActivity',subEl?subEl.nextSibling:null);
     const setEl=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Settings'));
+    addA('data-saas-dlh-tab','📥 Download History','DownloadHistory',setEl);
     addA('data-saas-app-tab','📱 App, QR & Payments','AppBilling',setEl);
     addSidebarNotifBtn(menu);
     const main=document.querySelector('.main-content');
@@ -537,20 +538,20 @@ addA('data-saas-act-tab','📋 Teacher Activity & Marks','TeacherActivity',subEl
 async function autoDownloadMonthlyNotifications(){
   try{
     if(!token||!sess||sess.role!=='Admin'||sess.school==='demo')return;
-    const k='sf_notif_30d_ts_'+(sess.school||'default'),lastTs=Number(localStorage.getItem(k)||0),nowMs=Date.now();
+    const now=new Date();if(now.getDate()!==1)return;
+    const ym=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,k='sf_notif_1st_dl_'+(sess.school||'default');
+    if(localStorage.getItem(k)===ym)return;
     const res=await call('GET','/saas/notifications-export',undefined,true).catch(()=>null),rows=res?.rows||[];
-    if(!rows.length)return;
-    const oldestStr=rows[rows.length-1]?.date||'',oldestMs=oldestStr?new Date(oldestStr).getTime():nowMs;
-    const dueByCycle=lastTs>0&&(nowMs-lastTs)>=29*86400000;
-    const dueByAge=!lastTs&&!isNaN(oldestMs)&&(nowMs-oldestMs)>=28*86400000;
-    if(!lastTs&&!dueByAge){localStorage.setItem(k,String(nowMs));return;}
-    if(!dueByCycle&&!dueByAge)return;
-    localStorage.setItem(k,String(nowMs));
-    const sn=window.schoolData?.name||'SchoolField',fname=`${sn.replace(/[^a-z0-9]+/gi,'_')}_30Day_Notifications_${today()}.xls`;
+    localStorage.setItem(k,ym);if(!rows.length)return;
+    const sn=window.schoolData?.name||'SchoolField',fname=`${sn.replace(/[^a-z0-9]+/gi,'_')}_Monthly_Notifications_${ym}.xls`;
     const html=`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1"><tr><th>#</th><th>Date & Time</th><th>Actor</th><th>Full Details</th></tr>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.date||'-')}</td><td><b>${esc(r.actor_name||'-')}</b></td><td>${esc(r.message||'')}</td></tr>`).join('')}</table></body></html>`;
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF',html],{type:'application/vnd.ms-excel'}));a.download=fname;document.body.appendChild(a);a.click();a.remove();
-    toast(`📥 30-Day Notifications (${rows.length}) Auto-Downloaded in Excel!`);
-    setTimeout(()=>openModalBox('<h3 style="margin-top:0;">📥 30-Day Notifications Backup Ready</h3><p style="font-size:13px;color:#334155;">Your school\'s notifications have been automatically downloaded in <b>Excel (.XLS)</b> before the 30-day auto-clear. Do you also want to download a copy in <b>Word</b> or <b>Notepad</b>?</p><div style="display:flex;flex-direction:column;gap:8px;"><button type="button" class="btn-xs" onclick="window._saasExportAllNotifications(\'word\')">📄 Download Word (.DOC)</button><button type="button" class="btn-xs" onclick="window._saasExportAllNotifications(\'txt\')">📝 Download Notepad (.TXT)</button><button type="button" class="green btn-xs" onclick="window._saasExportAllNotifications(\'word\');setTimeout(()=>window._saasExportAllNotifications(\'txt\'),400)">⬇️ Download Both (Word + Notepad)</button><button type="button" class="gray btn-xs" onclick="this.closest(\'.modal-overlay\').remove()">Close</button></div>','430px'),600);
+    const blob=new Blob(['\uFEFF',html],{type:'application/vnd.ms-excel'});
+    window._sfBypassDlPrompt=true;
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>{window._sfBypassDlPrompt=false;},300);
+    if(window._sfLogDownload)window._sfLogDownload(fname,'Downloads/SchoolField/Notifications',blob.size,'Auto 1st-of-Month Excel');
+    toast(`📥 1st of Month: ${rows.length} Notifications Auto-Downloaded in Excel!`);
+    setTimeout(()=>openModalBox('<h3 style="margin-top:0;">📥 1st of Month Notifications Backup Ready</h3><p style="font-size:13px;color:#334155;">Notifications have been automatically downloaded in <b>Excel (.XLS)</b>. Do you also want to download in <b>Word</b> or <b>Notepad</b>?</p><div style="display:flex;flex-direction:column;gap:8px;"><button type="button" class="btn-xs" onclick="window._saasExportAllNotifications(\'word\')">📄 Download Word (.DOC)</button><button type="button" class="btn-xs" onclick="window._saasExportAllNotifications(\'txt\')">📝 Download Notepad (.TXT)</button><button type="button" class="green btn-xs" onclick="window._saasExportAllNotifications(\'word\');setTimeout(()=>window._saasExportAllNotifications(\'txt\'),500)">⬇️ Download Both (Word + Notepad)</button><button type="button" class="gray btn-xs" onclick="this.closest(\'.modal-overlay\').remove()">Close</button></div>','430px'),600);
   }catch(e){}
 }
 const _origAdminPanelFn=window.adminPanel;
@@ -913,6 +914,7 @@ window.aTab=async function(name,el){
   if(name==='Complaints'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderPortalComplaints('#a-body');$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='ExamsManage'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminExamsManager();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
 if(name==='TeacherActivity'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminActivityCards();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
+  if(name==='DownloadHistory'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');renderAdminDownloadHistory();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='AppBilling'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminAppBilling();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   const res=await _origATab(name,el);
   if(sess&&sess.role==='Admin'&&$('#a-body')&&!$('#a-body .sh-pc-back'))$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);
@@ -1124,6 +1126,7 @@ function enhanceSuperAdmin(){
   addM('data-sa-media','🎬 Landing Media (Video/Img)','SaasMedia');
   addM('data-sa-boards','📚 Boards & Default Test','SaasBoards');
   addM('data-sa-sales','💼 Sales Team & Commission','SaasSalesTeam');
+  addM('data-sa-pnl','📈 Profit & Loss Ledger','SaasProfitLoss');
   addSidebarNotifBtn(menu);
   const main=document.querySelector('.main-content');
   if(main&&!document.getElementById('sa-pc-topbar')){
@@ -1167,7 +1170,7 @@ window.saTab=async function(name,el,_isAuto=false){
   pushNav(()=>window.saTab(name));
   if(name==='SaasHub'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderSuperAdminCardHub();}
   const backBarHtml=`<div class="no-print sa-pc-back" style="margin-bottom:10px;"><button type="button" class="gray btn-xs" onclick="saTab('SaasHub',document.querySelector('[data-sa-dash-tab]'))">← Back to All SuperAdmin Modules</button></div>`;
-  if(['SaasSearch','SaasOverview','SaasDataManager','SaasSupportChats','SaasPayments','SaasMedia','SaasBoards','SaasSalesTeam'].includes(name)){
+  if(['SaasSearch','SaasOverview','SaasDataManager','SaasSupportChats','SaasPayments','SaasMedia','SaasBoards','SaasSalesTeam','SaasProfitLoss'].includes(name)){
     $$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');
     if(name==='SaasSearch')await renderSaasGlobalSearch();
     else if(name==='SaasOverview')await renderSaasOverview();
@@ -1177,6 +1180,7 @@ window.saTab=async function(name,el,_isAuto=false){
     else if(name==='SaasMedia')await renderSaasMediaManager();
     else if(name==='SaasBoards')await renderSaasBoardsAndDemo();
     else if(name==='SaasSalesTeam')await renderSaasSalesTeam();
+    else if(name==='SaasProfitLoss')await renderSaasProfitLoss();
     if($('#sa-body')&&!$('#sa-body .sa-pc-back'))$('#sa-body').insertAdjacentHTML('afterbegin',backBarHtml);
     return;
   }
@@ -1462,6 +1466,26 @@ window._saRenderPaymentSchedule=(schools,filter='all')=>{
   }).join('')||'<tr><td colspan="6">No schools match this filter.</td></tr>';
   box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><h3 class="m0">📅 School Payment Due Dates &amp; Plan History</h3><button type="button" class="gray btn-xs" onclick="this.closest(\'.modal-overlay\').remove()">✕</button></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"><button type="button" class="'+(filter==='all'?'green':'gray')+' btn-xs" onclick="window._saRenderPaymentSchedule(window._saOverviewData.paidSchools,\'all\')">All ('+schools.length+')</button><button type="button" class="'+(filter==='overdue'?'red':'gray')+' btn-xs" onclick="window._saRenderPaymentSchedule(window._saOverviewData.paidSchools,\'overdue\')">🚨 Overdue / Locked</button><button type="button" class="'+(filter==='soon'?'green':'gray')+' btn-xs" onclick="window._saRenderPaymentSchedule(window._saOverviewData.paidSchools,\'soon\')">⚠️ Due Within 7 Days</button><button type="button" class="'+(filter==='active'?'green':'gray')+' btn-xs" onclick="window._saRenderPaymentSchedule(window._saOverviewData.paidSchools,\'active\')">✅ Active</button></div><div class="table-wrap" style="max-height:65vh;overflow-y:auto;"><table><tr><th>#</th><th>School &amp; Sales Partner</th><th>Plan &amp; Fee</th><th>Last Paid</th><th>Next Pay / Expiry</th><th>Previous Plans</th></tr>'+rows+'</table></div>';
 };
+
+async function renderSaasProfitLoss(){
+  const b=$('#sa-body');b.innerHTML='<div class="card">Calculating Profit &amp; Loss...</div>';
+  const yr=$('#pnl-yr')?.value||String(new Date().getFullYear()),mo=$('#pnl-mo')?.value||'ALL';
+  const d=await call('GET',`/saas/superadmin/profit-loss?year=${encodeURIComponent(yr)}&month=${encodeURIComponent(mo)}`);
+  const s=d.summary||{},db=d.dbConfig||{},fmt=m=>Object.entries(m||{}).filter(([,v])=>Number(v)!==0).map(([c,v])=>esc(c)+' '+Number(v).toLocaleString()).join(' + ')||'0';
+  const netHtml=Object.entries(s.netByCur||{}).map(([c,v])=>'<span class="badge '+(v>=0?'ok':'lock')+'" style="font-size:14px;padding:6px 12px;margin:2px;">'+(v>=0?'📈 Profit: ':'📉 Loss: ')+esc(c)+' '+Number(v).toLocaleString()+'</span>').join(' ')||'<b>0</b>';
+  const curOpts=['$','Rs.','AED','SAR','£','₹','€'].map(c=>'<option>'+c+'</option>').join('');
+  const moOpts=[['ALL','All Months'],['01','January'],['02','February'],['03','March'],['04','April'],['05','May'],['06','June'],['07','July'],['08','August'],['09','September'],['10','October'],['11','November'],['12','December']].map(([v,l])=>'<option value="'+v+'" '+(mo===v?'selected':'')+'>'+l+'</option>').join('');
+  b.innerHTML='<div class="sa-hero-head"><div><h2>📈 SchoolField Profit &amp; Loss</h2><small>Auto School Fees + Auto DB Expense + Auto Sales Commission + Custom Entries</small></div><div style="display:flex;gap:6px;align-items:center;"><input id="pnl-yr" type="number" class="custom-input m0" style="width:85px;padding:6px 10px;" value="'+esc(d.year)+'" onchange="renderSaasProfitLoss()"><select id="pnl-mo" class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;" onchange="renderSaasProfitLoss()">'+moOpts+'</select></div></div>'
+    +'<div class="card"><div class="stat-summary-bar"><div class="stat-chip"><small>💵 School Collections (Auto)</small><b style="color:#16a34a;">'+fmt(s.schoolIncomeByCur)+'</b></div><div class="stat-chip"><small>➕ Custom Collections</small><b style="color:#16a34a;">'+fmt(s.customIncomeByCur)+'</b></div><div class="stat-chip"><small>🗄️ DB Expense (Auto)</small><b style="color:#d97706;">'+fmt(s.dbExpenseByCur)+'</b></div><div class="stat-chip"><small>💼 Sales Commission (Auto)</small><b style="color:#d97706;">'+fmt(Object.keys(s.salesCommPaidByCur||{}).length?s.salesCommPaidByCur:s.salesCommEarnedByCur)+'</b></div><div class="stat-chip"><small>🧾 Custom Expenses</small><b style="color:#dc2626;">'+fmt(s.customExpenseByCur)+'</b></div></div>'
+    +'<div style="text-align:center;margin:12px 0;padding:12px;background:#FAF6EC;border:1.5px solid #C8A24A;border-radius:14px;"><small style="display:block;font-weight:800;color:#475569;margin-bottom:4px;">NET PROFIT / LOSS ('+esc(d.year)+(mo==='ALL'?'':' / '+mo)+')</small>'+netHtml+'</div>'
+    +'<div class="doc-card" style="display:block;background:#EEF6F0;border-color:#16a34a;margin-bottom:12px;"><b>🗄️ Auto Database &amp; Server Cost Settings (Active DBs: '+db.active_dbs+' / Total: '+db.total_dbs+')</b><div class="row" style="margin-top:6px;"><div><label style="font-size:11px;">Per School DB / Month</label><input id="pnl-db-ps" type="number" step="0.01" class="custom-input m0" value="'+(db.db_cost_per_school||0)+'"></div><div><label style="font-size:11px;">Base Server / Month</label><input id="pnl-db-base" type="number" step="0.01" class="custom-input m0" value="'+(db.db_base_cost||0)+'"></div><div><label style="font-size:11px;">Currency</label><select id="pnl-db-cur" class="custom-select m0">'+['$','Rs.','AED','£','₹','€'].map(c=>'<option '+(db.db_cost_currency===c?'selected':'')+'>'+c+'</option>').join('')+'</select></div><button type="button" class="green btn-xs" style="margin-top:16px;" onclick="window._saSaveDbCost()">💾 Save DB Cost</button></div></div>'
+    +'<div class="doc-card" style="display:block;background:#FAF8F2;border-color:#C8A24A;margin-bottom:14px;"><b>➕ Add Custom Expense or Custom Collection</b><div class="row" style="margin-top:6px;"><select id="pnl-k" class="custom-select m0"><option value="expense">➖ Custom Expense</option><option value="collection">➕ Custom Collection</option></select><input id="pnl-t" class="custom-input m0" placeholder="Title (e.g. Ads, Domain, Setup)"><input id="pnl-cat" class="custom-input m0" placeholder="Category (e.g. Marketing, Infra)"><select id="pnl-c" class="custom-select m0">'+curOpts+'</select><input id="pnl-a" type="number" step="0.01" class="custom-input m0" placeholder="Amount"><input id="pnl-d" type="date" class="custom-input m0" value="'+today()+'"><button type="button" class="green btn-xs" onclick="window._saAddPnlEntry()">➕ Add</button></div></div>'
+    +'<h3>📋 Custom Expenses &amp; Collections ('+(d.ledgerRows||[]).length+')</h3><div class="table-wrap" style="margin-bottom:14px;"><table><tr><th>Date</th><th>Type</th><th>Title</th><th>Category</th><th>Amount</th><th>Del</th></tr>'+(d.ledgerRows||[]).map(l=>'<tr><td>'+esc(l.date)+'</td><td><span class="badge '+(l.kind==='collection'?'ok':'lock')+'">'+(l.kind==='collection'?'➕ Collection':'➖ Expense')+'</span></td><td><b>'+esc(l.title)+'</b></td><td>'+esc(l.category||'-')+'</td><td><b>'+esc(l.currency)+' '+Number(l.amount).toLocaleString()+'</b></td><td><button type="button" class="red btn-xs" onclick="window._saDelPnlEntry('+l.id+')">🗑️</button></td></tr>').join('')+'</table></div>'
+    +'<h3>💵 Auto School Fee Collections ('+(d.schoolPayments||[]).length+') &amp; 💼 Paid Sales Commissions ('+(d.commissionRows||[]).length+')</h3><div class="table-wrap"><table><tr><th>Date</th><th>Source</th><th>Details</th><th>Amount</th></tr>'+(d.schoolPayments||[]).slice(0,40).map(p=>'<tr><td>'+esc(p.paid_date)+'</td><td><span class="badge ok">🏫 School Fee</span></td><td><b>'+esc(p.school_name)+'</b> ('+esc(p.month)+' '+esc(p.year)+')</td><td><b>+'+esc(p.currency)+' '+Number(p.amount).toLocaleString()+'</b></td></tr>').join('')+(d.commissionRows||[]).slice(0,30).map(w=>'<tr><td>'+esc((w.reviewed_at||w.created_at||'').slice(0,10))+'</td><td><span class="badge leave">💼 Commission</span></td><td><b>'+esc(w.partner_name)+'</b> ('+esc(w.partner_code)+')</td><td><b style="color:#dc2626;">-'+esc(w.currency)+' '+Number(w.amount).toLocaleString()+'</b></td></tr>').join('')+'</table></div></div>';
+}
+window._saSaveDbCost=async()=>{await call('PUT','/saas/superadmin/profit-loss/db-cost',{db_cost_per_school:$('#pnl-db-ps').value,db_base_cost:$('#pnl-db-base').value,db_cost_currency:$('#pnl-db-cur').value});toast('✅ DB Cost Updated!');renderSaasProfitLoss();};
+window._saAddPnlEntry=async()=>{const title=$('#pnl-t').value.trim(),amount=$('#pnl-a').value;if(!title||!amount)return toast('Enter Title & Amount','error');await call('POST','/saas/superadmin/profit-loss',{kind:$('#pnl-k').value,title,category:$('#pnl-cat').value.trim()||'General',currency:$('#pnl-c').value,amount,date:$('#pnl-d').value});toast('✅ Added!');renderSaasProfitLoss();};
+window._saDelPnlEntry=async id=>{await call('DELETE','/saas/superadmin/profit-loss/'+id);toast('Deleted');renderSaasProfitLoss();};
 
 async function renderSaasSalesTeam(){
   const b=$('#sa-body');b.innerHTML='<div class="card">Loading Sales Team &amp; Withdrawals...</div>';
@@ -2104,24 +2128,95 @@ async function enhanceStudentFeeGrid(){
     });
   }finally{_sfFeeGridBusy=false;}
 }
-if(window.Android?.saveBase64File&&!window._sfApkDlHooked){
-  window._sfApkDlHooked=true;
+function sfDlHistKey(){return 'sf_dl_history_'+(sess?.school||getSchoolSlug()||'default');}
+window._sfGetDownloadHistory=()=>{try{const arr=JSON.parse(localStorage.getItem(sfDlHistKey())||'[]');return Array.isArray(arr)?arr:[];}catch(e){return [];}};
+window._sfLogDownload=(fileName,folderPath,sizeBytes=0,source='Export')=>{
+  try{
+    const arr=window._sfGetDownloadHistory(),now=new Date();
+    arr.unshift({id:Date.now(),fileName:String(fileName||'file'),folderPath:String(folderPath||'Downloads/'),sizeBytes:Number(sizeBytes)||0,source:String(source||'Export'),date:now.toISOString().slice(0,10),time:now.toTimeString().slice(0,8)});
+    localStorage.setItem(sfDlHistKey(),JSON.stringify(arr.slice(0,150)));
+    if(document.getElementById('sf-dlh-tbody'))renderAdminDownloadHistory();
+  }catch(e){}
+};
+function renderAdminDownloadHistory(){
+  const b=$('#a-body');if(!b)return;
+  const rows=window._sfGetDownloadHistory(),q=($('#sf-dlh-q')?.value||'').trim().toLowerCase(),dt=$('#sf-dlh-dt')?.value||'';
+  const filt=rows.filter(r=>(!dt||r.date===dt)&&(!q||`${r.fileName} ${r.folderPath} ${r.source}`.toLowerCase().includes(q)));
+  if(!document.getElementById('sf-dlh-wrap')){
+    b.innerHTML='<div class="card" id="sf-dlh-wrap"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><div><h2 class="m0">📥 School Download History</h2><small style="color:#64748b;">Saved locally on your device (0 KB database load) • Shows latest renamed filenames &amp; dates</small></div><button type="button" class="red btn-xs" onclick="if(confirm(\'Clear local download history?\')){localStorage.removeItem(\''+sfDlHistKey()+'\');renderAdminDownloadHistory();}">🗑️ Clear History</button></div><div class="row theme-filter-bar"><input id="sf-dlh-q" class="custom-input" placeholder="🔍 Search filename or folder..." oninput="renderAdminDownloadHistory()"><input id="sf-dlh-dt" type="date" class="custom-input" onchange="renderAdminDownloadHistory()"></div><div class="table-wrap"><table><thead><tr><th>#</th><th>Latest File Name</th><th>Save Path / Folder</th><th>Date &amp; Time</th><th>Size</th></tr></thead><tbody id="sf-dlh-tbody"></tbody></table></div></div>';
+  }
+  const tb=document.getElementById('sf-dlh-tbody');if(!tb)return;
+  tb.innerHTML=filt.map((r,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(r.fileName)+'</b></td><td><span class="badge info">📁 '+esc(r.folderPath)+'</span></td><td>'+esc(r.date)+' <small>'+esc(r.time)+'</small></td><td>'+formatBytes(r.sizeBytes)+'</td></tr>').join('')||'<tr><td colspan="5">No downloaded files recorded yet.</td></tr>';
+}
+window._sfOpenSaveAsModal=(defName,blobPromise,mimeHint='application/octet-stream')=>{
+  const extMatch=String(defName||'').match(/(\.[a-z0-9]{1,6})$/i),ext=extMatch?extMatch[1]:'';
+  const defPath=localStorage.getItem('sf_last_dl_path')||'Downloads/SchoolField/';
+  window._sfPendingSaveJob={blobPromise,ext,mimeHint};
+  openModalBox('<h3 style="margin-top:0;">💾 Export / Download File</h3><p style="font-size:12px;color:#64748b;">Rename your file and choose save folder/path before downloading:</p><label style="font-size:11.5px;">📝 File Name (with extension '+(ext||'').toUpperCase()+')</label><input id="sf-dl-fname" class="custom-input" value="'+esc(defName)+'"><label style="font-size:11.5px;">📁 Save Path / Folder Label</label><div class="row" style="margin-bottom:8px;"><select id="sf-dl-psel" class="custom-select m0" onchange="if(this.value!==\'custom\')$(\'#sf-dl-path\').value=this.value;"><option value="Downloads/SchoolField/">Downloads/SchoolField/</option><option value="Downloads/SchoolField/Reports/">Downloads/SchoolField/Reports/</option><option value="Downloads/SchoolField/Vouchers/">Downloads/SchoolField/Vouchers/</option><option value="Documents/SchoolField/">Documents/SchoolField/</option><option value="custom">Custom Path...</option></select><input id="sf-dl-path" class="custom-input m0" value="'+esc(defPath)+'" placeholder="Folder path"></div><div style="display:flex;flex-direction:column;gap:8px;"><button type="button" class="green w-100" onclick="window._sfConfirmSaveDownload(\'default\')">⬇️ Download &amp; Save</button>'+(typeof window.showSaveFilePicker==='function'?'<button type="button" class="btn-xs" onclick="window._sfConfirmSaveDownload(\'picker\')">📂 Choose Exact Device Folder (Save As...)</button>':'')+(navigator.share?'<button type="button" class="btn-xs" onclick="window._sfConfirmSaveDownload(\'share\')">📤 Share / Save to Files App</button>':'')+'<button type="button" class="gray w-100" onclick="this.closest(\'.modal-overlay\').remove()">Cancel</button></div>','460px');
+};
+window._sfConfirmSaveDownload=async mode=>{
+  const job=window._sfPendingSaveJob;if(!job)return;
+  let fname=($('#sf-dl-fname')?.value||'').trim()||('SchoolField_Export_'+Date.now()+job.ext);
+  if(job.ext&&!fname.toLowerCase().endsWith(job.ext.toLowerCase()))fname+=job.ext;
+  const fpath=($('#sf-dl-path')?.value||'Downloads/SchoolField/').trim();
+  localStorage.setItem('sf_last_dl_path',fpath);
+  try{
+    const blob=await job.blobPromise,mime=blob.type||job.mimeHint||'application/octet-stream';
+    if(mode==='picker'&&typeof window.showSaveFilePicker==='function'){
+      const handle=await window.showSaveFilePicker({suggestedName:fname});
+      const wr=await handle.createWritable();await wr.write(blob);await wr.close();
+      window._sfLogDownload(handle.name||fname,fpath,blob.size,'Save As');
+      document.querySelector('.modal-overlay')?.remove();return toast('✅ Saved: '+(handle.name||fname));
+    }
+    if(mode==='share'&&navigator.share){
+      const file=new File([blob],fname,{type:mime});
+      if(!navigator.canShare||navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:fname});
+        window._sfLogDownload(fname,fpath,blob.size,'Share / Files');
+        document.querySelector('.modal-overlay')?.remove();return;
+      }
+    }
+    if(window.Android?.saveBase64File){
+      const fr=new FileReader();
+      fr.onloadend=()=>{
+        try{
+          if(window.Android.saveBase64FileWithPath)window.Android.saveBase64FileWithPath(fname,mime,fr.result,fpath);
+          else window.Android.saveBase64File(fname,mime,fr.result);
+        }catch(e){window.Android.saveBase64File(fname,mime,fr.result);}
+        window._sfLogDownload(fname,fpath,blob.size,'APK');
+        document.querySelector('.modal-overlay')?.remove();toast('✅ Saved in '+fpath+fname);
+      };
+      fr.readAsDataURL(blob);return;
+    }
+    window._sfBypassDlPrompt=true;
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>{window._sfBypassDlPrompt=false;},300);
+    window._sfLogDownload(fname,fpath,blob.size,'Browser');
+    document.querySelector('.modal-overlay')?.remove();toast('✅ Downloaded: '+fname);
+  }catch(e){if(e?.name!=='AbortError')toast(e?.message||'Download failed','error');}
+};
+if(!window._sfGlobalDlHooked){
+  window._sfGlobalDlHooked=true;
+  const _origAClick=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){
+    if(!window._sfBypassDlPrompt&&this.hasAttribute('download')){
+      const href=this.getAttribute('href')||'';
+      if(href.startsWith('blob:')||href.startsWith('data:')||href.includes('download=1')){
+        const fn=this.getAttribute('download')||('SchoolField_'+Date.now());
+        const bp=href.startsWith('data:')?fetch(href).then(r=>r.blob()):fetch(href).then(r=>r.blob());
+        window._sfOpenSaveAsModal(fn,bp);return;
+      }
+    }
+    return _origAClick.apply(this,arguments);
+  };
   document.addEventListener('click',e=>{
+    if(window._sfBypassDlPrompt)return;
     const a=e.target?.closest?.('a[download]');if(!a)return;
     const href=a.getAttribute('href')||'';
-    if(!href.startsWith('blob:')&&!href.startsWith('data:'))return;
+    if(!href.startsWith('blob:')&&!href.startsWith('data:')&&!href.includes('download=1'))return;
     e.preventDefault();e.stopPropagation();
-    const fn=a.getAttribute('download')||`SchoolField_${Date.now()}`;
-    if(href.startsWith('data:')){
-      const mt=(href.match(/^data:([^;]+)/)||[])[1]||'application/octet-stream';
-      window.Android.saveBase64File(fn,mt,href);
-      return;
-    }
-    fetch(href).then(r=>r.blob()).then(b=>{
-      const fr=new FileReader();
-      fr.onloadend=()=>window.Android.saveBase64File(fn,b.type||'application/octet-stream',fr.result);
-      fr.readAsDataURL(b);
-    }).catch(()=>{});
+    const fn=a.getAttribute('download')||('SchoolField_'+Date.now());
+    window._sfOpenSaveAsModal(fn,fetch(href).then(r=>r.blob()));
   },true);
 }
 let _mutBusy=false;

@@ -79,7 +79,8 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS saas_push_subs(id INTEGER PRIMARY KEY AUTOINCREMENT, sub_key TEXT UNIQUE, role TEXT, school_id INTEGER, user_key TEXT, subscription TEXT, last_title TEXT, last_body TEXT, last_url TEXT, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_leads(id INTEGER PRIMARY KEY AUTOINCREMENT, lead_type TEXT, name TEXT, school_name TEXT, school_slug TEXT, whatsapp TEXT, country TEXT, system_type TEXT, email TEXT, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_sales_team(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT, whatsapp TEXT, email TEXT, country TEXT, commission_pct REAL DEFAULT 20, status TEXT DEFAULT 'pending', note TEXT, created_at TEXT, approved_at TEXT)`,
-      `CREATE TABLE IF NOT EXISTS saas_sales_withdrawals(id INTEGER PRIMARY KEY AUTOINCREMENT, partner_id INTEGER, partner_code TEXT, partner_name TEXT, currency TEXT, amount REAL, payout_method TEXT, payout_account TEXT, status TEXT DEFAULT 'pending', trx_id TEXT DEFAULT '', proof_image TEXT DEFAULT '', admin_note TEXT DEFAULT '', created_at TEXT, reviewed_at TEXT)`
+      `CREATE TABLE IF NOT EXISTS saas_sales_withdrawals(id INTEGER PRIMARY KEY AUTOINCREMENT, partner_id INTEGER, partner_code TEXT, partner_name TEXT, currency TEXT, amount REAL, payout_method TEXT, payout_account TEXT, status TEXT DEFAULT 'pending', trx_id TEXT DEFAULT '', proof_image TEXT DEFAULT '', admin_note TEXT DEFAULT '', created_at TEXT, reviewed_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS saas_super_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, category TEXT, currency TEXT DEFAULT '$', amount REAL, date TEXT, note TEXT, created_at TEXT)`
     ], 'write');
     for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN over_limit_spotted INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN over_limit_count INTEGER DEFAULT 0`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`, `ALTER TABLE pending_signups ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE super_schools ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE school_payments ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN commission_pct REAL DEFAULT 20`, `ALTER TABLE saas_sales_team ADD COLUMN note TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_method TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_account TEXT DEFAULT ''`, `ALTER TABLE saas_push_subs ADD COLUMN last_icon TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_hash TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_enc TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_methods TEXT DEFAULT '[]'`]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
@@ -1848,6 +1849,102 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
       cfg.sales_commission_pct = Math.max(1, Math.min(80, Number(req.body?.sales_commission_pct) || 20));
       await saveConfig(cfg);
       res.json({ ok: 1, sales_commission_pct: cfg.sales_commission_pct });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.get('/api/saas/superadmin/profit-loss', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const cfg = await getConfig();
+      const year = String(req.query.year || new Date().getFullYear()).trim();
+      const month = String(req.query.month || 'ALL').trim();
+      const ymPrefix = month !== 'ALL' ? `${year}-${month.padStart(2, '0')}` : `${year}-`;
+      const [schoolsRes, paysRes, wdsRes, teamRes, ledRes] = await Promise.all([
+        masterDb.execute('SELECT id, name, slug, country, system_type, currency, status FROM super_schools'),
+        masterDb.execute("SELECT * FROM school_payments WHERE COALESCE(status,'active')='active' ORDER BY id DESC"),
+        masterDb.execute("SELECT * FROM saas_sales_withdrawals WHERE status='approved' ORDER BY id DESC"),
+        masterDb.execute('SELECT code, commission_pct FROM saas_sales_team').catch(() => ({ rows: [] })),
+        masterDb.execute('SELECT * FROM saas_super_ledger ORDER BY date DESC, id DESC LIMIT 500').catch(() => ({ rows: [] }))
+      ]);
+      const scMap = new Map(schoolsRes.rows.map(s => [Number(s.id), s]));
+      const pctMap = new Map(teamRes.rows.map(t => [String(t.code || '').toUpperCase(), Number(t.commission_pct) || 20]));
+      const getScCur = s => (s && (cfg.pricing?.[s.system_type]?.currency || (s.country === 'PK' ? 'Rs.' : s.currency))) || 'Rs.';
+      const activeDbs = schoolsRes.rows.filter(s => s.slug !== 'demo' && s.slug !== 'default' && s.status === 'active').length;
+      const totalDbs = schoolsRes.rows.filter(s => s.slug !== 'demo' && s.slug !== 'default').length;
+      const dbPerSchool = Number(cfg.db_cost_per_school) || 0, dbBase = Number(cfg.db_base_cost) || 0, dbCur = cfg.db_cost_currency || '$';
+      const monthsMul = month !== 'ALL' ? 1 : 12;
+      const autoDbExpense = Math.round(((activeDbs * dbPerSchool) + dbBase) * monthsMul * 100) / 100;
+
+      const addCur = (obj, c, v) => { const k = c || '$'; obj[k] = Math.round(((obj[k] || 0) + (Number(v) || 0)) * 100) / 100; };
+      const schoolIncomeByCur = {}, customIncomeByCur = {}, totalIncomeByCur = {};
+      const dbExpenseByCur = {}, salesCommPaidByCur = {}, salesCommEarnedByCur = {}, customExpenseByCur = {}, totalExpenseByCur = {}, netByCur = {};
+
+      if (autoDbExpense > 0) addCur(dbExpenseByCur, dbCur, autoDbExpense);
+
+      const schoolPayments = [];
+      for (const py of paysRes.rows) {
+        const dt = String(py.paid_date || py.created_at || '');
+        if (!dt.startsWith(ymPrefix)) continue;
+        const sc = scMap.get(Number(py.school_id)), cur = getScCur(sc);
+        addCur(schoolIncomeByCur, cur, py.amount);
+        if (py.sales_code) {
+          const pct = pctMap.get(String(py.sales_code).toUpperCase()) ?? (Number(cfg.sales_commission_pct) || 20);
+          addCur(salesCommEarnedByCur, cur, (Number(py.amount) || 0) * (pct / 100));
+        }
+        schoolPayments.push({ ...py, currency: cur });
+      }
+      const commissionRows = [];
+      for (const w of wdsRes.rows) {
+        const dt = String(w.reviewed_at || w.created_at || '');
+        if (!dt.startsWith(ymPrefix)) continue;
+        addCur(salesCommPaidByCur, w.currency || '$', w.amount);
+        commissionRows.push(w);
+      }
+      const ledgerRows = [];
+      for (const l of ledRes.rows) {
+        const dt = String(l.date || l.created_at || '');
+        if (!dt.startsWith(ymPrefix)) continue;
+        if (l.kind === 'collection') addCur(customIncomeByCur, l.currency || '$', l.amount);
+        else addCur(customExpenseByCur, l.currency || '$', l.amount);
+        ledgerRows.push(l);
+      }
+      const allCurs = new Set([...Object.keys(schoolIncomeByCur), ...Object.keys(customIncomeByCur), ...Object.keys(dbExpenseByCur), ...Object.keys(salesCommPaidByCur), ...Object.keys(salesCommEarnedByCur), ...Object.keys(customExpenseByCur)]);
+      for (const c of allCurs) {
+        const inc = (schoolIncomeByCur[c] || 0) + (customIncomeByCur[c] || 0);
+        const commUsed = salesCommPaidByCur[c] || salesCommEarnedByCur[c] || 0;
+        const exp = (dbExpenseByCur[c] || 0) + commUsed + (customExpenseByCur[c] || 0);
+        totalIncomeByCur[c] = Math.round(inc * 100) / 100;
+        totalExpenseByCur[c] = Math.round(exp * 100) / 100;
+        netByCur[c] = Math.round((inc - exp) * 100) / 100;
+      }
+      res.json({
+        year, month,
+        dbConfig: { db_cost_per_school: dbPerSchool, db_base_cost: dbBase, db_cost_currency: dbCur, active_dbs: activeDbs, total_dbs: totalDbs, auto_db_expense: autoDbExpense },
+        summary: { schoolIncomeByCur, customIncomeByCur, totalIncomeByCur, dbExpenseByCur, salesCommPaidByCur, salesCommEarnedByCur, customExpenseByCur, totalExpenseByCur, netByCur },
+        ledgerRows, schoolPayments, commissionRows
+      });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.post('/api/saas/superadmin/profit-loss', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const { kind = 'expense', title, category = 'General', currency = '$', amount, date, note = '' } = req.body || {};
+      if (!title || !(Number(amount) > 0)) return res.status(400).json({ error: 'Title and valid amount required' });
+      const dt = (date && /^\d{4}-\d{2}-\d{2}$/.test(String(date))) ? String(date) : new Date().toISOString().slice(0, 10);
+      await masterDb.execute({ sql: 'INSERT INTO saas_super_ledger(kind,title,category,currency,amount,date,note,created_at) VALUES(?,?,?,?,?,?,?,?)', args: [kind === 'collection' ? 'collection' : 'expense', String(title).trim(), String(category).trim(), String(currency || '$').trim(), Number(amount), dt, String(note || '').trim(), new Date().toISOString()] });
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.delete('/api/saas/superadmin/profit-loss/:id', auth(['SuperAdmin']), async (req, res) => {
+    try { await ensureSaasMaster(); await masterDb.execute({ sql: 'DELETE FROM saas_super_ledger WHERE id=?', args: [Number(req.params.id)] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+  app.put('/api/saas/superadmin/profit-loss/db-cost', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      const cfg = await getConfig();
+      cfg.db_cost_per_school = Math.max(0, Number(req.body?.db_cost_per_school) || 0);
+      cfg.db_base_cost = Math.max(0, Number(req.body?.db_base_cost) || 0);
+      cfg.db_cost_currency = String(req.body?.db_cost_currency || '$').trim() || '$';
+      await saveConfig(cfg);
+      res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.post('/api/saas/superadmin/run-cleanup', auth(['SuperAdmin']), async (req, res) => { try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
