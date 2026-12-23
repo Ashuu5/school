@@ -1,6 +1,7 @@
 (function(){
 const _bootSchoolSlug=(new URLSearchParams(location.search).get('school')||'').trim().toLowerCase();
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._sfDeferredInstall=e;if(window._sfRenderTopInstallBar)window._sfRenderTopInstallBar();});
+if('serviceWorker'in navigator&&!window.Android){navigator.serviceWorker.getRegistration('/').then(r=>{if(!r)navigator.serviceWorker.register('/api/saas/app-sw.js',{scope:'/'}).catch(()=>{});}).catch(()=>{});}
 const _hasSchoolParam=!!_bootSchoolSlug;
 if(!sessionStorage.getItem('token')&&!_hasSchoolParam)document.documentElement.classList.add('saas-preboot-landing');
 const OFFICIAL_LOCK_TEXT='🔒 This School Portal is temporarily suspended by SchoolField Cloud Administration. Please contact SchoolField Billing & Support (WhatsApp: +923360905180) to restore access.';

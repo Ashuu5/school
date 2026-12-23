@@ -773,9 +773,9 @@ res.setHeader('Cache-Control', 'no-store');
                 const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
                 if (w >= 48 && h >= 48) szStr = `${w}x${h}`;
               }
-              icons = [
-                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/192.png?v=${hash}`, sizes: szStr, type: mime, purpose: 'any' },
-                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/512.png?v=${hash}`, sizes: szStr, type: mime, purpose: 'any' }
+             icons = [
+                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/192.png?v=${hash}`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+                { src: `/api/saas/pwa-icon/${encodeURIComponent(schoolRow.slug)}/512.png?v=${hash}`, sizes: '512x512', type: 'image/png', purpose: 'any' }
               ];
             }
           }
