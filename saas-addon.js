@@ -169,7 +169,8 @@ module.exports = function registerSaasAddon(app, deps) {
     await db.batch([
       `CREATE TABLE IF NOT EXISTS school_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, room_type TEXT, parent_cnic TEXT, parent_name TEXT, teacher_id INTEGER, teacher_name TEXT, sender_role TEXT, sender_name TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS school_complaints(id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, student_name TEXT, student_class TEXT, student_roll TEXT, parent_cnic TEXT, parent_name TEXT, filed_by_role TEXT, filed_by_name TEXT, category TEXT, priority TEXT DEFAULT 'Normal', subject TEXT, description TEXT, status TEXT DEFAULT 'Open', response TEXT, responded_by TEXT, created_at TEXT, updated_at TEXT)`,
-      `CREATE TABLE IF NOT EXISTS portal_presence(user_key TEXT PRIMARY KEY, role TEXT, name TEXT, extra TEXT, last_seen TEXT)`
+      `CREATE TABLE IF NOT EXISTS portal_presence(user_key TEXT PRIMARY KEY, role TEXT, name TEXT, extra TEXT, last_seen TEXT)`,
+      `CREATE TABLE IF NOT EXISTS download_history(id INTEGER PRIMARY KEY AUTOINCREMENT, file_name TEXT, folder_path TEXT, size_bytes INTEGER DEFAULT 0, source TEXT, is_auto INTEGER DEFAULT 0, actor_name TEXT, device_type TEXT, date TEXT, time TEXT, created_at TEXT)`
     ], 'write');
     for (const s of ['ALTER TABLE school_chats ADD COLUMN is_read INTEGER DEFAULT 0', "ALTER TABLE school_chats ADD COLUMN media_type TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN media_data TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN hidden_for TEXT DEFAULT ''", 'ALTER TABLE school_complaints ADD COLUMN admin_read INTEGER DEFAULT 0', 'ALTER TABLE school_complaints ADD COLUMN parent_read INTEGER DEFAULT 0', 'ALTER TABLE school ADD COLUMN notif_last_read_id INTEGER DEFAULT 0']) { try { await db.execute(s); } catch (e) {} }
     schoolMetaReady.add(db);
@@ -1678,6 +1679,26 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
       if (!tc) return res.status(404).json({ error: 'Teacher not found' });
       const rows = (await req.db.execute({ sql: 'SELECT * FROM salaries WHERE teacher_id=? ORDER BY date ASC, id ASC', args: [tc.id] })).rows;
       res.json({ teacher: tc, salaries: rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/download-history', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const rows = (await req.db.execute('SELECT * FROM download_history ORDER BY id DESC LIMIT 250')).rows;
+      res.json({ rows });
+    } catch (e) { res.json({ rows: [] }); }
+  });
+  app.post('/api/saas/download-history', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const { file_name = 'file', folder_path = 'Downloads/', size_bytes = 0, source = 'Export', is_auto = false, device_type = '', date = '', time = '' } = req.body || {};
+      const now = new Date();
+      await req.db.execute({
+        sql: 'INSERT INTO download_history(file_name,folder_path,size_bytes,source,is_auto,actor_name,device_type,date,time,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+        args: [String(file_name).slice(0, 180), String(folder_path).slice(0, 180), Number(size_bytes) || 0, String(source).slice(0, 60), is_auto ? 1 : 0, String(req.sess.name || req.sess.user || 'Admin').slice(0, 80), String(device_type).slice(0, 40), String(date || now.toISOString().slice(0, 10)), String(time || now.toTimeString().slice(0, 8)), now.toISOString()]
+      });
+      res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
