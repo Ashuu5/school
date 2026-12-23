@@ -11,7 +11,7 @@ module.exports = function registerSaasAddon(app, deps) {
   function decPwd(e) { if (!e || !String(e).includes(':')) return ''; try { const [ivH, dH, tH] = String(e).split(':'), d = crypto.createDecipheriv('aes-256-gcm', VAULT_KEY, Buffer.from(ivH, 'hex')); d.setAuthTag(Buffer.from(tH, 'hex')); return d.update(dH, 'hex', 'utf8') + d.final('utf8'); } catch (err) { return ''; } }
 
   const DEFAULT_CONFIG = {
-    platform_url: process.env.APP_BASE_URL || '', free_trial_enabled: false, trial_hours: 24, demo_minutes: 60, auto_lock_expired: true, strict_country_pricing: true, trial_delete_after_days: 3, log_retention_days: 30, sales_commission_pct: 20,
+    platform_url: process.env.APP_BASE_URL || '', free_trial_enabled: false, trial_hours: 24, demo_minutes: 60, auto_lock_expired: true, strict_country_pricing: true, trial_delete_after_days: 3, log_retention_days: 30, sales_commission_pct: 20, sales_install_commission_pct: 20,
     promo_banner: { enabled: false, title: '', subtitle: '', cta_text: '💎 Grab Offer', pc_image: '', mobile_image: '' },
     polar_webhook_secret: process.env.POLAR_WEBHOOK_SECRET || '', paddle_webhook_secret: process.env.PADDLE_WEBHOOK_SECRET || '',
     custom_payments: [
@@ -82,7 +82,7 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS saas_sales_withdrawals(id INTEGER PRIMARY KEY AUTOINCREMENT, partner_id INTEGER, partner_code TEXT, partner_name TEXT, currency TEXT, amount REAL, payout_method TEXT, payout_account TEXT, status TEXT DEFAULT 'pending', trx_id TEXT DEFAULT '', proof_image TEXT DEFAULT '', admin_note TEXT DEFAULT '', created_at TEXT, reviewed_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_super_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, category TEXT, currency TEXT DEFAULT '$', amount REAL, date TEXT, note TEXT, created_at TEXT)`
     ], 'write');
-    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN over_limit_spotted INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN over_limit_count INTEGER DEFAULT 0`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`, `ALTER TABLE pending_signups ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE super_schools ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE school_payments ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN commission_pct REAL DEFAULT 20`, `ALTER TABLE saas_sales_team ADD COLUMN note TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_method TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_account TEXT DEFAULT ''`, `ALTER TABLE saas_push_subs ADD COLUMN last_icon TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_hash TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_enc TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_methods TEXT DEFAULT '[]'`]) { try { await masterDb.execute(sql); } catch (e) {} }
+    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN over_limit_spotted INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN over_limit_count INTEGER DEFAULT 0`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`, `ALTER TABLE pending_signups ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE super_schools ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE school_payments ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN commission_pct REAL DEFAULT 20`, `ALTER TABLE saas_sales_team ADD COLUMN note TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_method TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_account TEXT DEFAULT ''`, `ALTER TABLE saas_push_subs ADD COLUMN last_icon TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_hash TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_enc TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_methods TEXT DEFAULT '[]'`, `ALTER TABLE saas_sales_team ADD COLUMN install_commission_pct REAL`, `ALTER TABLE pending_signups ADD COLUMN setup_fee REAL DEFAULT 0`, `ALTER TABLE school_payments ADD COLUMN install_fee REAL DEFAULT 0`]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
   }
 
@@ -330,7 +330,7 @@ await masterDb.execute({ sql: "UPDATE super_schools SET name=?, phone=COALESCE(N
       scRow = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE slug=?', args: [ps.slug] })).rows[0];
       try { await triggerGithubApkBuild(scRow, req); apkMsg = ' & APK Build started!'; } catch (err) { apkMsg = ` (${err.message})`; }
     }
-   await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,sales_code,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", args: [scRow.id, scRow.name, ps.sales_code || scRow.sales_code || '', cycleLabel(cycle), String(new Date().getFullYear()), ps.amount, todayStr, ps.pay_method, `Ref: ${ps.ref_code} | Trx: ${ps.trx_id}`, scRow.next_due_date, 'active', new Date().toISOString()] });
+   await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,sales_code,month,year,amount,install_fee,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", args: [scRow.id, scRow.name, ps.sales_code || scRow.sales_code || '', cycleLabel(cycle), String(new Date().getFullYear()), ps.amount, Number(ps.setup_fee) || 0, todayStr, ps.pay_method, `Ref: ${ps.ref_code} | Trx: ${ps.trx_id}`, scRow.next_due_date, 'active', new Date().toISOString()] });
     await masterDb.execute({ sql: "UPDATE pending_signups SET status='approved', reviewed_at=?, approved_school_id=? WHERE id=?", args: [new Date().toISOString(), scRow.id, ps.id] });
     return { scRow, apkMsg, portalUrl: `${resolvePlatformUrl(req, cfg)}/?school=${encodeURIComponent(scRow.slug)}` };
   }
@@ -809,7 +809,7 @@ res.setHeader('Cache-Control', 'no-store');
         schoolMeta = { slug: schoolRow.slug, logo: effLogo, logo_hash, ref_code: schoolRow.ref_code || '', name: schoolRow.name, status: schoolRow.status, plan_status: schoolRow.plan_status || 'active', plan_cycle: schoolRow.plan_cycle || 'monthly', trial_ends_at: schoolRow.trial_ends_at || '', apk_status: schoolRow.apk_status || 'none', country: row.country || schoolRow.country || 'PK', system_type: row.system_type || schoolRow.system_type || 'PK_BOARDS', currency: row.currency || schoolRow.currency || 'Rs.', id_label: row.id_label || 'Parent CNIC', login_key_type: row.login_key_type || 'cnic', attendance_mode: row.attendance_mode || 'daily', period_count: Number(row.period_count) || 8, result_template: row.result_template || 'classic-royal', voucher_template: row.voucher_template || 'classic-official', stamp_image: row.stamp_image || '', signature_image: row.signature_image || '', pc_hub_look: row.pc_hub_look || 'real-glass', exams: exams.length ? exams : (SYSTEM_TEMPLATES[row.system_type || 'PK_BOARDS']?.exams || []), weekend_days: row.weekend_days || 'Sunday' };
       }
       const [mediaRows, activeCountRes] = await Promise.all([masterDb.execute('SELECT * FROM saas_media ORDER BY id DESC LIMIT 30').catch(() => ({ rows: [] })), masterDb.execute("SELECT COUNT(*) c FROM super_schools WHERE slug!='demo' AND status='active'").catch(() => ({ rows: [{ c: 1 }] }))]);
-      res.json({ app_version: APP_VERSION, brandLogo, platform_url: resolvePlatformUrl(req, cfg), promo_banner: cfg.promo_banner?.enabled ? cfg.promo_banner : null, free_trial_enabled: !!cfg.free_trial_enabled, trial_hours: cfg.trial_hours || 24, demo_minutes: cfg.demo_minutes || 60, sales_commission_pct: Number(cfg.sales_commission_pct) || 20, discounts: cfg.discounts || null, pricing: cfg.pricing, activeSchoolsCount: Number(activeCountRes.rows[0]?.c || 1), media: mediaRows.rows, templates: Object.fromEntries(Object.entries(SYSTEM_TEMPLATES).map(([k, v]) => [k, { country: v.country, currency: v.currency, id_label: v.id_label, login_key_type: v.login_key_type, attendance_mode: v.attendance_mode, classes: v.classes, exams: v.exams, grading: v.grading }])), schoolMeta });
+      res.json({ app_version: APP_VERSION, brandLogo, platform_url: resolvePlatformUrl(req, cfg), promo_banner: cfg.promo_banner?.enabled ? cfg.promo_banner : null, free_trial_enabled: !!cfg.free_trial_enabled, trial_hours: cfg.trial_hours || 24, demo_minutes: cfg.demo_minutes || 60, sales_commission_pct: Number(cfg.sales_commission_pct) || 20, sales_install_commission_pct: (cfg.sales_install_commission_pct !== undefined && cfg.sales_install_commission_pct !== null) ? Number(cfg.sales_install_commission_pct) : (Number(cfg.sales_commission_pct) || 20), discounts: cfg.discounts || null, pricing: cfg.pricing, activeSchoolsCount: Number(activeCountRes.rows[0]?.c || 1), media: mediaRows.rows, templates: Object.fromEntries(Object.entries(SYSTEM_TEMPLATES).map(([k, v]) => [k, { country: v.country, currency: v.currency, id_label: v.id_label, login_key_type: v.login_key_type, attendance_mode: v.attendance_mode, classes: v.classes, exams: v.exams, grading: v.grading }])), schoolMeta });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -1360,17 +1360,24 @@ function parsePayoutMethods(p) {
   }
   async function buildSalesPartnerStats(p) {
     const codeU = String(p.code || '').toUpperCase(), pct = Number(p.commission_pct) || 0;
+    const instPct = (p.install_commission_pct !== null && p.install_commission_pct !== undefined && p.install_commission_pct !== '') ? Number(p.install_commission_pct) : pct;
     const [schoolsRes, pendRes, paysRes, wdRes] = await Promise.all([
       masterDb.execute({ sql: 'SELECT id, name, slug, ref_code, sales_code, country, currency, plan_cycle, monthly_fee, plan_status, status, created_at, next_due_date FROM super_schools WHERE UPPER(sales_code)=?', args: [codeU] }),
       masterDb.execute({ sql: "SELECT id, name, slug, sales_code, currency, amount, billing_cycle, created_at FROM pending_signups WHERE status='pending' AND UPPER(sales_code)=?", args: [codeU] }),
-      masterDb.execute({ sql: 'SELECT id, school_id, sales_code, amount, paid_date, month, year, status FROM school_payments WHERE UPPER(sales_code)=?', args: [codeU] }),
+      masterDb.execute({ sql: 'SELECT id, school_id, sales_code, amount, COALESCE(install_fee,0) AS install_fee, paid_date, month, year, status FROM school_payments WHERE UPPER(sales_code)=?', args: [codeU] }),
       masterDb.execute({ sql: 'SELECT * FROM saas_sales_withdrawals WHERE partner_id=? ORDER BY id DESC LIMIT 100', args: [p.id] }).catch(() => ({ rows: [] }))
     ]);
     const commByCur = {}, withdrawnByCur = {}, pendWdByCur = {}, availByCur = {};
     const brought_schools = schoolsRes.rows.map(s => {
       const sPays = paysRes.rows.filter(py => Number(py.school_id) === Number(s.id) && (py.status || 'active') === 'active');
       const totalPaid = sPays.reduce((sum, py) => sum + (Number(py.amount) || 0), 0) || Number(s.monthly_fee) || 0;
-      const comm = Math.round(totalPaid * (pct / 100) * 100) / 100;
+      const commRaw = sPays.length
+        ? sPays.reduce((sum, py) => {
+            const amt = Number(py.amount) || 0, inst = Math.min(amt, Number(py.install_fee) || 0), pl = Math.max(0, amt - inst);
+            return sum + (pl * (pct / 100)) + (inst * (instPct / 100));
+          }, 0)
+        : (totalPaid * (pct / 100));
+      const comm = Math.round(commRaw * 100) / 100;
       const cur = s.currency || (String(s.country || '').toUpperCase() === 'PK' ? 'Rs.' : '$');
       commByCur[cur] = Math.round(((commByCur[cur] || 0) + comm) * 100) / 100;
       return { ...s, currency: cur, total_paid: totalPaid, commission_earned: comm };
@@ -1415,8 +1422,8 @@ function parsePayoutMethods(p) {
       if (!summ.payout_method || !summ.payout_account) return res.status(400).json({ error: 'Add your receiving Payment Method & Account details!' });
       const pref = cleanName.replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'SF';
       const partnerCode = `ST-${pref}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-      const commPct = Number(cfg.sales_commission_pct) || 20, nowIso = new Date().toISOString();
-      await masterDb.execute({ sql: 'INSERT INTO saas_sales_team(code,name,whatsapp,email,country,pass_hash,pass_enc,payout_method,payout_account,payout_methods,commission_pct,status,note,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [partnerCode, cleanName, wa.value, cleanEmail, cleanCountry, bcrypt.hashSync(String(pass), 10), encPwd(String(pass)), summ.payout_method, summ.payout_account, JSON.stringify(pList), commPct, 'pending', cleanExp.slice(0, 200), nowIso] });
+      const commPct = Number(cfg.sales_commission_pct) || 20, instCommPct = (cfg.sales_install_commission_pct !== undefined && cfg.sales_install_commission_pct !== null) ? Number(cfg.sales_install_commission_pct) : commPct, nowIso = new Date().toISOString();
+      await masterDb.execute({ sql: 'INSERT INTO saas_sales_team(code,name,whatsapp,email,country,pass_hash,pass_enc,payout_method,payout_account,payout_methods,commission_pct,install_commission_pct,status,note,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [partnerCode, cleanName, wa.value, cleanEmail, cleanCountry, bcrypt.hashSync(String(pass), 10), encPwd(String(pass)), summ.payout_method, summ.payout_account, JSON.stringify(pList), commPct, instCommPct, 'pending', cleanExp.slice(0, 200), nowIso] });
       await masterDb.execute({ sql: 'INSERT INTO saas_leads(lead_type,name,school_name,school_slug,whatsapp,country,system_type,email,created_at) VALUES(?,?,?,?,?,?,?,?,?)', args: ['sales_partner', cleanName, cleanCountry, partnerCode, wa.value, cleanCountry, 'Sales Partner Application', cleanEmail, nowIso] }).catch(() => {});
       if (sendOwnerEmail) sendOwnerEmail(`🤝 New Sales Partner (${partnerCode}): ${cleanName}`, `<p><b>Code:</b> <code>${partnerCode}</code><br><b>Name:</b> ${cleanName}<br><b>WhatsApp:</b> <b>${wa.value}</b><br><b>Email:</b> ${cleanEmail}<br><b>Country:</b> ${cleanCountry}<br><b>Payout:</b> ${summ.payout_method} (${summ.payout_account})</p>`).catch(() => {});
       sendWebPushToTargets("role='SuperAdmin'", [], `🤝 Sales Partner: ${cleanName} (${partnerCode})`, `${wa.value} • ${cleanCountry}`, '/').catch(() => {});
@@ -1554,7 +1561,7 @@ function parsePayoutMethods(p) {
           if (d1.rows.length || d2.rows.length) return res.status(400).json({ error: 'Transaction ID already used!' });
         }
         const refCode = 'SF-' + crypto.randomBytes(3).toString('hex').toUpperCase(), passHash = bcrypt.hashSync(String(admin_pass), 10), passEnc = encPwd(String(admin_pass));
-      await masterDb.execute({ sql: `INSERT INTO pending_signups(ref_code,sales_code,name,slug,system_type,tier_id,max_students,country,ip_country,currency,billing_cycle,amount,phone,email,logo,admin_name,admin_user,admin_pass_hash,admin_pass_enc,pay_method,trx_id,proof_image,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [refCode, cleanSalesCode, name.trim(), slug, system_type, priceInfo?.id || '', tierMaxSt, tpl.country, ipCountry, currency, cycle, serverAmount, (phone || '').trim(), (email || '').trim(), logo || '', (admin_name || 'Head Admin').trim(), admin_user.trim(), passHash, passEnc, pay_method || 'Manual Transfer', cleanTrx, proof_image || '', 'pending', new Date().toISOString()] });
+      await masterDb.execute({ sql: `INSERT INTO pending_signups(ref_code,sales_code,name,slug,system_type,tier_id,max_students,country,ip_country,currency,billing_cycle,amount,setup_fee,phone,email,logo,admin_name,admin_user,admin_pass_hash,admin_pass_enc,pay_method,trx_id,proof_image,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [refCode, cleanSalesCode, name.trim(), slug, system_type, priceInfo?.id || '', tierMaxSt, tpl.country, ipCountry, currency, cycle, serverAmount, setupFee, (phone || '').trim(), (email || '').trim(), logo || '', (admin_name || 'Head Admin').trim(), admin_user.trim(), passHash, passEnc, pay_method || 'Manual Transfer', cleanTrx, proof_image || '', 'pending', new Date().toISOString()] });
         if (sendOwnerEmail) sendOwnerEmail(`💳 ${isResubscribe ? 'Re-Subscribe' : 'Pending Subscription'} (${refCode}): ${name.trim()}`, `<p>Ref: <b>${refCode}</b><br>School: <b>${name.trim()}</b> (${slug})<br>Plan: ${cycle} (${currency} ${serverAmount})<br>Method: ${pay_method}<br>Trx: <b>${cleanTrx || 'Auto'}</b></p>`).catch(() => {});
         sendWebPushToTargets("role='SuperAdmin'", [], `🆕 ${isResubscribe ? 'Re-Subscribe' : 'Approval Needed'}: ${name.trim()}`, `${cycle} • ${currency} ${serverAmount} (${pay_method})`, '/').catch(() => {});
         const matchedPay = (cfg.custom_payments || []).find(m => m.enabled && m.title === pay_method && m.checkout_url);
@@ -1808,7 +1815,7 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
         const st = await buildSalesPartnerStats(p);
         return { ...st, pass_plain: decPwd(p.pass_enc) };
       }));
-      res.json({ sales_commission_pct: Number(cfg.sales_commission_pct) || 20, partners, withdrawals: wdAll.rows });
+      res.json({ sales_commission_pct: Number(cfg.sales_commission_pct) || 20, sales_install_commission_pct: (cfg.sales_install_commission_pct !== undefined && cfg.sales_install_commission_pct !== null) ? Number(cfg.sales_install_commission_pct) : (Number(cfg.sales_commission_pct) || 20), partners, withdrawals: wdAll.rows });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.post('/api/saas/superadmin/sales-withdrawals/:id/approve', auth(['SuperAdmin']), async (req, res) => {
@@ -1831,7 +1838,7 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
   });  app.put('/api/saas/superadmin/sales-team/:id', auth(['SuperAdmin']), async (req, res) => {
     try {
       await ensureSaasMaster();
-      const id = Number(req.params.id), { status, commission_pct, code, note, payout_method, payout_account, payout_methods, new_pass } = req.body || {};
+      const id = Number(req.params.id), { status, commission_pct, install_commission_pct, code, note, payout_method, payout_account, payout_methods, new_pass } = req.body || {};
       const ex = (await masterDb.execute({ sql: 'SELECT * FROM saas_sales_team WHERE id=?', args: [id] })).rows[0];
       if (!ex) return res.status(404).json({ error: 'Partner not found' });
       const newStatus = status || ex.status, appAt = (newStatus === 'active' && !ex.approved_at) ? new Date().toISOString() : ex.approved_at;
@@ -1846,7 +1853,9 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
       }
       const pHash = (new_pass && String(new_pass).length >= 6) ? bcrypt.hashSync(String(new_pass), 10) : (ex.pass_hash || '');
       const pEnc = (new_pass && String(new_pass).length >= 6) ? encPwd(String(new_pass)) : (ex.pass_enc || '');
-      await masterDb.execute({ sql: 'UPDATE saas_sales_team SET status=?, commission_pct=?, code=?, note=?, payout_method=?, payout_account=?, payout_methods=?, pass_hash=?, pass_enc=?, approved_at=? WHERE id=?', args: [newStatus, commission_pct !== undefined ? Number(commission_pct) : ex.commission_pct, code ? String(code).trim().toUpperCase() : ex.code, note !== undefined ? String(note).trim() : (ex.note || ''), pMeth, pAcct, JSON.stringify(pArr), pHash, pEnc, appAt || '', id] });
+      const nextComm = commission_pct !== undefined && commission_pct !== '' ? Math.max(0, Math.min(80, Number(commission_pct))) : ex.commission_pct;
+      const nextInstComm = install_commission_pct !== undefined && install_commission_pct !== '' ? Math.max(0, Math.min(80, Number(install_commission_pct))) : (ex.install_commission_pct ?? nextComm);
+      await masterDb.execute({ sql: 'UPDATE saas_sales_team SET status=?, commission_pct=?, install_commission_pct=?, code=?, note=?, payout_method=?, payout_account=?, payout_methods=?, pass_hash=?, pass_enc=?, approved_at=? WHERE id=?', args: [newStatus, nextComm, nextInstComm, code ? String(code).trim().toUpperCase() : ex.code, note !== undefined ? String(note).trim() : (ex.note || ''), pMeth, pAcct, JSON.stringify(pArr), pHash, pEnc, appAt || '', id] });
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
@@ -1856,9 +1865,12 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
   app.put('/api/saas/superadmin/sales-commission', auth(['SuperAdmin']), async (req, res) => {
     try {
       const cfg = await getConfig();
-      cfg.sales_commission_pct = Math.max(1, Math.min(80, Number(req.body?.sales_commission_pct) || 20));
+      cfg.sales_commission_pct = Math.max(0, Math.min(80, Number(req.body?.sales_commission_pct ?? cfg.sales_commission_pct ?? 20)));
+      if (req.body?.sales_install_commission_pct !== undefined && req.body?.sales_install_commission_pct !== '') {
+        cfg.sales_install_commission_pct = Math.max(0, Math.min(80, Number(req.body.sales_install_commission_pct)));
+      }
       await saveConfig(cfg);
-      res.json({ ok: 1, sales_commission_pct: cfg.sales_commission_pct });
+      res.json({ ok: 1, sales_commission_pct: cfg.sales_commission_pct, sales_install_commission_pct: cfg.sales_install_commission_pct ?? cfg.sales_commission_pct });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   app.get('/api/saas/superadmin/profit-loss', auth(['SuperAdmin']), async (req, res) => {
@@ -1873,11 +1885,11 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
         masterDb.execute('SELECT id, name, slug, country, system_type, currency, status FROM super_schools'),
         masterDb.execute("SELECT * FROM school_payments WHERE COALESCE(status,'active')='active' ORDER BY id DESC"),
         masterDb.execute("SELECT * FROM saas_sales_withdrawals WHERE status='approved' ORDER BY id DESC"),
-        masterDb.execute('SELECT code, commission_pct FROM saas_sales_team').catch(() => ({ rows: [] })),
+        masterDb.execute('SELECT code, commission_pct, install_commission_pct FROM saas_sales_team').catch(() => ({ rows: [] })),
         masterDb.execute('SELECT * FROM saas_super_ledger ORDER BY date DESC, id DESC LIMIT 500').catch(() => ({ rows: [] }))
       ]);
       const scMap = new Map(schoolsRes.rows.map(s => [Number(s.id), s]));
-      const pctMap = new Map(teamRes.rows.map(t => [String(t.code || '').toUpperCase(), Number(t.commission_pct) || 20]));
+      const pctMap = new Map(teamRes.rows.map(t => [String(t.code || '').toUpperCase(), { pct: Number(t.commission_pct) || 20, inst: (t.install_commission_pct !== null && t.install_commission_pct !== undefined && t.install_commission_pct !== '') ? Number(t.install_commission_pct) : (Number(t.commission_pct) || 20) }]));
       const getScCur = s => (s && (cfg.pricing?.[s.system_type]?.currency || (s.country === 'PK' ? 'Rs.' : s.currency))) || 'Rs.';
       const activeDbs = schoolsRes.rows.filter(s => s.slug !== 'demo' && s.slug !== 'default' && s.status === 'active').length;
       const totalDbs = schoolsRes.rows.filter(s => s.slug !== 'demo' && s.slug !== 'default').length;
@@ -1900,8 +1912,9 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
         const cur = getScCur(sc);
         addCur(schoolIncomeByCur, cur, py.amount);
         if (py.sales_code) {
-          const pct = pctMap.get(String(py.sales_code).toUpperCase()) ?? (Number(cfg.sales_commission_pct) || 20);
-          addCur(salesCommEarnedByCur, cur, (Number(py.amount) || 0) * (pct / 100));
+          const pm = pctMap.get(String(py.sales_code).toUpperCase()) || { pct: Number(cfg.sales_commission_pct) || 20, inst: Number(cfg.sales_install_commission_pct ?? cfg.sales_commission_pct ?? 20) };
+          const amt = Number(py.amount) || 0, inst = Math.min(amt, Number(py.install_fee) || 0), pl = Math.max(0, amt - inst);
+          addCur(salesCommEarnedByCur, cur, (pl * (pm.pct / 100)) + (inst * (pm.inst / 100)));
         }
         schoolPayments.push({ ...py, currency: cur });
       }
