@@ -2235,8 +2235,7 @@ async function sfCleanAmpBlob(blob,fname){
     const isTxt=/\.(txt|csv)$/i.test(fname),isHtml=/\.(doc|xls)$/i.test(fname)||mt.includes('msword')||mt.includes('ms-excel')||mt.includes('text/html');
     if(!isTxt&&!isHtml)return blob;
     let txt=await blob.text();
-    txt=txt.replace(/&amp;(amp|lt|gt|quot|#39|#039);/gi,'&$1;');
-    if(isTxt)txt=txt.replace(/&amp;/gi,'&');
+    let prev;do{prev=txt;txt=txt.replace(/&amp;/gi,'&');}while(txt!==prev);
     return new Blob([txt],{type:blob.type||'application/octet-stream'});
   }catch(e){return blob;}
 }
