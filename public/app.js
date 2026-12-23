@@ -60,9 +60,9 @@ window.openExportModal=function(title,subtitleLines,headers,rows,filenameBase,se
 };
 window.runExportFormat=function(fmt){
   const job=window._exportJob;if(!job)return;
-  const unesc=v=>String(v??'').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&#039;/gi,"'");
+  const unesc=v=>{let s=String(v??''),p;do{p=s;s=s.replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&#039;/gi,"'");}while(s!==p);return s;};
   const{title,subtitleLines,headers,rows,filenameBase,sections}=job,allS=sections&&sections.length?sections:[{title:'',headers,rows}],sn=unesc((window.schoolData&&window.schoolData.name)||'SchoolHub'),cleanTitle=unesc(title),tMid=getComputedStyle(document.documentElement).getPropertyValue('--theme-mid').trim()||'#19472F';
-  let lg=(window.schoolData&&window.schoolData.logo)||'';if(lg&&lg.startsWith('/'))lg=location.origin+lg;
+  let lg=(window.schoolData&&window.schoolData.logo)||(window._saasState&&window._saasState.schoolMeta&&window._saasState.schoolMeta.logo)||'';if(!lg)lg=location.origin+'/icon-192.png';if(lg.startsWith('/'))lg=location.origin+lg;
   let content='',mime='text/plain;charset=utf-8',ext='txt';
   if(fmt==='excel'){
     mime='application/vnd.ms-excel';ext='xls';
