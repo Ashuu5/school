@@ -418,8 +418,11 @@ function patchApkPrint(){
   if(window.Android||window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)return;
   if('serviceWorker'in navigator){
     try{
-      const existing=await navigator.serviceWorker.getRegistration('/');
-      if(!existing)await navigator.serviceWorker.register('/api/saas/app-sw.js',{scope:'/'});
+      const _sl=(new URLSearchParams(location.search).get('school')||(location.pathname.match(/^\/api\/saas\/pwa\/([^/?#]+)/i)||[])[1]||'').trim().toLowerCase();
+      const _sc=_sl&&_sl!=='default'&&_sl!=='demo'&&location.pathname.startsWith('/api/saas/pwa/')?`/api/saas/pwa/${encodeURIComponent(_sl)}/`:'/';
+      const _ur=_sc==='/'?'/api/saas/app-sw.js':`${_sc}sw.js`;
+      const existing=await navigator.serviceWorker.getRegistration(_sc);
+      if(!existing)await navigator.serviceWorker.register(_ur,{scope:_sc});
     }catch(e){}
   }
   window._sfRenderTopInstallBar=()=>{

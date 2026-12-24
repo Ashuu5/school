@@ -574,6 +574,36 @@ app.get('/api/saas/app-sw.js', (req, res) => {
     res.setHeader('Service-Worker-Allowed', '/');
     res.send(`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request));});`);
   });
+  app.get('/api/saas/pwa/:slug/sw.js', (req, res) => {
+    res.setHeader('Content-Type', 'application/javascript');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||e.request.url.includes('/api/'))return;e.respondWith(fetch(e.request));});`);
+  });
+  app.get(['/api/saas/pwa/:slug', '/api/saas/pwa/:slug/'], async (req, res) => {
+    try {
+      const slug = String(req.params.slug || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+      if (!slug) return res.redirect('/');
+      if (!req.path.endsWith('/')) {
+        const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : `?school=${encodeURIComponent(slug)}`;
+        return res.redirect(302, `/api/saas/pwa/${encodeURIComponent(slug)}/${qs}`);
+      }
+      const fs = require('fs'), path = require('path');
+      const idxPath = [path.join(process.cwd(), 'public', 'index.html'), path.join(__dirname, 'public', 'index.html')].find(p => fs.existsSync(p));
+      let html = '';
+      if (idxPath) html = fs.readFileSync(idxPath, 'utf8');
+      else {
+        const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+        const r = await fetch(`${proto}://${req.get('host')}/index.html`);
+        html = await r.text();
+      }
+      const mfTag = `<base href="/"><link rel="manifest" href="/api/saas/manifest.json?school=${encodeURIComponent(slug)}">`;
+      html = html.replace(/<link[^>]*rel=["']manifest["'][^>]*>/gi, '');
+      html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + mfTag) : (mfTag + html);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(html);
+    } catch (e) { res.redirect(`/?school=${encodeURIComponent(req.params.slug || '')}`); }
+  });
   app.get('/api/saas/push-sw.js', (req, res) => { res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Service-Worker-Allowed', '/api/saas/push/'); res.send(`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('push',e=>{e.waitUntil((async()=>{let d={title:'SchoolField Alert',body:'New notification received!',url:'/'};try{if(e.data)d=e.data.json();else{const sub=await self.registration.pushManager.getSubscription();if(sub){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));const k=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);const r=await fetch('/api/saas/push-latest?k='+k+'&_t='+Date.now(),{cache:'no-store'});if(r.ok)d=await r.json();}}}catch(err){}const ic=d.icon||'/icon-192.png';await self.registration.showNotification(d.title||'SchoolField',{body:d.body||'',icon:ic,badge:ic,vibrate:[200,100,200],tag:'sf-push-'+Date.now(),renotify:true,data:{url:d.url||'/'}});})());});self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus'in c){try{c.navigate(u);}catch(er){}return c.focus();}}if(clients.openWindow)return clients.openWindow(u);}));});`); });
 
   app.post('/api/saas/vault-sync', auth(['Admin', 'Teacher']), async (req, res) => {
@@ -752,7 +782,8 @@ res.setHeader('Cache-Control', 'no-store');
       const schoolRow = slug ? await resolveSchool({ query: { school: slug }, headers: req.headers }) : null;
       const isCustom = !!(schoolRow && schoolRow.slug && schoolRow.slug !== 'default');
       const appName = isCustom ? schoolRow.name : 'SchoolField Cloud';
-      const startUrl = isCustom ? `/?school=${encodeURIComponent(schoolRow.slug)}` : '/';
+      const scopeUrl = isCustom ? `/api/saas/pwa/${encodeURIComponent(schoolRow.slug)}/` : '/';
+      const startUrl = isCustom ? `${scopeUrl}?school=${encodeURIComponent(schoolRow.slug)}` : '/';
       let icons = [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }];
       if (isCustom) {
         try {
@@ -783,7 +814,7 @@ res.setHeader('Cache-Control', 'no-store');
       }
       res.setHeader('Content-Type', 'application/manifest+json');
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ id: startUrl, name: appName, short_name: String(appName).slice(0, 12), start_url: startUrl, scope: '/', display: 'standalone', orientation: 'portrait', background_color: '#F7F1E3', theme_color: '#19472F', icons });
+      res.json({ id: scopeUrl, name: appName, short_name: String(appName).slice(0, 12), start_url: startUrl, scope: scopeUrl, display: 'standalone', orientation: 'portrait', background_color: '#F7F1E3', theme_color: '#19472F', icons });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

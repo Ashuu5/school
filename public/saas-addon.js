@@ -1,7 +1,15 @@
 (function(){
-const _bootSchoolSlug=(new URLSearchParams(location.search).get('school')||'').trim().toLowerCase();
+const _bootSchoolSlug=(new URLSearchParams(location.search).get('school')||(location.pathname.match(/^\/api\/saas\/pwa\/([^/?#]+)/i)||[])[1]||'').trim().toLowerCase();
+const _sfIsStand=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+if(!window.Android&&!_sfIsStand&&/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)&&_bootSchoolSlug&&_bootSchoolSlug!=='default'&&_bootSchoolSlug!=='demo'&&!location.pathname.startsWith('/api/saas/pwa/')){
+  const u=new URL(location.href);u.pathname=`/api/saas/pwa/${encodeURIComponent(_bootSchoolSlug)}/`;u.searchParams.set('school',_bootSchoolSlug);location.replace(u.toString());return;
+}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._sfDeferredInstall=e;if(window._sfRenderTopInstallBar)window._sfRenderTopInstallBar();});
-if('serviceWorker'in navigator&&!window.Android){navigator.serviceWorker.getRegistration('/').then(r=>{if(!r)navigator.serviceWorker.register('/api/saas/app-sw.js',{scope:'/'}).catch(()=>{});}).catch(()=>{});}
+if('serviceWorker'in navigator&&!window.Android){
+  const _swSc=_bootSchoolSlug&&_bootSchoolSlug!=='default'&&_bootSchoolSlug!=='demo'&&location.pathname.startsWith('/api/saas/pwa/')?`/api/saas/pwa/${encodeURIComponent(_bootSchoolSlug)}/`:'/';
+  const _swUr=_swSc==='/'?'/api/saas/app-sw.js':`${_swSc}sw.js`;
+  navigator.serviceWorker.getRegistration(_swSc).then(r=>{if(!r)navigator.serviceWorker.register(_swUr,{scope:_swSc}).catch(()=>{});}).catch(()=>{});
+}
 const _hasSchoolParam=!!_bootSchoolSlug;
 if(!sessionStorage.getItem('token')&&!_hasSchoolParam)document.documentElement.classList.add('saas-preboot-landing');
 const OFFICIAL_LOCK_TEXT='🔒 This School Portal is temporarily suspended by SchoolField Cloud Administration. Please contact SchoolField Billing & Support (WhatsApp: +923360905180) to restore access.';
