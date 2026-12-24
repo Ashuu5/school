@@ -418,8 +418,8 @@ function patchApkPrint(){
   if(window.Android||window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)return;
   if('serviceWorker'in navigator){
     try{
-      const _sl=(new URLSearchParams(location.search).get('school')||(location.pathname.match(/^\/api\/saas\/pwa\/([^/?#]+)/i)||[])[1]||'').trim().toLowerCase();
-      const _sc=_sl&&_sl!=='demo'&&location.pathname.startsWith('/api/saas/pwa/')?`/api/saas/pwa/${encodeURIComponent(_sl)}/`:'/';
+      const _sl=(new URLSearchParams(location.search).get('school')||(location.pathname.match(/^\/(?:school|api\/saas\/pwa)\/([^/?#]+)/i)||[])[1]||'').trim().toLowerCase();
+      const _sc=_sl&&_sl!=='demo'&&/^\/school\//i.test(location.pathname)?`/school/${encodeURIComponent(_sl)}/`:'/';
       const _ur=_sc==='/'?'/api/saas/app-sw.js':`${_sc}sw.js`;
       const existing=await navigator.serviceWorker.getRegistration(_sc);
       if(!existing)await navigator.serviceWorker.register(_ur,{scope:_sc});
@@ -427,7 +427,7 @@ function patchApkPrint(){
   }
   window._sfRenderTopInstallBar=()=>{
     if(window.Android||window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true)return;
-    const slug=(new URLSearchParams(location.search).get('school')||'').trim().toLowerCase();
+    const slug=(new URLSearchParams(location.search).get('school')||(location.pathname.match(/^\/(?:school|api\/saas\/pwa)\/([^/?#]+)/i)||[])[1]||'').trim().toLowerCase();
     if(!slug||slug==='demo')return;
     const ua=navigator.userAgent||'',isInApp=/FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger/i.test(ua),isIOS=/iPhone|iPad|iPod/i.test(ua);
     if(!isInApp&&!isIOS&&!window._sfDeferredInstall)return;
