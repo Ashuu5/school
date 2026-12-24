@@ -2302,13 +2302,16 @@ function sfGetBlobFromHref(href){
 if(!window._sfGlobalDlHooked){
   window._sfGlobalDlHooked=true;
   const handleAnchorDl=a=>{
-    if(window._sfBypassDlPrompt)return false;
+    if(window._sfBypassDlPrompt||a.dataset?.sfDlHandled==='1')return false;
     const fn=a.getAttribute('download')||a.download||'';
     const href=a.getAttribute('href')||a.href||'';
     if(!href||href.includes('/api/apk/')||/\.apk(\?|$)/i.test(href))return false;
     const isDl=!!fn||a.hasAttribute('download')||href.startsWith('blob:')||href.startsWith('data:')||href.includes('download=1');
     if(!isDl)return false;
-    const useName=fn||('SchoolField_'+Date.now());
+    const now=Date.now(),useName=fn||('SchoolField_'+now),sig=useName+'|'+href;
+    if(window._sfLastDlSig===sig&&(now-(window._sfLastDlTs||0))<600)return sfIsMobileOrApp();
+    window._sfLastDlSig=sig;window._sfLastDlTs=now;
+    if(a.dataset){a.dataset.sfDlHandled='1';setTimeout(()=>{try{delete a.dataset.sfDlHandled;}catch(e){}},500);}
     if(!sfIsMobileOrApp()){
       sfGetBlobFromHref(href).then(b=>window._sfLogDownload(useName,'PC Downloads/',b.size||0,'PC Browser',false)).catch(()=>window._sfLogDownload(useName,'PC Downloads/',0,'PC Browser',false));
       return false;
