@@ -866,17 +866,31 @@ res.setHeader('Cache-Control', 'no-store');
 
   app.get('/api/saas/portal-alerts', auth(['Admin', 'Teacher', 'Parent', 'SuperAdmin']), async (req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store');
       await ensureSaasMaster();
       const role = req.sess.role;
       if (role === 'SuperAdmin') {
-        const [uRows, pend1, pend2] = await Promise.all([masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })), masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM pending_signups WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })), masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM payment_requests WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] }))]);
+        const [uRows, pend1, pend2, sigRows] = await Promise.all([
+          masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM saas_support_chats WHERE sender_role IN ('Admin','Visitor') AND is_read=0").catch(() => ({ rows: [{ c: 0, m: 0 }] })),
+          masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM pending_signups WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })),
+          masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM payment_requests WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })),
+          masterDb.execute(`SELECT
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status||plan_status||COALESCE(next_due_date,'')),'') FROM super_schools) sc,
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM school_payments) py,
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status||commission_pct||COALESCE(install_commission_pct,'')),'') FROM saas_sales_team) st,
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status),'') FROM saas_sales_withdrawals) sw,
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM saas_media) md,
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM saas_super_ledger) lg,
+            (SELECT LENGTH(COALESCE(value,'')) FROM saas_config WHERE key='main') cf`).catch(() => ({ rows: [{}] }))
+        ]);
         const latest = Number(uRows.rows[0]?.m || 0), latestSignupId = Number(pend1.rows[0]?.m || 0), latestRenewalId = Number(pend2.rows[0]?.m || 0);
         let latestMsg = null, latestSignupText = '', latestRenewalText = '';
         if (latest) latestMsg = (await masterDb.execute({ sql: 'SELECT school_id, visitor_key, sender_name, school_name, school_slug, message FROM saas_support_chats WHERE id=?', args: [latest] })).rows[0] || null;
         if (latestSignupId) { const ps = (await masterDb.execute({ sql: 'SELECT name, billing_cycle, currency, amount FROM pending_signups WHERE id=?', args: [latestSignupId] })).rows[0]; if (ps) latestSignupText = `${ps.name} (${ps.billing_cycle} • ${ps.currency} ${ps.amount})`; }
         if (latestRenewalId) { const pr = (await masterDb.execute({ sql: 'SELECT school_name, billing_cycle, currency, amount FROM payment_requests WHERE id=?', args: [latestRenewalId] })).rows[0]; if (pr) latestRenewalText = `${pr.school_name} (${pr.billing_cycle} • ${pr.currency} ${pr.amount})`; }
-        const p1 = Number(pend1.rows[0]?.c || 0), p2 = Number(pend2.rows[0]?.c || 0);
-        return res.json({ unreadSupport: Number(uRows.rows[0]?.c || 0), latestSupportId: latest, latestMsg, pendingSignupsCount: p1, pendingRenewalsCount: p2, pendingApprovals: p1 + p2, latestSignupId, latestSignupText, latestRenewalId, latestRenewalText });
+        const p1 = Number(pend1.rows[0]?.c || 0), p2 = Number(pend2.rows[0]?.c || 0), sr = sigRows.rows[0] || {};
+        const sa_sig = `${p1}:${latestSignupId}|${p2}:${latestRenewalId}|${sr.sc || ''}|${sr.py || ''}|${sr.st || ''}|${sr.sw || ''}|${sr.md || ''}|${sr.lg || ''}|${sr.cf || ''}`;
+        return res.json({ unreadSupport: Number(uRows.rows[0]?.c || 0), latestSupportId: latest, latestMsg, pendingSignupsCount: p1, pendingRenewalsCount: p2, pendingApprovals: p1 + p2, latestSignupId, latestSignupText, latestRenewalId, latestRenewalText, sa_sig });
       }
       await ensureSchoolSaasMeta(req.db);
       const nowIso = new Date().toISOString(), ipC = String(req.headers['x-vercel-ip-country'] || req.headers['cf-ipcountry'] || '').trim().toUpperCase();
@@ -923,9 +937,25 @@ res.setHeader('Cache-Control', 'no-store');
           } catch (e) {}
         }
       }
-      const scMetaRow = (await req.db.execute('SELECT name, currency, system_type, attendance_mode, result_template, voucher_template FROM school ORDER BY id ASC LIMIT 1').catch(() => ({ rows: [{}] }))).rows[0] || {};
-const school_sig = `${req.school?.status || ''}|${req.school?.plan_status || ''}|${scMetaRow.name || ''}|${scMetaRow.currency || ''}|${scMetaRow.system_type || ''}|${scMetaRow.attendance_mode || ''}|${scMetaRow.result_template || ''}|${scMetaRow.voucher_template || ''}`;
-res.json({ unreadChats, latestChatId, latestChatMeta, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, unreadNotifications, latestAlertText, latestCompText, onlineUsers, expiryDaysLeft, nextDueDate, planStatus, school_sig });
+      const [scMetaRes, dataSigRes] = await Promise.all([
+        req.db.execute('SELECT name, LENGTH(COALESCE(logo,"")) l_len, grading, currency, system_type, attendance_mode, period_count, id_label, login_key_type, result_template, voucher_template, pc_hub_look, exams, LENGTH(COALESCE(stamp_image,"")) st_len, LENGTH(COALESCE(signature_image,"")) sg_len FROM school ORDER BY id ASC LIMIT 1').catch(() => ({ rows: [{}] })),
+        req.db.execute(`SELECT
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(SUM(portalLocked),0) FROM students) st,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(SUM(active),0) FROM teachers) tc,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(MAX(updated_at),'') FROM records) rc,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM fees) fe,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM salaries) sa,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM teacher_attendance) ta,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM school_messages) sm,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM school_documents) sd,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM custom_subjects) cs,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM school_complaints) cp,
+          (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM notifications) nt`).catch(() => ({ rows: [{}] }))
+      ]);
+      const scMetaRow = scMetaRes.rows[0] || {}, dsRow = dataSigRes.rows[0] || {};
+      const school_sig = `${req.school?.status || ''}|${req.school?.plan_status || ''}|${req.school?.next_due_date || ''}|${scMetaRow.name || ''}|${scMetaRow.l_len || 0}|${scMetaRow.currency || ''}|${scMetaRow.system_type || ''}|${scMetaRow.attendance_mode || ''}|${scMetaRow.period_count || 8}|${scMetaRow.id_label || ''}|${scMetaRow.login_key_type || ''}|${scMetaRow.result_template || ''}|${scMetaRow.voucher_template || ''}|${scMetaRow.pc_hub_look || ''}|${scMetaRow.exams || ''}|${scMetaRow.grading || ''}|${scMetaRow.st_len || 0}|${scMetaRow.sg_len || 0}`;
+      const data_sig = `${dsRow.st || ''}|${dsRow.tc || ''}|${dsRow.rc || ''}|${dsRow.fe || ''}|${dsRow.sa || ''}|${dsRow.ta || ''}|${dsRow.sm || ''}|${dsRow.sd || ''}|${dsRow.cs || ''}|${dsRow.cp || ''}|${dsRow.nt || ''}`;
+      res.json({ unreadChats, latestChatId, latestChatMeta, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, unreadNotifications, latestAlertText, latestCompText, onlineUsers, expiryDaysLeft, nextDueDate, planStatus, school_sig, data_sig });
     } catch (e) { res.json({ unreadChats: 0, latestChatId: 0, latestCompId: 0, openCompCount: 0, unreadSupport: 0, latestSupportId: 0, latestBroadcastId: 0 }); }
   });
 

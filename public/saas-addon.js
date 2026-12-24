@@ -97,7 +97,10 @@ function applySchoolMetadata(meta){
   if(!meta)return;
   window._saasState.schoolMeta=meta;window.schoolData={...window.schoolData,...meta};if(meta.name)document.title=meta.name;
   const tb=document.getElementById('admin-pc-topbar');
-  if(tb){const nb=tb.querySelector('b');if(nb&&meta.name)nb.textContent=meta.name;const im=tb.querySelector('img');if(im&&meta.logo)im.src=meta.logo;}if(token&&sess&&sess.role==='Admin'&&localStorage.getItem('sh_just_verified_slug')===meta.slug){localStorage.removeItem('sh_just_verified_slug');setTimeout(()=>window._saasCelebrate('verified',`🎉 Payment Verified — ${meta.name}!`,`Your SchoolField Cloud portal is officially active!`),500);}if(token&&sess&&sess.role==='Admin'&&localStorage.getItem('sh_just_verified_slug')===meta.slug){localStorage.removeItem('sh_just_verified_slug');setTimeout(()=>window._saasCelebrate('verified',`🎉 Payment Verified — ${meta.name}!`,`Your SchoolField Cloud portal is officially active!`),500);}syncDynamicManifest(meta.slug,meta.logo_hash||'');applyPcHubLook(getActivePcLook());
+  if(tb){const nb=tb.querySelector('b');if(nb&&meta.name)nb.textContent=meta.name;const im=tb.querySelector('img');if(im&&meta.logo)im.src=meta.logo;}
+  const sbH=document.querySelector('.sidebar-header h2');if(sbH&&meta.name)sbH.textContent=meta.name;
+  const sbI=document.querySelector('.sidebar-header img');if(sbI&&meta.logo)sbI.src=meta.logo;
+  if(meta.logo&&document.getElementById('bg-logo'))document.getElementById('bg-logo').style.backgroundImage=`url(${meta.logo})`;if(token&&sess&&sess.role==='Admin'&&localStorage.getItem('sh_just_verified_slug')===meta.slug){localStorage.removeItem('sh_just_verified_slug');setTimeout(()=>window._saasCelebrate('verified',`🎉 Payment Verified — ${meta.name}!`,`Your SchoolField Cloud portal is officially active!`),500);}if(token&&sess&&sess.role==='Admin'&&localStorage.getItem('sh_just_verified_slug')===meta.slug){localStorage.removeItem('sh_just_verified_slug');setTimeout(()=>window._saasCelebrate('verified',`🎉 Payment Verified — ${meta.name}!`,`Your SchoolField Cloud portal is officially active!`),500);}syncDynamicManifest(meta.slug,meta.logo_hash||'');applyPcHubLook(getActivePcLook());
   const tpl=window._saasState.bootstrap?.templates?.[meta.system_type];
   if(tpl&&Array.isArray(tpl.classes)&&typeof CLASSES!=='undefined'){CLASSES.length=0;CLASSES.push(...tpl.classes);}
   const exams=(Array.isArray(meta.exams)&&meta.exams.length)?meta.exams:(tpl?.exams||[]);
@@ -466,14 +469,81 @@ async function pollPortalAlerts(){
       if(d.latestBroadcastId>p.latestBroadcastId)showPersistentNotif('brd_'+d.latestBroadcastId,'📣',scNm+' — School Notice','Check Messages & Documents',null);
     }
   }
-  if(d.school_sig&&window._saasState.lastSchoolSig&&d.school_sig!==window._saasState.lastSchoolSig){
+  const saChanged=d.sa_sig&&window._saasState.lastSaSig&&d.sa_sig!==window._saasState.lastSaSig;
+  const metaChanged=d.school_sig&&window._saasState.lastSchoolSig&&d.school_sig!==window._saasState.lastSchoolSig;
+  const dataChanged=d.data_sig&&window._saasState.lastDataSig&&d.data_sig!==window._saasState.lastDataSig;
+  if(metaChanged){
     try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}
-    await fetchSaasBootstrap(true);localizeVisibleUi();
+    await fetchSaasBootstrap(true);
+    if(typeof loadBgLogo==='function')await loadBgLogo().catch(()=>{});
+    if(sess.role!=='Parent'&&typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
+    localizeVisibleUi();
   }
+  if(saChanged||metaChanged||dataChanged)window._sfRefreshActiveView(metaChanged);
+  if(d.sa_sig)window._saasState.lastSaSig=d.sa_sig;
   if(d.school_sig)window._saasState.lastSchoolSig=d.school_sig;
+  if(d.data_sig)window._saasState.lastDataSig=d.data_sig;
   window._saasState.alerts={...d,_ready:true};
 }
-setInterval(pollPortalAlerts,8000);
+window._sfCanAutoRefreshView=()=>{
+  if(document.querySelector('.modal-overlay,#sf-saveas-overlay,#sf-celeb-overlay'))return false;
+  const ae=document.activeElement;
+  if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return false;
+  return true;
+};
+window._sfRefreshActiveView=async(metaChanged=false)=>{
+  if(!token||!sess)return;
+  if(!window._sfCanAutoRefreshView()){window._sfPendingLiveRefresh=true;return;}
+  window._sfPendingLiveRefresh=false;
+  if(sess.role==='Admin'){
+    const t=window._saasCurrentATab;
+    window._sfTchActRows=null;window._sfStuGridCache=null;window._saasAllTeachersCache=null;
+    if(t==='Dashboard')await renderAdminGraphicalDashboard();
+    else if(t==='Search'&&typeof searchStudents==='function')await searchStudents();
+    else if(t==='Attendance'&&typeof loadAdminAttendance==='function')await loadAdminAttendance();
+    else if(t==='Diary'&&typeof loadAdminDiary==='function')await loadAdminDiary();
+    else if(t==='Teachers'&&typeof loadTeachers==='function')await loadTeachers();
+    else if(t==='TeacherAttendance'){if($('#ta-daily-list')&&typeof loadDailyTeacherAtt==='function')await loadDailyTeacherAtt();else if($('#ta-mon-list')&&typeof loadMonthlyTeacherAtt==='function')await loadMonthlyTeacherAtt();}
+    else if(t==='TeacherSalaries'&&typeof loadSpecificTeacherSalaries==='function')await loadSpecificTeacherSalaries();
+    else if(t==='FeeStatus'&&typeof loadFeeStatusData==='function')await loadFeeStatusData();
+    else if(t==='MessagesDocs'&&typeof loadAdminMessagesDocs==='function')await loadAdminMessagesDocs();
+    else if(t==='Admins'&&typeof loadAdmins==='function')await loadAdmins();
+    else if(t==='LockedPortals'&&typeof loadLockedPortals==='function')await loadLockedPortals();
+    else if(t==='Notifications'&&typeof loadNotifications==='function')await loadNotifications(false);
+    else if(t==='Classes'&&typeof loadClassListForAdmin==='function')await loadClassListForAdmin();
+    else if(t==='Subjects'&&typeof loadSubjectListForAdmin==='function')await loadSubjectListForAdmin();
+    else if(t==='ExamsManage')await renderAdminExamsManager();
+    else if(t==='TeacherActivity')await renderAdminActivityCards(true);
+    else if(t==='DownloadHistory')await renderAdminDownloadHistory(false);
+    else if(t==='AppBilling')await renderAdminAppBilling();
+    else if(t==='Complaints')await renderPortalComplaints('#a-body');
+    else if(t==='Finance'&&typeof window._finReload==='function')window._finReload();
+  }else if(sess.role==='Teacher'){
+    if(typeof loadTopNoticeBanner==='function')loadTopNoticeBanner('#t-top-notices',"tTab('MessagesDocs',document.querySelectorAll('.sidebar-item')[6])");
+    const t=window._saasCurrentTTab;
+    if(t==='MyActivity'&&typeof loadMyActivity==='function'){window._sfTchActRows=null;await loadMyActivity();}
+    else if(t==='MessagesDocs'&&typeof renderPortalMessagesDocs==='function')await renderPortalMessagesDocs($('#t-body'));
+  }else if(sess.role==='Parent'){
+    if(typeof loadTopNoticeBanner==='function')loadTopNoticeBanner('#p-top-notices',"parentMessagesDocs(document.querySelectorAll('.sidebar-item')[1])");
+    if(window._saasCurrentPTab==='Complaints')await renderPortalComplaints('#p-body');
+    else if(window._saasCurrentPTab==='MessagesDocs'&&typeof renderPortalMessagesDocs==='function')await renderPortalMessagesDocs($('#p-body'));
+    else if($('#prof-tabs .tab.active')&&typeof profileTab==='function'&&!$('#fee-amount,#ed-fee-amount'))await profileTab(window.currentTabType,$('#prof-tabs .tab.active'));
+    else if(!$('#prof-body')&&!$('#sh-chat-box')&&typeof parentPanel==='function')await parentPanel();
+  }else if(sess.role==='SuperAdmin'){
+    const t=window._saasCurrentSaTab||'SaasHub';
+    if(t==='SaasHub')await renderSuperAdminCardHub();
+    else if(t==='SaasOverview')await renderSaasOverview($('.tabs#sa-ov-tabs .tab.active')?.textContent?.includes('Pending')?'pending':$('.tabs#sa-ov-tabs .tab.active')?.textContent?.includes('Schools')?'paid':undefined);
+    else if(t==='SaasSalesTeam')await renderSaasSalesTeam();
+    else if(t==='SaasProfitLoss')await renderSaasProfitLoss();
+    else if(t==='SaasMedia')await renderSaasMediaManager();
+    else if(t==='Schools'&&typeof saTab==='function')await saTab('Schools');
+  }
+};
+setInterval(()=>{if(!document.hidden){pollPortalAlerts();if(window._sfPendingLiveRefresh)window._sfRefreshActiveView();}},2500);
+window.addEventListener('focus',()=>{pollPortalAlerts();if(window._sfPendingLiveRefresh)window._sfRefreshActiveView();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollPortalAlerts();});
+const _sfBc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('schoolfield_live_sync'):null;
+if(_sfBc){_sfBc.onmessage=ev=>{if(ev?.data?.type==='sync'){try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}pollPortalAlerts();}};}
 
 let obsLock=false;
 function localizeVisibleUi(){
@@ -631,8 +701,17 @@ window.call=async function(m,u,b,s){
       else if(token&&sess&&sess.role==='Admin'&&pw&&(m==='POST'||m==='PUT')){if(String(u).includes('/teachers'))_origCall('POST','/saas/vault-sync',{target_role:'Teacher',target_user:b.email||b.name||'',plain_pass:pw},true).catch(()=>{});else if(String(u).includes('/admins'))_origCall('POST','/saas/vault-sync',{target_role:'Admin',target_user:b.user||sess.user||'',plain_pass:pw},true).catch(()=>{});}
       if(token&&sess&&(m==='POST'||m==='PUT'||m==='DELETE')){
         const su=String(u);
-        if(su.startsWith('/school')||su.includes('school-appearance')||su.includes('/saas/superadmin/')){try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}setTimeout(()=>fetchSaasBootstrap(true).then(()=>localizeVisibleUi()).catch(()=>{}),200);}
-        if(su.includes('/teachers')){window._saasAllTeachersCache=null;setTimeout(()=>injectTeacherManageButtons(true),120);}
+        if(!su.includes('/saas/vault-sync')&&!su.includes('/saas/push/')&&!su.includes('/saas/download-history')){
+          if(su.startsWith('/school')||su.includes('school-appearance')||su.includes('/subjects')||su.includes('/saas/superadmin/')){
+            try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}
+            await fetchSaasBootstrap(true).catch(()=>{});
+            if(su.includes('/subjects')&&typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
+            localizeVisibleUi();
+          }
+          if(su.includes('/teachers')){window._saasAllTeachersCache=null;setTimeout(()=>injectTeacherManageButtons(true),40);}
+          try{if(_sfBc)_sfBc.postMessage({type:'sync',school:getSchoolSlug(),u:su});}catch(e){}
+          setTimeout(pollPortalAlerts,30);
+        }
       }
       if(token&&sess&&m==='POST'){
         if(String(u)==='/messages')_origCall('POST','/saas/push/notify-portal',{kind:'message',target:b.target||'All',title:b.title||'Notice',body:b.message||''},true).catch(()=>{});
@@ -911,8 +990,9 @@ window._saasReplyComplaint=(id,t)=>{const c=(window._saasComplaintsCache||[]).fi
 window._saasSaveComplaintReply=async(id,t)=>{await call('PUT',`/saas/complaints/${id}`,{status:$('#cmp-ed-st').value,response:$('#cmp-ed-resp').value.trim()});$('.modal-overlay').remove();toast('Updated!');renderPortalComplaints(t);};
 window._saasDelComplaint=(id,t)=>confirmModal('Delete','Delete complaint?',async()=>{await call('DELETE',`/saas/complaints/${id}`);toast('Deleted');renderPortalComplaints(t);});
 
-window._saasParentTab=(name,el)=>{$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');if(name==='Chat')return renderPortalChat('#p-body');if(name==='Complaints')return renderPortalComplaints('#p-body');};
-if(typeof window.tTab==='function'){const _ot=window.tTab;window.tTab=async function(name,el){pushNav(()=>window.tTab(name));window._sfTchActRows=null;if(name==='Chat'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderPortalChat('#t-body');}const r=await _ot(name,el);setTimeout(enhanceTeacherClassCards,40);return r;};}
+window._saasParentTab=(name,el)=>{window._saasCurrentPTab=name;$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');if(name==='Chat')return renderPortalChat('#p-body');if(name==='Complaints')return renderPortalComplaints('#p-body');};
+if(typeof window.parentMessagesDocs==='function'){const _opmd=window.parentMessagesDocs;window.parentMessagesDocs=async function(el){window._saasCurrentPTab='MessagesDocs';return _opmd(el);};}
+if(typeof window.tTab==='function'){const _ot=window.tTab;window.tTab=async function(name,el){window._saasCurrentTTab=name;pushNav(()=>window.tTab(name));window._sfTchActRows=null;if(name==='Chat'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderPortalChat('#t-body');}const r=await _ot(name,el);setTimeout(enhanceTeacherClassCards,40);return r;};}
 if(typeof window.openStudentProfile==='function'){const _op=window.openStudentProfile;window.openStudentProfile=async function(id,role,defTab){window._sfActiveFeeSid=id;window._sfStuGridCache=null;pushNav(()=>window.openStudentProfile(id,role,defTab));const r=await _op(id,role,defTab);setTimeout(enhanceStudentFeeGrid,80);return r;};}
 if(typeof window.openAdminStudentOptions==='function'&&!window._sfStuOptWrapped){window._sfStuOptWrapped=true;const _oas=window.openAdminStudentOptions;window.openAdminStudentOptions=async function(id){window._sfActiveFeeSid=id;window._sfStuGridCache=null;const r=await _oas(id);setTimeout(enhanceStudentFeeGrid,80);return r;};}
 
@@ -1183,6 +1263,7 @@ if(typeof window.superAdminPanel==='function'&&!window._saPanelWrapped){
 }
 const _origSaTab=window.saTab;
 window.saTab=async function(name,el,_isAuto=false){
+  window._saasCurrentSaTab=name;
   if(!_isAuto&&name!=='SaasHub')window._saManualTab=true;
   pushNav(()=>window.saTab(name));
   if(name==='SaasHub'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderSuperAdminCardHub();}
