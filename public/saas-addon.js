@@ -539,7 +539,7 @@ window._sfRefreshActiveView=async(metaChanged=false)=>{
     else if(t==='Schools'&&typeof saTab==='function')await saTab('Schools');
   }
 };
-setInterval(()=>{if(!document.hidden){pollPortalAlerts();if(window._sfPendingLiveRefresh)window._sfRefreshActiveView();}},2500);
+setInterval(()=>{if(!document.hidden&&!window._sfPollBusy){window._sfPollBusy=true;Promise.resolve(pollPortalAlerts()).finally(()=>{window._sfPollBusy=false;});if(window._sfPendingLiveRefresh)window._sfRefreshActiveView();}},1000);
 window.addEventListener('focus',()=>{pollPortalAlerts();if(window._sfPendingLiveRefresh)window._sfRefreshActiveView();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pollPortalAlerts();});
 const _sfBc=typeof BroadcastChannel!=='undefined'?new BroadcastChannel('schoolfield_live_sync'):null;
