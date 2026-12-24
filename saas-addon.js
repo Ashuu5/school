@@ -759,7 +759,7 @@ res.setHeader('Cache-Control', 'no-store');
       const slug = String(req.params.slug || '').trim().toLowerCase(), sz = Math.min(512, Math.max(48, parseInt(req.params.file, 10) || 192));
       const sc = slug ? await resolveSchool({ query: { school: slug }, headers: req.headers }) : null;
       let logo = '';
-      if (sc && sc.slug !== 'default') {
+      if (sc && sc.slug !== 'demo') {
         try { logo = (await (await getSchoolClient(sc)).execute('SELECT logo FROM school ORDER BY id ASC LIMIT 1')).rows[0]?.logo || ''; } catch (e) {}
       }
       const m = String(logo || '').match(/^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/i);
@@ -780,7 +780,7 @@ res.setHeader('Cache-Control', 'no-store');
     try {
       const slug = req.query.school ? String(req.query.school).trim().toLowerCase() : '';
       const schoolRow = slug ? await resolveSchool({ query: { school: slug }, headers: req.headers }) : null;
-      const isCustom = !!(schoolRow && schoolRow.slug && schoolRow.slug !== 'default');
+      const isCustom = !!(schoolRow && schoolRow.slug && (slug || schoolRow.slug !== 'default'));
       const appName = isCustom ? schoolRow.name : 'SchoolField Cloud';
       const scopeUrl = isCustom ? `/api/saas/pwa/${encodeURIComponent(schoolRow.slug)}/` : '/';
       const startUrl = isCustom ? `${scopeUrl}?school=${encodeURIComponent(schoolRow.slug)}` : '/';

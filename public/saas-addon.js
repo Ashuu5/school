@@ -1,12 +1,12 @@
 (function(){
 const _bootSchoolSlug=(new URLSearchParams(location.search).get('school')||(location.pathname.match(/^\/api\/saas\/pwa\/([^/?#]+)/i)||[])[1]||'').trim().toLowerCase();
 const _sfIsStand=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
-if(!window.Android&&!_sfIsStand&&/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)&&_bootSchoolSlug&&_bootSchoolSlug!=='default'&&_bootSchoolSlug!=='demo'&&!location.pathname.startsWith('/api/saas/pwa/')){
+if(!window.Android&&!_sfIsStand&&/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)&&_bootSchoolSlug&&_bootSchoolSlug!=='demo'&&!location.pathname.startsWith('/api/saas/pwa/')){
   const u=new URL(location.href);u.pathname=`/api/saas/pwa/${encodeURIComponent(_bootSchoolSlug)}/`;u.searchParams.set('school',_bootSchoolSlug);location.replace(u.toString());return;
 }
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window._sfDeferredInstall=e;if(window._sfRenderTopInstallBar)window._sfRenderTopInstallBar();});
 if('serviceWorker'in navigator&&!window.Android){
-  const _swSc=_bootSchoolSlug&&_bootSchoolSlug!=='default'&&_bootSchoolSlug!=='demo'&&location.pathname.startsWith('/api/saas/pwa/')?`/api/saas/pwa/${encodeURIComponent(_bootSchoolSlug)}/`:'/';
+  const _swSc=_bootSchoolSlug&&_bootSchoolSlug!=='demo'&&location.pathname.startsWith('/api/saas/pwa/')?`/api/saas/pwa/${encodeURIComponent(_bootSchoolSlug)}/`:'/';
   const _swUr=_swSc==='/'?'/api/saas/app-sw.js':`${_swSc}sw.js`;
   navigator.serviceWorker.getRegistration(_swSc).then(r=>{if(!r)navigator.serviceWorker.register(_swUr,{scope:_swSc}).catch(()=>{});}).catch(()=>{});
 }
@@ -45,7 +45,7 @@ window._saasState={bootstrap:FALLBACK_BOOT,schoolMeta:null,selectedCountry:initC
 const getActiveCurrency=()=>window._saasState.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
 const getActiveCountry=()=>window._saasState.schoolMeta?.country||'PK';
 const getActiveIdLabel=()=>window._saasState.schoolMeta?.id_label||'Parent CNIC';
-const getActiveKeyType=()=>window._saasState.schoolMeta?.login_key_type||(getActiveCountry()==='PK'?'cnic':'family_id');
+const getActiveKeyType=()=>window._saasState.schoolMeta?.login_key_typ-e||(getActiveCountry()==='PK'?'cnic':'family_id');
 const getActiveAttMode=()=>window._saasState.schoolMeta?.attendance_mode||'daily';
 const getActivePeriodCount=()=>window._saasState.schoolMeta?.period_count||8;
 const getActiveResultTpl=()=>window._saasState.schoolMeta?.result_template||'classic-royal';
@@ -55,7 +55,7 @@ const getActiveSignature=()=>window._saasState.schoolMeta?.signature_image||'';
 const getActivePcLook=()=>localStorage.getItem('sh_pc_look_'+(getSchoolSlug()||'default'))||window._saasState.schoolMeta?.pc_hub_look||'real-glass';
 window.applyPcHubLook=l=>{document.documentElement.setAttribute('data-pclook',l||'real-glass');localStorage.setItem('sh_pc_look_'+(getSchoolSlug()||'default'),l||'real-glass');};
 function syncDynamicManifest(slug,v=''){
-  const sl=(slug&&slug!=='default')?String(slug).trim().toLowerCase():'';
+  const sl=slug?String(slug).trim().toLowerCase():'';
   const vq=v?`&v=${encodeURIComponent(v)}`:'';
   const mfUrl=`/api/saas/manifest.json${sl?`?school=${encodeURIComponent(sl)}${vq}`:(v?`?v=${encodeURIComponent(v)}`:'')}`;
   let l=document.querySelector('link[rel="manifest"]');

@@ -419,7 +419,7 @@ function patchApkPrint(){
   if('serviceWorker'in navigator){
     try{
       const _sl=(new URLSearchParams(location.search).get('school')||(location.pathname.match(/^\/api\/saas\/pwa\/([^/?#]+)/i)||[])[1]||'').trim().toLowerCase();
-      const _sc=_sl&&_sl!=='default'&&_sl!=='demo'&&location.pathname.startsWith('/api/saas/pwa/')?`/api/saas/pwa/${encodeURIComponent(_sl)}/`:'/';
+      const _sc=_sl&&_sl!=='demo'&&location.pathname.startsWith('/api/saas/pwa/')?`/api/saas/pwa/${encodeURIComponent(_sl)}/`:'/';
       const _ur=_sc==='/'?'/api/saas/app-sw.js':`${_sc}sw.js`;
       const existing=await navigator.serviceWorker.getRegistration(_sc);
       if(!existing)await navigator.serviceWorker.register(_ur,{scope:_sc});
@@ -432,7 +432,7 @@ function patchApkPrint(){
     const ua=navigator.userAgent||'',isInApp=/FBAN|FBAV|Instagram|WhatsApp|Line|MicroMessenger/i.test(ua),isIOS=/iPhone|iPad|iPod/i.test(ua);
     if(!isInApp&&!isIOS&&!window._sfDeferredInstall)return;
     const schoolName=window.schoolData?.name||slug.toUpperCase();
-    const iconUrl=slug!=='default'?`/api/saas/pwa-icon/${encodeURIComponent(slug)}/192.png`:'/icon-192.png';
+    const iconUrl=slug?`/api/saas/pwa-icon/${encodeURIComponent(slug)}/192.png`:'/icon-192.png';
     let bar=document.getElementById('sf-top-install-bar');
     if(!bar){
       bar=document.createElement('div');bar.id='sf-top-install-bar';bar.className='no-print';
