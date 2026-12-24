@@ -45,7 +45,7 @@ window._saasState={bootstrap:FALLBACK_BOOT,schoolMeta:null,selectedCountry:initC
 const getActiveCurrency=()=>window._saasState.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
 const getActiveCountry=()=>window._saasState.schoolMeta?.country||'PK';
 const getActiveIdLabel=()=>window._saasState.schoolMeta?.id_label||'Parent CNIC';
-const getActiveKeyType=()=>window._saasState.schoolMeta?.login_key_typ-e||(getActiveCountry()==='PK'?'cnic':'family_id');
+const getActiveKeyType=()=>window._saasState.schoolMeta?.login_key_type||(getActiveCountry()==='PK'?'cnic':'family_id');
 const getActiveAttMode=()=>window._saasState.schoolMeta?.attendance_mode||'daily';
 const getActivePeriodCount=()=>window._saasState.schoolMeta?.period_count||8;
 const getActiveResultTpl=()=>window._saasState.schoolMeta?.result_template||'classic-royal';
@@ -2352,8 +2352,7 @@ if(!window._sfGlobalDlHooked){
     if(handleAnchorDl(a)){e.preventDefault();e.stopPropagation();}
   },true);
 }let _mutBusy=false;
-new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();refreshNotifButtons();injectTeacherManageButtons();enhanceTeacherClassCards();enhanceStudentFeeVoucher();enhanceStudentFeeGrid();if(window._saasCurrentATab==='Add')injectBulkStudentCountryHelper();if(shouldShowSaasLanding()&&document.querySelector('.login-card')&&!document.getElementById('saas-landing-page'))renderSaasLandingIfNeeded();}finally{_mutBusy=false;}}).observe(document.body,{childList:true,subtree:true});
-
+new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{if(shouldShowSaasLanding()&&document.querySelector('.login-card')&&!document.getElementById('saas-landing-page'))renderSaasLandingIfNeeded();patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();refreshNotifButtons();injectTeacherManageButtons();enhanceTeacherClassCards();enhanceStudentFeeVoucher();enhanceStudentFeeGrid();if(window._saasCurrentATab==='Add')injectBulkStudentCountryHelper();}finally{_mutBusy=false;}}).observe(document.body,{childList:true,subtree:true});
 if(shouldShowSaasLanding())renderSaasLandingIfNeeded(true);
 else{document.documentElement.classList.remove('saas-preboot-landing');setTimeout(async()=>{await fetchSaasBootstrap(true);patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();injectTeacherManageButtons();pollPortalAlerts();subscribePushInBackground(true);},40);}
 if(!document.getElementById('sf-mob-ext-script')){const s=document.createElement('script');s.id='sf-mob-ext-script';s.src='/saas-mobile-extras.js?v='+Date.now();document.head.appendChild(s);}
