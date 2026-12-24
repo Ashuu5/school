@@ -42,11 +42,11 @@ const COUNTRY_PRESETS_UI=[{code:'ALL',label:'🌐 All Countries',defSys:'PK_BOAR
 const initC=localStorage.getItem('schoolhub_visitor_country')||'ALL';
 window._saasState={bootstrap:FALLBACK_BOOT,schoolMeta:null,selectedCountry:initC,selectedPreset:COUNTRY_PRESETS_UI.find(c=>c.code===initC)?.defSys||'PK_BOARDS',cycle:'monthly',viewDevice:'pc',saSelectedSchoolId:0,alerts:{latestChatId:0,latestCompId:0,openCompCount:0,latestSupportId:0,latestBroadcastId:0,latestSignupId:0,latestRenewalId:0,unreadChats:0,unreadSupport:0}};
 
+const sfLocalDt=window.sfLocalDt||((v,t)=>{const r=String(v||'').trim();if(!r)return'-';if(/^\d{4}-\d{2}-\d{2}$/.test(r))return t?'-':r;const d=new Date(r.includes('T')?(/(Z|[+-]\d{2}:?\d{2})$/i.test(r)?r:r+'Z'):r.replace(' ','T')+'Z');if(isNaN(d.getTime()))return r.replace('T',' ').slice(0,16);const dt=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),tm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return t?tm:`${dt} ${tm}`;});
 const getActiveCurrency=()=>window._saasState.schoolMeta?.currency||window.schoolData?.currency||'Rs.';
 const getActiveCountry=()=>window._saasState.schoolMeta?.country||'PK';
 const getActiveIdLabel=()=>window._saasState.schoolMeta?.id_label||'Parent CNIC';
-const getActiveKeyType=()=>window._saasState.schoolMeta?.login_key_type||(getActiveCountry()==='PK'?'cnic':'family_id');
-const getActiveAttMode=()=>window._saasState.schoolMeta?.attendance_mode||'daily';
+const getActiveKeyType=()=>window._saasState.schoolMeta?.login_key_type||(getActiveCountry()==='PK'?'cnic':'family_id');const getActiveAttMode=()=>window._saasState.schoolMeta?.attendance_mode||'daily';
 const getActivePeriodCount=()=>window._saasState.schoolMeta?.period_count||8;
 const getActiveResultTpl=()=>window._saasState.schoolMeta?.result_template||'classic-royal';
 const getActiveVoucherTpl=()=>window._saasState.schoolMeta?.voucher_template||'classic-official';
