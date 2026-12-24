@@ -1,5 +1,6 @@
 const API='/api';
 let token=sessionStorage.getItem('token'),sess=JSON.parse(sessionStorage.getItem('sess')||'null');
+if(!token&&new URLSearchParams(location.search).get('tab')){try{const h=JSON.parse(localStorage.getItem('sf_tab_handoff')||'null');if(h&&h.token&&h.sess&&(Date.now()-Number(h.ts||0))<15000){token=h.token;sess=h.sess;sessionStorage.setItem('token',token);sessionStorage.setItem('sess',JSON.stringify(sess));}}catch(e){}}
 function getSchoolSlug(){const u=new URLSearchParams(location.search).get('school');if(u&&u.trim())return u.trim().toLowerCase();const pm=location.pathname.match(/^\/(?:school|api\/saas\/pwa)\/([^/?#]+)/i);if(pm&&pm[1])return decodeURIComponent(pm[1]).trim().toLowerCase();return(sess&&sess.school)||localStorage.getItem('schoolhub_last_slug')||'';}
 function setSchoolSlug(s){if(!s)return;const v=String(s).trim().toLowerCase();localStorage.setItem('schoolhub_last_slug',v);try{if(/^\/(?:school|api\/saas\/pwa)\//i.test(location.pathname))return;const u=new URL(location.href);u.searchParams.set('school',v);history.replaceState(null,'',u.toString());}catch(e){}}
 async function call(m,u,b,s=false){
@@ -178,7 +179,7 @@ window.switchLoginSchool=()=>{const sc=($('#school-code')?.value||'').trim().toL
 window.setRole=r=>{$('#role').value=r;$$('.role-card-round').forEach(c=>c.classList.remove('active'));const ac=$('#card-'+r);if(ac)ac.classList.add('active');const p=$('#p');if(p){const w=p.closest('.pw-wrap');if(w)w.style.display=r==='Parent'?'none':'block';p.style.display=r==='Parent'?'none':'block';}$('#u').placeholder=r==='Parent'?'3520112345671':'Username / Email';};
 function togglePass(){setRole($('#role').value);}
 async function doLogin(){const role=$('#role').value,user=$('#u').value.trim(),pass=$('#p').value.trim(),sc=($('#school-code')?.value||'').trim().toLowerCase();if(sc)setSchoolSlug(sc);try{const r=await call('POST','/login',{role,user,pass,school:sc||getSchoolSlug()});token=r.token;sess={role:r.role,name:r.name,user,id:r.id,school:r.school||sc||getSchoolSlug()};if(sess.school)setSchoolSlug(sess.school);sessionStorage.setItem('token',token);sessionStorage.setItem('sess',JSON.stringify(sess));loadUserTheme();await loadBgLogo();if(String(role||'').toLowerCase()!=='parent')await loadAllSubjects();if(role==='Admin')adminPanel();else if(role==='Teacher')teacherPanel();else parentPanel();showWelcomeAnimation(r.role||role,r.name||user);}catch{}}
-function logout(){call('POST','/logout',undefined,true).catch(()=>{});token=null;sess=null;sessionStorage.clear();showLogin();}
+function logout(){try{localStorage.removeItem('sf_tab_handoff');}catch(e){}call('POST','/logout',undefined,true).catch(()=>{});token=null;sess=null;sessionStorage.clear();showLogin();}
 
 async function adminPanel(){
   loadUserTheme();
@@ -583,9 +584,21 @@ window.showSuperAdminLogin=()=>{openModalBox(`<h2 style="margin-top:0;">Super Ad
 window.doSuperAdminLogin=async()=>{const user=$('#sa-user').value,pass=$('#sa-pass').value;try{const r=await call('POST','/superadmin/login',{user,pass});token=r.token;sess={role:'SuperAdmin',name:r.name};sessionStorage.setItem('token',token);sessionStorage.setItem('sess',JSON.stringify(sess));loadUserTheme();$('.modal-overlay').remove();superAdminPanel();showWelcomeAnimation('SuperAdmin',r.name||'Super Admin');}catch(e){toast('Invalid Credentials','error');}};
 
 (async()=>{
-  loadUserTheme();if(!token)return showLogin();await loadBgLogo();
+  loadUserTheme();
+  const _btTab=new URLSearchParams(location.search).get('tab'),_btSid=new URLSearchParams(location.search).get('sid');
+  if(!token&&_btTab&&typeof BroadcastChannel!=='undefined'){
+    await new Promise(res=>{
+      const bc=new BroadcastChannel('schoolfield_live_sync'),tm=setTimeout(()=>{try{bc.close();}catch(e){}res();},160);
+      bc.onmessage=ev=>{if(ev?.data?.type==='sf_give_sess'&&ev.data.token&&ev.data.sess){token=ev.data.token;sess=ev.data.sess;sessionStorage.setItem('token',token);sessionStorage.setItem('sess',JSON.stringify(sess));clearTimeout(tm);try{bc.close();}catch(e){}res();}};
+      bc.postMessage({type:'sf_req_sess'});
+    });
+  }
+  if(!token)return showLogin();await loadBgLogo();
   if(String(sess.role||'').toLowerCase()!=='parent')await loadAllSubjects();
-  if(sess.role==='Admin')adminPanel();else if(sess.role==='Teacher')teacherPanel();else if(String(sess.role||'').toLowerCase()==='parent')parentPanel();else if(sess.role==='SuperAdmin')superAdminPanel();
+  if(sess.role==='Admin'){await adminPanel();if(_btTab){const el=window._sfFindSidebarEl?.(_btTab);await aTab(_btTab,el);}}
+  else if(sess.role==='Teacher'){await teacherPanel();if(_btTab){const el=window._sfFindSidebarEl?.(_btTab);await tTab(_btTab,el);}}
+  else if(String(sess.role||'').toLowerCase()==='parent'){await parentPanel();if(_btTab==='Student'&&_btSid)openStudentProfile(Number(_btSid),'parent','fee');else if(_btTab==='MessagesDocs')parentMessagesDocs(window._sfFindSidebarEl?.('MessagesDocs'));else if(_btTab==='Chat'||_btTab==='Complaints')window._saasParentTab?.(_btTab,window._sfFindSidebarEl?.(_btTab));}
+  else if(sess.role==='SuperAdmin'){await superAdminPanel();if(_btTab){const el=window._sfFindSidebarEl?.(_btTab);await saTab(_btTab,el);}}
 })();
 // ============================================================
 // ADD-ON: CONTACT, SUPPORT TICKETS, BILLING, TURSO DELETE & GMAIL OTP
