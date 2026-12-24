@@ -1685,7 +1685,7 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
   app.get('/api/saas/download-history', auth(['Admin']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
-      const rows = (await req.db.execute('SELECT * FROM download_history ORDER BY id DESC LIMIT 250')).rows;
+      const rows = (await req.db.execute('SELECT * FROM download_history ORDER BY id DESC LIMIT 1000')).rows;
       res.json({ rows });
     } catch (e) { res.json({ rows: [] }); }
   });
@@ -1702,19 +1702,45 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  function matchNotifLocalDate(rawDate, targetDate, tzMin) {
+    const s = String(rawDate || '').trim();
+    if (!targetDate) return true;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s === targetDate;
+    const ms = Date.parse(s.includes('T') ? (/(Z|[+-]\d{2}:?\d{2})$/i.test(s) ? s : s + 'Z') : s.replace(' ', 'T') + 'Z');
+    if (isNaN(ms) || isNaN(tzMin)) return s.startsWith(targetDate);
+    return new Date(ms - tzMin * 60000).toISOString().slice(0, 10) === targetDate;
+  }
   app.get('/api/saas/notifications-paged', auth(['Admin']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
-      const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim();
+      const cfg = await getConfig(), offset = Math.max(0, parseInt(req.query.offset, 10) || 0), date = String(req.query.date || '').trim(), tz = Number(req.query.tz);
       const baseWhere = "message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'";
       if (offset === 0 && !date) await req.db.execute(`UPDATE school SET notif_last_read_id=COALESCE((SELECT MAX(id) FROM notifications WHERE ${baseWhere}), notif_last_read_id) WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`).catch(() => {});
-      let sql = `SELECT * FROM notifications WHERE ${baseWhere}`, args = [];
-      if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); }
-      sql += ' ORDER BY id DESC LIMIT 40 OFFSET ?'; args.push(offset);
-      res.json({ rows: (await req.db.execute({ sql, args })).rows, retentionDays: cfg.log_retention_days || 30 });
+      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        const dMs = Date.parse(date + 'T12:00:00Z'), pDay = new Date(dMs - 86400000).toISOString().slice(0, 10), nDay = new Date(dMs + 86400000).toISOString().slice(0, 10);
+        const all = (await req.db.execute({ sql: `SELECT * FROM notifications WHERE ${baseWhere} AND (date LIKE ? OR date LIKE ? OR date LIKE ?) ORDER BY id DESC LIMIT 1000`, args: [`${pDay}%`, `${date}%`, `${nDay}%`] })).rows;
+        const matched = all.filter(r => matchNotifLocalDate(r.date, date, tz));
+        return res.json({ rows: matched.slice(offset, offset + 40), retentionDays: cfg.log_retention_days || 30 });
+      }
+      const rows = (await req.db.execute({ sql: `SELECT * FROM notifications WHERE ${baseWhere} ORDER BY id DESC LIMIT 40 OFFSET ?`, args: [offset] })).rows;
+      res.json({ rows, retentionDays: cfg.log_retention_days || 30 });
     } catch (e) { res.json({ rows: [], retentionDays: 30 }); }
   });
-  app.get('/api/saas/notifications-export', auth(['Admin']), async (req, res) => { try { const date = String(req.query.date || '').trim(), q = String(req.query.q || '').trim().toLowerCase(); let sql = "SELECT id, actor_name, message, date FROM notifications WHERE message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'", args = []; if (date) { sql += ' AND date LIKE ?'; args.push(`%${date}%`); } sql += ' ORDER BY id DESC LIMIT 5000'; let rows = (await req.db.execute({ sql, args })).rows; if (q) rows = rows.filter(r => `${r.actor_name} ${r.message} ${r.date}`.toLowerCase().includes(q)); res.json({ rows }); } catch (e) { res.json({ rows: [] }); } });
+  app.get('/api/saas/notifications-export', auth(['Admin']), async (req, res) => {
+    try {
+      const date = String(req.query.date || '').trim(), q = String(req.query.q || '').trim().toLowerCase(), tz = Number(req.query.tz);
+      let sql = "SELECT id, actor_name, message, date FROM notifications WHERE message NOT LIKE '💬%' AND message NOT LIKE '%📷%' AND message NOT LIKE '%🎤%' AND message NOT LIKE '%Chat Message%' AND message NOT LIKE '%Voice Message%'", args = [];
+      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        const dMs = Date.parse(date + 'T12:00:00Z'), pDay = new Date(dMs - 86400000).toISOString().slice(0, 10), nDay = new Date(dMs + 86400000).toISOString().slice(0, 10);
+        sql += ' AND (date LIKE ? OR date LIKE ? OR date LIKE ?)'; args.push(`${pDay}%`, `${date}%`, `${nDay}%`);
+      }
+      sql += ' ORDER BY id DESC LIMIT 5000';
+      let rows = (await req.db.execute({ sql, args })).rows;
+      if (date) rows = rows.filter(r => matchNotifLocalDate(r.date, date, tz));
+      if (q) rows = rows.filter(r => `${r.actor_name} ${r.message} ${r.date}`.toLowerCase().includes(q));
+      res.json({ rows });
+    } catch (e) { res.json({ rows: [] }); }
+  });
 
   async function activateAutoGatewayOrder(slug, refCode, cycle, methodLabel, orderId, paidAmt, req) {
     if (!refCode && !slug) return;
