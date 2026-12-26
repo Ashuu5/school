@@ -282,10 +282,22 @@ module.exports = function registerSaasAddon(app, deps) {
     return { portalUrl };
   }
 
-  async function checkApkReleaseReady(slug) {
+  const apkRelCache = new Map();
+  async function checkApkReleaseReady(slug, useCache = false) {
+    const k = String(slug || '').trim().toLowerCase(), hit = apkRelCache.get(k);
+    if (useCache && hit && (Date.now() - hit.ts) < 60000) return hit.val;
     const repo = process.env.GITHUB_APK_REPO || 'Ashuu5/schoolhub-apk-builder', headers = { 'User-Agent': 'SchoolHub-Server' };
     if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    try { const r = await fetch(`https://api.github.com/repos/${repo}/releases/tags/school-${encodeURIComponent(slug)}`, { headers }); if (!r.ok) return null; const d = await r.json(), a = (d.assets || []).find(x => String(x.name).endsWith('.apk')); if (a) return { ready: true, apkUrl: a.browser_download_url }; } catch (e) {}
+    try {
+      const r = await fetch(`https://api.github.com/repos/${repo}/releases/tags/school-${encodeURIComponent(k)}`, { headers });
+      if (!r.ok) return null;
+      const d = await r.json(), a = (d.assets || []).find(x => String(x.name).endsWith('.apk'));
+      if (a) {
+        const val = { ready: true, apkUrl: a.browser_download_url, version: String(a.updated_at || a.id || '') };
+        apkRelCache.set(k, { ts: Date.now(), val });
+        return val;
+      }
+    } catch (e) {}
     return null;
   }
 
@@ -465,6 +477,31 @@ await masterDb.execute({ sql: "UPDATE super_schools SET name=?, phone=COALESCE(N
     }
     return { ok: 1, summary };
   }
+
+  app.post('/api/saas/auto-rebuild-apk', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sc = req.school;
+      if (!sc || sc.slug === 'demo') return res.json({ skipped: true });
+      if (!(sc.plan_status === 'paid' || sc.slug === 'default' || sc.apk_status === 'ready' || sc.apk_status === 'building')) return res.json({ skipped: true });
+      const lastTs = sc.last_apk_build_at ? new Date(sc.last_apk_build_at).getTime() : 0;
+      if (lastTs && (Date.now() - lastTs) < 5 * 60 * 1000) return res.json({ skipped: true, reason: 'cooldown' });
+      await triggerGithubApkBuild(sc, req);
+      apkRelCache.delete(String(sc.slug).toLowerCase());
+      res.json({ ok: 1, started: true });
+    } catch (e) { res.json({ ok: 0, error: e.message }); }
+  });
+
+  app.get('/api/saas/apk-update-check', async (req, res) => {
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      const slug = String(req.query.school || 'default').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+      if (!slug || slug === 'demo') return res.json({ ready: false });
+      const rel = await checkApkReleaseReady(slug, true);
+      if (!rel || !rel.ready) return res.json({ ready: false });
+      res.json({ ready: true, version: rel.version || '', downloadUrl: `/api/apk/${encodeURIComponent(slug)}` });
+    } catch (e) { res.json({ ready: false }); }
+  });
 
   app.get('/api/saas/apk-pending-alerts', async (req, res) => {
     try {

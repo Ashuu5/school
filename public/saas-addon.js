@@ -738,6 +738,7 @@ window.call=async function(m,u,b,s){
       else if((m==='POST'&&b.name!==undefined)||b.cnic!==undefined){if(!/^\d{13}$/.test(String(b.cnic||'').trim())){toast('⚠️ Pakistan Parent CNIC must be exactly 13 digits!','error');throw{error:'13-digit CNIC required'};}}
     }
   }
+  const _preSchoolBrand=(m==='POST'&&String(u)==='/school')?{name:window.schoolData?.name||'',logo:window.schoolData?.logo||''}:null;
   let res;
   try{res=await _origCall(m,u,b,s);}
   catch(err){
@@ -758,6 +759,9 @@ window.call=async function(m,u,b,s){
             await fetchSaasBootstrap(true).catch(()=>{});
             if(su.includes('/subjects')&&typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
             localizeVisibleUi();
+            if(_preSchoolBrand&&b&&((b.name!==undefined&&String(b.name).trim()!==String(_preSchoolBrand.name).trim())||(b.logo!==undefined&&String(b.logo||'')!==String(_preSchoolBrand.logo||'')))){
+              _origCall('POST','/saas/auto-rebuild-apk',{},true).then(ar=>{if(ar?.started)toast('📱 New Logo/Name saved — School APK auto-updating!','info');}).catch(()=>{});
+            }
           }
           if(su.includes('/teachers')){window._saasAllTeachersCache=null;setTimeout(()=>injectTeacherManageButtons(true),40);}
           try{if(_sfBc)_sfBc.postMessage({type:'sync',school:getSchoolSlug(),u:su});}catch(e){}
@@ -2486,5 +2490,22 @@ if(!window._sfGlobalDlHooked){
 new MutationObserver(()=>{if(_mutBusy)return;_mutBusy=true;try{if(shouldShowSaasLanding()&&document.querySelector('.login-card')&&!document.getElementById('saas-landing-page'))renderSaasLandingIfNeeded();patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();refreshNotifButtons();injectTeacherManageButtons();enhanceTeacherClassCards();enhanceStudentFeeVoucher();enhanceStudentFeeGrid();if(window._saasCurrentATab==='Add')injectBulkStudentCountryHelper();sfEnableRightClickNewTab();}finally{_mutBusy=false;}}).observe(document.body,{childList:true,subtree:true});
 if(shouldShowSaasLanding())renderSaasLandingIfNeeded(true);
 else{document.documentElement.classList.remove('saas-preboot-landing');setTimeout(async()=>{await fetchSaasBootstrap(true);patchFinanceDelete();enhanceAllPortalsSidebars();enhanceSuperAdmin();renderTopBars();localizeVisibleUi();injectAttendanceModeControl();injectTeacherManageButtons();pollPortalAlerts();subscribePushInBackground(true);},40);}
+async function checkNativeApkUpdateBanner(){
+  if(!window.Android)return;
+  const sl=(getSchoolSlug()||'').trim().toLowerCase();
+  if(!sl||sl==='demo')return;
+  try{
+    const d=await call('GET',`/saas/apk-update-check?school=${encodeURIComponent(sl)}`,undefined,true);
+    if(!d?.ready||!d.version)return;
+    const seenK='sf_seen_apk_ver_'+sl,disK='sf_dis_apk_ver_'+sl,prev=localStorage.getItem(seenK);
+    if(!prev){localStorage.setItem(seenK,d.version);return;}
+    if(prev===d.version||localStorage.getItem(disK)===d.version||document.getElementById('sf-apk-upd-bar'))return;
+    const bar=document.createElement('div');bar.id='sf-apk-upd-bar';bar.className='no-print';
+    bar.style.cssText='position:sticky;top:0;z-index:999996;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;background:linear-gradient(135deg,#19472F,#0F2E1E);color:#FBF7EE;border-bottom:2px solid #E5C878;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,0.25);';
+    bar.innerHTML=`<div><b style="color:#F5DF98;display:block;">🆕 App Update Ready!</b><small style="color:#E2ECE6;">Updated school icon &amp; app version available</small></div><div style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><a href="${esc(d.downloadUrl)}" onclick="localStorage.setItem('${seenK}','${esc(d.version)}');this.closest('#sf-apk-upd-bar').remove();" style="text-decoration:none;padding:6px 12px;border-radius:50px;background:#E5C878;color:#133423;font-weight:800;font-size:11.5px;">⬇️ Update</a><button type="button" onclick="localStorage.setItem('${disK}','${esc(d.version)}');this.closest('#sf-apk-upd-bar').remove();" style="width:24px!important;height:24px!important;min-width:24px!important;padding:0!important;margin:0!important;border-radius:50%!important;background:rgba(255,255,255,0.16)!important;color:#fff!important;font-size:12px!important;">✕</button></div>`;
+    document.body.prepend(bar);
+  }catch(e){}
+}
+setTimeout(checkNativeApkUpdateBanner,1500);
 if(!document.getElementById('sf-mob-ext-script')){const s=document.createElement('script');s.id='sf-mob-ext-script';s.src='/saas-mobile-extras.js?v='+Date.now();document.head.appendChild(s);}
 })();
