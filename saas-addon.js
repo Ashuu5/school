@@ -277,7 +277,7 @@ module.exports = function registerSaasAddon(app, deps) {
       method: 'POST', headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ ref: 'main', inputs: { portal_url: portalUrl, school_slug: String(schoolRow.slug), school_name: String(schoolRow.name || '').slice(0, 40) } })
     });
-    if (!res.ok) throw new Error(`GitHub APK Trigger Failed (${res.status})`);
+    if (!res.ok) { const et = await res.text().catch(() => ''); throw new Error(`GitHub APK Trigger Failed (${res.status}): ${et.slice(0, 160)}`); }
     await masterDb.execute({ sql: "UPDATE super_schools SET apk_status='building', last_apk_build_at=? WHERE id=?", args: [new Date().toISOString(), schoolRow.id] });
     return { portalUrl };
   }
