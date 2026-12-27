@@ -1,13 +1,26 @@
 /* =====================================================================
-   SCHOOLFIELD — CONSTELLATION 3D ALPHABETS + PRINCIPAL WORDS + 2050 PORTAL
+   SCHOOLFIELD — CONSTELLATION 3D ALPHABETS + LIVE PRINCIPAL WORDS + 2050
+   Auto-Updates in Browser, PWA & Android APK Without Page Refresh
    ===================================================================== */
 (function () {
-  if (window.__sf2050PrincipalLoaded) return;
-  window.__sf2050PrincipalLoaded = true;
+  if (window.__sf2050PrincipalLive) return;
+  window.__sf2050PrincipalLive = true;
 
   const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
   const escHtml = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  function getActiveSlug() {
+    if (typeof window.getSchoolSlug === 'function') {
+      const s = window.getSchoolSlug();
+      if (s) return s;
+    }
+    const u = new URLSearchParams(location.search).get('school');
+    if (u && u.trim()) return u.trim().toLowerCase();
+    const pm = location.pathname.match(/^\/(?:school|api\/saas\/pwa)\/([^/?#]+)/i);
+    if (pm && pm[1]) return decodeURIComponent(pm[1]).trim().toLowerCase();
+    return localStorage.getItem('schoolhub_last_slug') || '';
+  }
 
   function getSchoolBranding() {
     const card = document.querySelector('.login-card');
@@ -69,7 +82,6 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sidebar-theme-wrap { m
   box-shadow: 0 8px 22px rgba(19, 52, 35, 0.10); pointer-events: none;
 }
 
-/* Side Stage: Left Hidden on Mobile, Principal's Words Shown on Both PC & Mobile */
 .sf2050-side-stage { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 410px; z-index: 2; pointer-events: none; }
 .sf-side-left { display: none !important; }
 .sf-side-right { width: 100%; display: flex; justify-content: center; }
@@ -87,6 +99,11 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sidebar-theme-wrap { m
   backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
   border: 1.5px solid rgba(200, 162, 74, 0.58); border-radius: 20px; padding: 16px 18px;
   box-shadow: 0 18px 42px rgba(19, 52, 35, 0.11), inset 0 1px 1px #fff; color: var(--theme-text, #153324); text-align: left;
+  transition: box-shadow 350ms ease, border-color 350ms ease;
+}
+.sf-prin-card.sf-prin-flash {
+  border-color: var(--theme-bright, #357D57);
+  box-shadow: 0 0 26px rgba(200, 162, 74, 0.65), 0 18px 42px rgba(19, 52, 35, 0.14);
 }
 .sf-prin-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; padding-bottom: 7px; border-bottom: 1px dashed rgba(200, 162, 74, 0.45); }
 .sf-prin-badge { font-size: 10.5px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: var(--theme-mid, #19472F); }
@@ -414,9 +431,9 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sidebar-theme-wrap { m
     rafId = requestAnimationFrame(frame);
   }
 
-  /* ---------- 3. SIDE STAGES: PC ERP + PRINCIPAL'S WORDS (PC & MOBILE) ---------- */
+  /* ---------- 3. SIDE STAGES + LIVE PRINCIPAL MESSAGE SYNC (BROWSER, PWA & APK) ---------- */
   let sideClockInt = 0;
-  function syncSideStage(wrapper, brand) {
+  function syncSideStage(wrapper, brand, isLiveUpdate = false) {
     let stage = wrapper.querySelector('.sf2050-side-stage');
     if (!stage) {
       stage = document.createElement('div');
@@ -445,7 +462,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sidebar-theme-wrap { m
       </div>
 
       <div class="sf-side-right">
-        <div class="sf-prin-card">
+        <div class="sf-prin-card ${isLiveUpdate ? 'sf-prin-flash' : ''}">
           <div class="sf-prin-head">
             <span class="sf-prin-badge">👑 Principal's Words</span>
             <span id="sf-side-clock-live" style="font-family:monospace;font-size:11px;font-weight:700;color:var(--theme-mid);">00:00</span>
@@ -459,6 +476,10 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sidebar-theme-wrap { m
       </div>
     `;
 
+    if (isLiveUpdate) {
+      setTimeout(() => stage.querySelector('.sf-prin-card')?.classList.remove('sf-prin-flash'), 1200);
+    }
+
     if (sideClockInt) clearInterval(sideClockInt);
     const updClock = () => {
       const ck = document.getElementById('sf-side-clock-live');
@@ -467,6 +488,60 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sidebar-theme-wrap { m
     };
     updClock();
     sideClockInt = setInterval(updClock, 10000);
+  }
+
+  let liveBootTimer = 0, liveBootBusy = false;
+  async function pullFreshSchoolMeta() {
+    if (liveBootBusy || document.hidden || sessionStorage.getItem('token')) return;
+    const wrapper = document.querySelector('.login-wrapper.sf2050-active');
+    if (!wrapper || document.getElementById('saas-landing-page')) return;
+    liveBootBusy = true;
+    try {
+      const sl = getActiveSlug();
+      const q = (sl ? `school=${encodeURIComponent(sl)}&` : '') + `_t=${Date.now()}`;
+      const r = await fetch(`/api/saas/bootstrap?${q}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d?.app_version) {
+        const prevVer = localStorage.getItem('sh_app_ver');
+        if (prevVer && prevVer !== d.app_version) {
+          localStorage.setItem('sh_app_ver', d.app_version);
+          location.reload();
+          return;
+        }
+      }
+      if (d?.schoolMeta) {
+        window._saasState = window._saasState || {};
+        window._saasState.schoolMeta = d.schoolMeta;
+        window.schoolData = { ...(window.schoolData || {}), ...d.schoolMeta };
+        try { localStorage.removeItem('schoolhub_boot_cache'); } catch (e) {}
+        const card = wrapper.querySelector('.login-card');
+        const h2 = card?.querySelector('h2');
+        if (h2 && d.schoolMeta.name && h2.textContent.trim() !== d.schoolMeta.name) h2.textContent = d.schoolMeta.name;
+        syncSideStage(wrapper, getSchoolBranding(), true);
+      }
+    } catch (e) {
+    } finally {
+      liveBootBusy = false;
+    }
+  }
+
+  function startLoginLiveSync() {
+    if (liveBootTimer) return;
+    liveBootTimer = setInterval(() => {
+      if (!document.querySelector('.login-wrapper.sf2050-active') || sessionStorage.getItem('token')) {
+        clearInterval(liveBootTimer); liveBootTimer = 0; return;
+      }
+      pullFreshSchoolMeta();
+    }, 4000);
+    window.addEventListener('focus', pullFreshSchoolMeta);
+    window.addEventListener('pageshow', pullFreshSchoolMeta);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pullFreshSchoolMeta(); });
+    if (typeof BroadcastChannel !== 'undefined' && !window.__sfLoginBcSync) {
+      window.__sfLoginBcSync = new BroadcastChannel('schoolfield_live_sync');
+      window.__sfLoginBcSync.addEventListener('message', ev => { if (ev?.data?.type === 'sync') pullFreshSchoolMeta(); });
+    }
+    setTimeout(pullFreshSchoolMeta, 350);
   }
 
   /* ---------- 4. SUNLIT GOD-RAYS & GOLDEN BOKEH BACKGROUND CANVAS ---------- */
@@ -575,9 +650,10 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sidebar-theme-wrap { m
     wrapper.classList.add('sf2050-active');
 
     const brand = getSchoolBranding();
-    syncSideStage(wrapper, brand);
+    syncSideStage(wrapper, brand, false);
     playConstellationNameIntro(brand, wrapper);
     startSunlitCanvas(wrapper);
+    startLoginLiveSync();
     attach3DTilt(wrapper, card);
 
     if (card.dataset.sf2050Enhanced === '1') return;
