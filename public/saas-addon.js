@@ -760,7 +760,7 @@ window.call=async function(m,u,b,s){
             if(su.includes('/subjects')&&typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
             localizeVisibleUi();
             if(_preSchoolBrand&&b&&((b.name!==undefined&&String(b.name).trim()!==String(_preSchoolBrand.name).trim())||(b.logo!==undefined&&String(b.logo||'')!==String(_preSchoolBrand.logo||'')))){
-              _origCall('POST','/saas/auto-rebuild-apk',{},true).then(ar=>{if(ar?.started)toast('📱 New Logo/Name saved — School APK auto-updating!','info');}).catch(()=>{});
+              _origCall('POST','/saas/auto-rebuild-apk',{},true).then(ar=>{if(ar?.started)toast('📱 New Logo/Name saved — School APK auto-updating!','info');else if(ar?.reason==='cooldown')toast('⏳ APK build already started recently (wait 45s)','info');}).catch(()=>{});
             }
           }
           if(su.includes('/teachers')){window._saasAllTeachersCache=null;setTimeout(()=>injectTeacherManageButtons(true),40);}
