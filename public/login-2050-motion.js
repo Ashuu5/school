@@ -1,10 +1,10 @@
 /* =====================================================================
-   SCHOOLFIELD — 3D SCATTERED ALPHABETS TO FULL SCHOOL NAME + 2050 PORTAL
-   Responsive on PC, Mobile & Android APK • Zero External Files • All 11 Themes
+   SCHOOLFIELD — CONSTELLATION 3D ALPHABETS + ROAMING LOGO + 2050 PORTAL
+   1-2 Letters Assemble via Lines -> Lines Dissolve -> Full Name -> Portal
    ===================================================================== */
 (function () {
-  if (window.__sf2050AlphaLoaded) return;
-  window.__sf2050AlphaLoaded = true;
+  if (window.__sf2050ConstellationLoaded) return;
+  window.__sf2050ConstellationLoaded = true;
 
   const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -19,7 +19,7 @@
     return { name, logo };
   }
 
-  /* ---------- 1. SCOPED 3D CSS ---------- */
+  /* ---------- 1. SCOPED CSS ---------- */
   function injectStyles() {
     if (document.getElementById('sf2050-login-style')) return;
     const st = document.createElement('style');
@@ -72,7 +72,7 @@ html.saas-preboot-landing .sf2050-replay-btn { display: none !important; }
 }
 @keyframes sf2050GridDrift { to { background-position: 0 52px; } }
 
-/* Top-Left Theme + Replay Pill (Level Same Line) */
+/* Top-Left Theme + Replay Pill (Exact Same Line) */
 body:has(.login-wrapper.sf2050-active) .login-theme-wrap {
   position: fixed !important;
   top: 14px !important;
@@ -101,189 +101,49 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
   pointer-events: none !important;
 }
 
-/* ============ 3D SCATTERED ALPHABETS INTRO ============ */
+/* ============ CONSTELLATION CANVAS INTRO OVERLAY ============ */
 #sf2050-name-intro {
   position: fixed;
   inset: 0;
   z-index: 999998;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px 16px;
   overflow: hidden;
-  perspective: 1400px;
   background:
-    radial-gradient(circle at 50% 44%, var(--theme-tint, #E1EFE4) 0%, #F5EEDC 66%),
+    radial-gradient(circle at 50% 45%, var(--theme-tint, #E1EFE4) 0%, #F5EEDC 68%),
     #F7F1E3;
   cursor: pointer;
   transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1), transform 550ms cubic-bezier(0.22, 1, 0.36, 1), filter 550ms ease;
 }
 #sf2050-name-intro.sf-intro-hide {
   opacity: 0;
-  transform: scale(1.08);
+  transform: scale(1.07);
   filter: blur(8px);
   pointer-events: none;
 }
-
-.sf-sunbeam {
-  position: fixed;
-  top: -25%; left: 12%;
-  width: 340px; height: 160%;
-  background: linear-gradient(180deg, rgba(255, 252, 235, 0.58) 0%, rgba(229, 200, 120, 0.14) 55%, transparent 100%);
-  transform: rotate(22deg);
-  filter: blur(26px);
-  pointer-events: none;
-  animation: sfBeamSway 6s ease-in-out infinite alternate;
-}
-@keyframes sfBeamSway {
-  from { transform: rotate(20deg) translateX(-14px); opacity: 0.65; }
-  to { transform: rotate(25deg) translateX(18px); opacity: 0.95; }
-}
-
-.sf-crest-3d {
-  width: 82px;
-  height: 82px;
-  border-radius: 50%;
-  background: linear-gradient(145deg, var(--theme-light, #2D6D4B), var(--theme-deep, #0A1F14));
-  border: 2.5px solid var(--gold-soft, #E5C878);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px;
-  margin-bottom: 20px;
-  box-shadow: 0 18px 40px var(--theme-shadow, rgba(14,43,28,0.3)), 0 0 28px rgba(200,162,74,0.35);
-  opacity: 0;
-  transform: scale(0.3) rotateY(180deg);
-  animation: sfCrestReveal 900ms cubic-bezier(0.22, 1.25, 0.36, 1) 0.25s forwards;
-}
-.sf-crest-3d img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; background: #fff; padding: 3px; }
-@keyframes sfCrestReveal {
-  to { opacity: 1; transform: scale(1) rotateY(0deg); }
-}
-
-.sf-alpha-stage {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 0.24em 0.36em;
-  max-width: min(920px, 94vw);
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(22px, 6.2vw, 50px);
-  font-weight: 800;
-  line-height: 1.25;
-  text-align: center;
-  transform-style: preserve-3d;
-  z-index: 3;
-}
-
-.sf-alpha-word {
-  display: inline-flex;
-  align-items: center;
-  transform-style: preserve-3d;
-  white-space: nowrap;
-}
-
-.sf-alpha-ch {
-  display: inline-block;
-  color: var(--theme-mid, #19472F);
-  text-shadow:
-    0 2px 0 rgba(200, 162, 74, 0.55),
-    0 6px 14px rgba(19, 52, 35, 0.22);
-  opacity: 0;
-  filter: blur(8px);
-  transform:
-    translate3d(var(--sx, 0px), var(--sy, 0px), var(--sz, 200px))
-    rotateX(var(--rx, 90deg))
-    rotateY(var(--ry, -90deg))
-    rotateZ(var(--rz, 35deg))
-    scale(var(--sc, 1.5));
-  animation: sfLetterConverge 1050ms cubic-bezier(0.18, 1.18, 0.32, 1) var(--dl, 0ms) forwards;
-  will-change: transform, opacity, filter;
-}
-
-@keyframes sfLetterConverge {
-  0% {
-    opacity: 0;
-    filter: blur(8px);
-    color: var(--gold-primary, #C8A24A);
-  }
-  55% {
-    opacity: 1;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    filter: blur(0px);
-    color: var(--theme-mid, #19472F);
-    transform: translate3d(0px, 0px, 0px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1);
-  }
-}
-
-/* Shimmer Wave After Full Name Assembles */
-.sf-alpha-stage.sf-assembled .sf-alpha-ch {
-  animation:
-    sfLetterConverge 1050ms cubic-bezier(0.18, 1.18, 0.32, 1) var(--dl, 0ms) forwards,
-    sfGoldGlowPulse 900ms ease-in-out var(--gl, 1200ms) 1;
-}
-@keyframes sfGoldGlowPulse {
-  0%, 100% { text-shadow: 0 2px 0 rgba(200,162,74,0.55), 0 6px 14px rgba(19,52,35,0.22); transform: translateZ(0) scale(1); }
-  50% { color: #9A7222; text-shadow: 0 0 24px rgba(229, 200, 120, 0.95), 0 8px 20px rgba(200,162,74,0.45); transform: translateZ(26px) scale(1.08); }
-}
-
-/* Laser Gold Underline + Shockwave Ring */
-.sf-name-underline {
-  width: min(360px, 72vw);
-  height: 3px;
-  border-radius: 50px;
-  margin-top: 16px;
-  background: linear-gradient(90deg, transparent, var(--gold-primary, #C8A24A), var(--theme-light, #2D6D4B), var(--gold-primary, #C8A24A), transparent);
-  transform: scaleX(0);
-  opacity: 0;
-  box-shadow: 0 0 18px rgba(200, 162, 74, 0.65);
-  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease;
-}
-.sf-name-underline.on {
-  transform: scaleX(1);
-  opacity: 1;
-}
-
-.sf-shockwave-ring {
+#sf2050-intro-canvas {
   position: absolute;
-  left: 50%; top: 50%;
-  width: 140px; height: 140px;
-  transform: translate(-50%, -50%) scale(0.4);
-  border-radius: 50%;
-  border: 2.5px solid var(--gold-primary, #C8A24A);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
-.sf-shockwave-ring.boom {
-  animation: sfNameShockwave 950ms cubic-bezier(0.18, 0.9, 0.32, 1) forwards;
-}
-@keyframes sfNameShockwave {
-  0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; }
-  100% { transform: translate(-50%, -50%) scale(4.2); opacity: 0; }
-}
-
-.sf-intro-pill {
-  margin-top: 22px;
+.sf-intro-tap-hint {
+  position: absolute;
+  bottom: 26px;
+  left: 50%;
+  transform: translateX(-50%);
   padding: 7px 18px;
   border-radius: 50px;
-  background: rgba(255, 253, 249, 0.9);
+  background: rgba(255, 253, 249, 0.90);
   border: 1.5px solid var(--gold-primary, #C8A24A);
   color: var(--theme-mid, #19472F);
   font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  white-space: nowrap;
   box-shadow: 0 8px 22px rgba(19, 52, 35, 0.10);
-  animation: sf2050RiseIn 450ms ease 0.35s both;
+  pointer-events: none;
 }
 
-/* ============ PRO SIDE STAGES (NO SLUG, FULL SCHOOL NAME ONLY) ============ */
+/* ============ SIDE STAGES (NO SLUG, FULL SCHOOL NAME ONLY) ============ */
 .sf2050-side-stage {
   display: flex;
   align-items: center;
@@ -316,9 +176,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 
 @media (min-width: 1080px) {
   .sf-campus-ribbon-mob { display: none !important; }
-  .sf2050-side-stage {
-    position: fixed; inset: 0; max-width: none; display: block; perspective: 1400px; z-index: 1;
-  }
+  .sf2050-side-stage { position: fixed; inset: 0; max-width: none; display: block; perspective: 1400px; z-index: 1; }
   .sf-side-left {
     display: flex; flex-direction: column; align-items: center;
     position: fixed; left: clamp(24px, 4.5vw, 76px); top: 50%; width: clamp(230px, 22vw, 290px);
@@ -342,32 +200,16 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 .sf-pro-glass-panel {
   width: 100%;
   background: linear-gradient(155deg, rgba(255, 253, 249, 0.84) 0%, rgba(250, 244, 228, 0.72) 100%);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1.5px solid rgba(200, 162, 74, 0.52);
-  border-radius: 22px;
-  padding: 18px;
+  backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1.5px solid rgba(200, 162, 74, 0.52); border-radius: 22px; padding: 18px;
   box-shadow: 0 22px 48px rgba(19, 52, 35, 0.12), inset 0 1px 1px #fff;
-  color: var(--theme-text, #153324);
-  text-align: center;
+  color: var(--theme-text, #153324); text-align: center;
 }
-.sf-pro-clock {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 24px; font-weight: 800; color: var(--theme-mid, #19472F); letter-spacing: 1px;
-}
-.sf-pro-stat-row {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 8px 10px; margin-top: 8px; border-radius: 12px;
-  background: rgba(255, 255, 255, 0.74); border: 1px solid rgba(200, 162, 74, 0.35);
-  font-size: 11.5px; font-weight: 600;
-}
+.sf-pro-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 24px; font-weight: 800; color: var(--theme-mid, #19472F); letter-spacing: 1px; }
+.sf-pro-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; margin-top: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.74); border: 1px solid rgba(200, 162, 74, 0.35); font-size: 11.5px; font-weight: 600; }
 
 @media (max-width: 1079px) {
-  .login-wrapper.sf2050-active {
-    padding: 62px 14px 28px !important;
-    justify-content: flex-start !important;
-    overflow-y: auto !important;
-  }
+  .login-wrapper.sf2050-active { padding: 62px 14px 28px !important; justify-content: flex-start !important; overflow-y: auto !important; }
   .sf-pro-glass-panel { display: none; }
 }
 
@@ -378,8 +220,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
   backdrop-filter: blur(18px) saturate(165%); -webkit-backdrop-filter: blur(18px) saturate(165%);
   border: 1.5px solid rgba(200, 162, 74, 0.58) !important;
   box-shadow: 0 28px 65px rgba(10, 25, 18, 0.22), 0 0 38px var(--theme-glow, rgba(53, 125, 87, 0.25)), inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
-  transform-style: preserve-3d;
-  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, box-shadow 300ms ease;
+  transform-style: preserve-3d; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 300ms ease, box-shadow 300ms ease;
   overflow: hidden;
 }
 .login-wrapper.sf2050-revealed .login-card { animation: sf2050CardWarp 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -456,85 +297,382 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 @media (max-width: 480px) { .sf2050-orbit-1 { width: 96px; height: 96px; } .sf2050-orbit-2 { width: 108px; height: 108px; } }
 @media (prefers-reduced-motion: reduce) {
   .login-wrapper.sf2050-active::before, .login-wrapper.sf2050-active .login-card::before,
-  .sf2050-orbit, .sf2050-logo-stage, .sf2050-login-btn::after, .sf-sunbeam,
-  .sf-side-left, .sf-side-right { animation: none !important; }
+  .sf2050-orbit, .sf2050-logo-stage, .sf2050-login-btn::after, .sf-side-left, .sf-side-right { animation: none !important; }
   .sf2050-canvas { display: none !important; }
 }
 `;
     document.head.appendChild(st);
   }
 
-  /* ---------- 2. 3D SCATTERED ALPHABETS -> FULL SCHOOL NAME INTRO ---------- */
+  function getThemeColors() {
+    const cs = getComputedStyle(document.documentElement);
+    return {
+      primary: (cs.getPropertyValue('--theme-bright') || '#357D57').trim(),
+      mid: (cs.getPropertyValue('--theme-mid') || '#19472F').trim(),
+      dark: (cs.getPropertyValue('--theme-dark') || '#133423').trim(),
+      gold: (cs.getPropertyValue('--gold-primary') || '#C8A24A').trim(),
+      soft: (cs.getPropertyValue('--gold-soft') || '#E5C878').trim()
+    };
+  }
+
+  /* ---------- 2. 60FPS CANVAS CONSTELLATION ALPHABETS + ROAMING LOGO ---------- */
   function revealLoginStage(wrapper) {
     if (wrapper && !wrapper.classList.contains('sf2050-revealed')) {
       wrapper.classList.add('sf2050-revealed');
     }
   }
 
-  function playScatteredNameIntro(brand, wrapper, forceReplay = false) {
+  function playConstellationNameIntro(brand, wrapper, forceReplay = false) {
     if (REDUCED) { revealLoginStage(wrapper); return; }
     if (!forceReplay && window.__sfNameIntroPlayed) { revealLoginStage(wrapper); return; }
     window.__sfNameIntroPlayed = true;
     document.getElementById('sf2050-name-intro')?.remove();
     if (wrapper) wrapper.classList.remove('sf2050-revealed');
 
-    const fullName = String(brand.name || 'REAL SCHOOL & COLLEGE').trim();
-    const words = fullName.split(/\s+/).filter(Boolean);
-    const maxX = Math.min(window.innerWidth * 0.42, 340);
-    const maxY = Math.min(window.innerHeight * 0.34, 240);
-
-    let charIdx = 0;
-    const wordsHtml = words.map(w => {
-      const letters = Array.from(w).map(ch => {
-        const idx = charIdx++;
-        const sx = ((Math.random() - 0.5) * 2 * maxX).toFixed(0);
-        const sy = ((Math.random() - 0.5) * 2 * maxY).toFixed(0);
-        const sz = (120 + Math.random() * 280).toFixed(0);
-        const rx = ((Math.random() - 0.5) * 260).toFixed(0);
-        const ry = ((Math.random() - 0.5) * 300).toFixed(0);
-        const rz = ((Math.random() - 0.5) * 140).toFixed(0);
-        const sc = (0.4 + Math.random() * 1.4).toFixed(2);
-        const dl = 140 + idx * 36;
-        const gl = 1250 + idx * 24;
-        return `<span class="sf-alpha-ch" style="--sx:${sx}px;--sy:${sy}px;--sz:${sz}px;--rx:${rx}deg;--ry:${ry}deg;--rz:${rz}deg;--sc:${sc};--dl:${dl}ms;--gl:${gl}ms;">${escHtml(ch)}</span>`;
-      }).join('');
-      return `<span class="sf-alpha-word">${letters}</span>`;
-    }).join('');
-
-    const totalConvergeMs = 140 + Math.max(1, charIdx) * 36 + 1050;
-    const closeAfterMs = Math.min(4300, Math.max(3000, totalConvergeMs + 950));
-
     const ov = document.createElement('div');
     ov.id = 'sf2050-name-intro';
-    ov.innerHTML = `
-      <div class="sf-sunbeam"></div>
-      <div class="sf-shockwave-ring" id="sf-name-shock"></div>
-      <div class="sf-crest-3d">
-        ${brand.logo ? `<img src="${escHtml(brand.logo)}" alt="Logo">` : `<span style="font-size:34px;">🎓</span>`}
-      </div>
-      <div class="sf-alpha-stage sf-assembled">${wordsHtml}</div>
-      <div class="sf-name-underline" id="sf-name-line"></div>
-      <div class="sf-intro-pill">✨ Welcome • Tap anywhere to Open Portal</div>
-    `;
+    ov.innerHTML = `<canvas id="sf2050-intro-canvas"></canvas><div class="sf-intro-tap-hint">Tap anywhere to Open Portal</div>`;
     document.body.appendChild(ov);
 
-    const boomT = setTimeout(() => {
-      document.getElementById('sf-name-line')?.classList.add('on');
-      document.getElementById('sf-name-shock')?.classList.add('boom');
-    }, Math.min(1850, totalConvergeMs - 200));
+    const cv = ov.querySelector('#sf2050-intro-canvas');
+    const ctx = cv.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let W = window.innerWidth, H = window.innerHeight;
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const pal = getThemeColors();
+    const fullName = String(brand.name || 'REAL SCHOOL & COLLEGE').trim();
+    const words = fullName.split(/\s+/).filter(Boolean);
+
+    // Load logo image if available
+    const logoImg = new Image();
+    let logoLoaded = false;
+    if (brand.logo) {
+      logoImg.onload = () => { logoLoaded = true; };
+      logoImg.src = brand.logo;
+    }
+
+    // Compute responsive font & centered wrapped lines
+    const maxLineW = Math.min(W * 0.88, 860);
+    let fontSize = Math.min(54, Math.max(22, Math.floor(W * 0.062)));
+    const fontFamily = "Georgia, 'Times New Roman', serif";
+
+    function buildLayout() {
+      let lines = [], curLine = [];
+      ctx.font = `800 ${fontSize}px ${fontFamily}`;
+      const spaceW = ctx.measureText(' ').width * 1.15;
+
+      // Shrink font if any single word exceeds maxLineW
+      for (const w of words) {
+        while (fontSize > 18 && ctx.measureText(w).width > maxLineW) {
+          fontSize -= 2;
+          ctx.font = `800 ${fontSize}px ${fontFamily}`;
+        }
+      }
+
+      let curW = 0;
+      for (const w of words) {
+        const ww = ctx.measureText(w).width;
+        if (curLine.length && curW + spaceW + ww > maxLineW) {
+          lines.push({ words: curLine, width: curW });
+          curLine = [w];
+          curW = ww;
+        } else {
+          if (curLine.length) curW += spaceW;
+          curLine.push(w);
+          curW += ww;
+        }
+      }
+      if (curLine.length) lines.push({ words: curLine, width: curW });
+      return { lines, spaceW: ctx.measureText(' ').width * 1.15 };
+    }
+
+    const layout = buildLayout();
+    const lineHeight = fontSize * 1.32;
+    const totalH = layout.lines.length * lineHeight;
+    const startY = H * 0.54 - totalH / 2 + fontSize * 0.45;
+    const padX = Math.max(28, W * 0.08);
+    const padY = Math.max(48, H * 0.10);
+
+    // Build scatter targets from different zones of screen
+    const zones = [
+      () => [padX + Math.random() * (W * 0.25), padY + Math.random() * (H * 0.28)],
+      () => [W - padX - Math.random() * (W * 0.25), padY + Math.random() * (H * 0.28)],
+      () => [padX + Math.random() * (W * 0.25), H - padY - Math.random() * (H * 0.28)],
+      () => [W - padX - Math.random() * (W * 0.25), H - padY - Math.random() * (H * 0.28)],
+      () => [W * 0.3 + Math.random() * (W * 0.4), padY + Math.random() * (H * 0.16)],
+      () => [W * 0.3 + Math.random() * (W * 0.4), H - padY - Math.random() * (H * 0.16)]
+    ];
+
+    const letters = [];
+    ctx.font = `800 ${fontSize}px ${fontFamily}`;
+
+    layout.lines.forEach((ln, li) => {
+      let x = (W - ln.width) / 2;
+      const y = startY + li * lineHeight;
+      ln.words.forEach((w, wi) => {
+        for (const ch of w) {
+          const cw = ctx.measureText(ch).width;
+          const idx = letters.length;
+          const [sx, sy] = zones[idx % zones.length]();
+          letters.push({
+            ch,
+            tx: x + cw / 2,
+            ty: y,
+            sx,
+            sy,
+            x: sx,
+            y: sy,
+            rot0: (Math.random() - 0.5) * 2.2,
+            sc0: 0.65 + Math.random() * 0.75,
+            idx
+          });
+          x += cw;
+        }
+        if (wi < ln.words.length - 1) x += layout.spaceW;
+      });
+    });
+
+    const N = Math.max(1, letters.length);
+    // Pairs / 1-2 at a time sequential reveal
+    const pairDur = Math.min(240, Math.max(120, 2100 / Math.ceil(N / 2)));
+    const pairStep = pairDur * 0.72;
+    const totalAssemEnd = 350 + Math.floor((N - 1) / 2) * pairStep + 620;
+    const linesFadeEnd = totalAssemEnd + 650;
+    const introEndMs = linesFadeEnd + 850;
+
+    const dockX = W / 2;
+    const dockY = startY - fontSize * 0.9 - 54;
+    const logoRadius = Math.min(40, Math.max(28, W * 0.08));
+
+    const trail = [];
+    const startTime = performance.now();
+    let rafId = 0;
+    let closed = false;
+
+    const easeOutBack = t => {
+      const c1 = 1.45, c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
+    const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+    function drawLogoEmblem(lx, ly, r, spinAngle, glowScale) {
+      ctx.save();
+      ctx.translate(lx, ly);
+
+      // Soft golden halo
+      const hg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.9 * glowScale);
+      hg.addColorStop(0, 'rgba(229, 200, 120, 0.45)');
+      hg.addColorStop(1, 'rgba(229, 200, 120, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.9 * glowScale, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating dashed outer orbit
+      ctx.save();
+      ctx.rotate(spinAngle);
+      ctx.strokeStyle = pal.gold;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Circular Gold Crest Frame
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = pal.gold;
+      ctx.stroke();
+
+      if (logoLoaded && logoImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
+        ctx.clip();
+        const pad = 4;
+        ctx.drawImage(logoImg, -r + pad, -r + pad, (r - pad) * 2, (r - pad) * 2);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = pal.mid;
+        ctx.font = `800 ${Math.round(r * 0.72)}px ${fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fullName.slice(0, 2).toUpperCase(), 0, 1);
+      }
+      ctx.restore();
+    }
+
+    function frame(now) {
+      if (closed || !ov.isConnected) return;
+      const elapsed = now - startTime;
+      ctx.clearRect(0, 0, W, H);
+
+      // Update each letter position (1-2 at a time!)
+      for (let i = 0; i < N; i++) {
+        const l = letters[i];
+        const groupIdx = Math.floor(i / 2);
+        const lStart = 320 + groupIdx * pairStep;
+        const rawT = Math.max(0, Math.min(1, (elapsed - lStart) / 620));
+        const p = easeOutBack(rawT);
+        l.t = rawT;
+        l.x = l.sx + (l.tx - l.sx) * p;
+        l.y = l.sy + (l.ty - l.sy) * p;
+        l.rot = l.rot0 * (1 - Math.min(1, rawT * 1.25));
+        l.scale = l.sc0 + (1 - l.sc0) * Math.min(1, rawT * 1.15);
+        l.spawnAlpha = Math.min(1, elapsed / 320);
+      }
+
+      // Compute Line Opacity: Active during assembly, then smoothly fades out cleanly at the end!
+      let lineGlobalAlpha = 1;
+      if (elapsed > totalAssemEnd) {
+        lineGlobalAlpha = Math.max(0, 1 - (elapsed - totalAssemEnd) / 600);
+      }
+
+      // Draw Connecting Lines from each Alphabet -> Next Alphabet (until end!)
+      if (lineGlobalAlpha > 0.01) {
+        for (let i = 0; i < N - 1; i++) {
+          const a = letters[i], b = letters[i + 1];
+          const pairStart = 320 + Math.floor(i / 2) * pairStep;
+          if (elapsed < pairStart - 160) continue;
+
+          const segAlpha = Math.min(1, (elapsed - (pairStart - 160)) / 220) * lineGlobalAlpha;
+          ctx.save();
+          ctx.globalAlpha = segAlpha * 0.78;
+          ctx.strokeStyle = (i % 2 === 0) ? pal.gold : pal.primary;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2 - 18 * (1 - Math.min(a.t, b.t));
+          ctx.quadraticCurveTo(mx, my, b.x, b.y);
+          ctx.stroke();
+
+          // Travelling energy spark along the connecting line
+          const sparkT = ((elapsed * 0.0028 + i * 0.17) % 1);
+          const sx = (1 - sparkT) * (1 - sparkT) * a.x + 2 * (1 - sparkT) * sparkT * mx + sparkT * sparkT * b.x;
+          const sy = (1 - sparkT) * (1 - sparkT) * a.y + 2 * (1 - sparkT) * sparkT * my + sparkT * sparkT * b.y;
+          ctx.fillStyle = pal.soft;
+          ctx.globalAlpha = segAlpha * 0.95;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // Draw all Letters
+      ctx.font = `800 ${fontSize}px ${fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < N; i++) {
+        const l = letters[i];
+        ctx.save();
+        ctx.translate(l.x, l.y);
+        ctx.rotate(l.rot);
+        ctx.scale(l.scale, l.scale);
+        ctx.globalAlpha = l.spawnAlpha;
+
+        // Glow while flying, crisp luxury metallic finish when locked
+        if (l.t > 0 && l.t < 1) {
+          ctx.shadowColor = pal.gold;
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = pal.gold;
+        } else {
+          ctx.shadowColor = 'rgba(200, 162, 74, 0.35)';
+          ctx.shadowBlur = elapsed > totalAssemEnd ? 10 : 4;
+          ctx.fillStyle = l.t >= 1 ? pal.mid : pal.dark;
+        }
+        ctx.fillText(l.ch, 0, 0);
+        ctx.restore();
+      }
+
+      // Draw Final Shockwave & Clean Underline AFTER lines disappear
+      if (elapsed > totalAssemEnd) {
+        const postT = Math.min(1, (elapsed - totalAssemEnd) / 650);
+        const uw = Math.min(W * 0.72, 380) * easeInOut(postT);
+        const uy = startY + (layout.lines.length - 1) * lineHeight + fontSize * 0.72;
+        const ug = ctx.createLinearGradient(W / 2 - uw / 2, uy, W / 2 + uw / 2, uy);
+        ug.addColorStop(0, 'rgba(200,162,74,0)');
+        ug.addColorStop(0.5, pal.gold);
+        ug.addColorStop(1, 'rgba(200,162,74,0)');
+        ctx.fillStyle = ug;
+        ctx.fillRect(W / 2 - uw / 2, uy, uw, 3);
+
+        if (postT < 1) {
+          ctx.save();
+          ctx.strokeStyle = pal.gold;
+          ctx.globalAlpha = (1 - postT) * 0.65;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(W / 2, startY + totalH / 2 - 20, 40 + postT * Math.min(W, H) * 0.42, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Roaming School Logo across the screen until name is assembled, then docks at crest!
+      let lx, ly;
+      const roamEnd = totalAssemEnd;
+      if (elapsed < roamEnd) {
+        const u = elapsed / roamEnd;
+        const rx = Math.min(W * 0.36, 290);
+        const ry = Math.min(H * 0.28, 190);
+        const ang = u * Math.PI * 2.4 - Math.PI * 0.5;
+        lx = W / 2 + Math.sin(ang) * rx;
+        ly = H / 2 + Math.sin(ang * 2) * ry * 0.55 - 20;
+      } else {
+        const dockT = easeInOut(Math.min(1, (elapsed - roamEnd) / 520));
+        const endAng = Math.PI * 2.4 - Math.PI * 0.5;
+        const lastX = W / 2 + Math.sin(endAng) * Math.min(W * 0.36, 290);
+        const lastY = H / 2 + Math.sin(endAng * 2) * Math.min(H * 0.28, 190) * 0.55 - 20;
+        lx = lastX + (dockX - lastX) * dockT;
+        ly = lastY + (dockY - lastY) * dockT;
+      }
+
+      trail.push({ x: lx, y: ly, a: 0.7 });
+      if (trail.length > 18) trail.shift();
+      for (let tIdx = 0; tIdx < trail.length; tIdx++) {
+        const tp = trail[tIdx];
+        tp.a *= 0.88;
+        ctx.fillStyle = pal.soft;
+        ctx.globalAlpha = tp.a * 0.45;
+        ctx.beginPath();
+        ctx.arc(tp.x, tp.y, 4 * (tIdx / trail.length), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      drawLogoEmblem(lx, ly, logoRadius, elapsed * 0.0022, 1 + Math.sin(elapsed * 0.005) * 0.08);
+
+      if (elapsed >= introEndMs) {
+        close();
+        return;
+      }
+      rafId = requestAnimationFrame(frame);
+    }
 
     const close = () => {
-      clearTimeout(boomT);
+      if (closed) return;
+      closed = true;
+      if (rafId) cancelAnimationFrame(rafId);
       if (!ov.isConnected || ov.classList.contains('sf-intro-hide')) return;
       ov.classList.add('sf-intro-hide');
       revealLoginStage(document.querySelector('.login-wrapper.sf2050-active') || wrapper);
       setTimeout(() => ov.remove(), 550);
     };
+
     ov.addEventListener('click', close);
-    setTimeout(close, closeAfterMs);
+    rafId = requestAnimationFrame(frame);
   }
 
-  /* ---------- 3. SIDE STAGES (CLEAN FULL SCHOOL NAME & LIVE CLOCK — NO SLUG) ---------- */
+  /* ---------- 3. SIDE STAGES (FULL SCHOOL NAME & LIVE CLOCK — NO SLUG) ---------- */
   let sideClockInt = 0;
   function syncSideStage(wrapper, brand) {
     let stage = wrapper.querySelector('.sf2050-side-stage');
@@ -598,20 +736,12 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
     sideClockInt = setInterval(updClock, 1000);
   }
 
-  /* ---------- 4. SUNLIT GOD-RAYS & GOLDEN BOKEH CANVAS ---------- */
+  /* ---------- 4. SUNLIT GOD-RAYS & GOLDEN BOKEH BACKGROUND CANVAS ---------- */
   let canvasRaf = 0, activeCanvas = null;
   function stopCanvas() {
     if (canvasRaf) { cancelAnimationFrame(canvasRaf); canvasRaf = 0; }
     if (activeCanvas && activeCanvas.parentNode) activeCanvas.remove();
     activeCanvas = null;
-  }
-  function getThemeColors() {
-    const cs = getComputedStyle(document.documentElement);
-    return {
-      primary: (cs.getPropertyValue('--theme-bright') || '#357D57').trim(),
-      gold: (cs.getPropertyValue('--gold-primary') || '#C8A24A').trim(),
-      soft: (cs.getPropertyValue('--gold-soft') || '#E5C878').trim()
-    };
   }
   function startSunlitCanvas(wrapper) {
     if (REDUCED) return;
@@ -725,7 +855,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 
     const brand = getSchoolBranding();
     syncSideStage(wrapper, brand);
-    playScatteredNameIntro(brand, wrapper, false);
+    playConstellationNameIntro(brand, wrapper, false);
     startSunlitCanvas(wrapper);
     attach3DTilt(wrapper, card);
 
@@ -733,7 +863,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
     if (themeWrap && !themeWrap.querySelector('.sf2050-replay-btn') && !REDUCED) {
       const rb = document.createElement('button');
       rb.type = 'button'; rb.className = 'sf2050-replay-btn'; rb.textContent = '✨ Replay';
-      rb.onclick = () => playScatteredNameIntro(getSchoolBranding(), document.querySelector('.login-wrapper.sf2050-active'), true);
+      rb.onclick = () => playConstellationNameIntro(getSchoolBranding(), document.querySelector('.login-wrapper.sf2050-active'), true);
       themeWrap.appendChild(rb);
     }
 
