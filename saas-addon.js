@@ -975,7 +975,7 @@ res.setHeader('Cache-Control', 'no-store');
         }
       }
       const [scMetaRes, dataSigRes] = await Promise.all([
-        req.db.execute('SELECT name, LENGTH(COALESCE(logo,"")) l_len, grading, currency, system_type, attendance_mode, period_count, id_label, login_key_type, result_template, voucher_template, pc_hub_look, exams, principal_name, principal_message, LENGTH(COALESCE(stamp_image,"")) st_len, LENGTH(COALESCE(signature_image,"")) sg_len FROM school ORDER BY id ASC LIMIT 1').catch(() => ({ rows: [{}] })),
+        req.db.execute('SELECT name, LENGTH(COALESCE(logo,"")) l_len, grading, currency, system_type, attendance_mode, period_count, id_label, login_key_type, result_template, voucher_template, pc_hub_look, exams, LENGTH(COALESCE(stamp_image,"")) st_len, LENGTH(COALESCE(signature_image,"")) sg_len FROM school ORDER BY id ASC LIMIT 1').catch(() => ({ rows: [{}] })),
         req.db.execute(`SELECT
           (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(SUM(portalLocked),0) FROM students) st,
           (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(SUM(active),0) FROM teachers) tc,
@@ -990,7 +990,7 @@ res.setHeader('Cache-Control', 'no-store');
           (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM notifications) nt`).catch(() => ({ rows: [{}] }))
       ]);
       const scMetaRow = scMetaRes.rows[0] || {}, dsRow = dataSigRes.rows[0] || {};
-      const school_sig = `${req.school?.status || ''}|${req.school?.plan_status || ''}|${req.school?.next_due_date || ''}|${scMetaRow.name || ''}|${scMetaRow.l_len || 0}|${scMetaRow.currency || ''}|${scMetaRow.system_type || ''}|${scMetaRow.attendance_mode || ''}|${scMetaRow.period_count || 8}|${scMetaRow.id_label || ''}|${scMetaRow.login_key_type || ''}|${scMetaRow.result_template || ''}|${scMetaRow.voucher_template || ''}|${scMetaRow.pc_hub_look || ''}|${scMetaRow.exams || ''}|${scMetaRow.grading || ''}|${scMetaRow.principal_name || ''}|${scMetaRow.principal_message || ''}|${scMetaRow.st_len || 0}|${scMetaRow.sg_len || 0}`;
+      const school_sig = `${req.school?.status || ''}|${req.school?.plan_status || ''}|${req.school?.next_due_date || ''}|${scMetaRow.name || ''}|${scMetaRow.l_len || 0}|${scMetaRow.currency || ''}|${scMetaRow.system_type || ''}|${scMetaRow.attendance_mode || ''}|${scMetaRow.period_count || 8}|${scMetaRow.id_label || ''}|${scMetaRow.login_key_type || ''}|${scMetaRow.result_template || ''}|${scMetaRow.voucher_template || ''}|${scMetaRow.pc_hub_look || ''}|${scMetaRow.exams || ''}|${scMetaRow.grading || ''}|${scMetaRow.st_len || 0}|${scMetaRow.sg_len || 0}`;
       const data_sig = `${dsRow.st || ''}|${dsRow.tc || ''}|${dsRow.rc || ''}|${dsRow.fe || ''}|${dsRow.sa || ''}|${dsRow.ta || ''}|${dsRow.sm || ''}|${dsRow.sd || ''}|${dsRow.cs || ''}|${dsRow.cp || ''}|${dsRow.nt || ''}`;
       res.json({ unreadChats, latestChatId, latestChatMeta, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, unreadNotifications, latestAlertText, latestCompText, onlineUsers, expiryDaysLeft, nextDueDate, planStatus, school_sig, data_sig });
     } catch (e) { res.json({ unreadChats: 0, latestChatId: 0, latestCompId: 0, openCompCount: 0, unreadSupport: 0, latestSupportId: 0, latestBroadcastId: 0 }); }
