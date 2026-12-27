@@ -106,26 +106,7 @@ function applySchoolMetadata(meta){
   const exams=(Array.isArray(meta.exams)&&meta.exams.length)?meta.exams:(tpl?.exams||[]);
   if(exams.length&&typeof EXAM_OPTIONS!=='undefined'){EXAM_OPTIONS.length=0;EXAM_OPTIONS.push(...exams);}
 }
-if(!token&&!document.getElementById('saas-landing-page')&&$('#app')&&!$('#app').innerHTML.trim()){$('#app').innerHTML='<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#19472F;font-weight:700;font-size:15px;">🏫 Loading Portal...</div>';}
-if(typeof window.loadBgLogo==='function'){
-  const _o=window.loadBgLogo;
-  window.loadBgLogo=async function(){
-    const sl=getSchoolSlug()||'default',ck='sf_sc_cache_'+sl;
-    let cached=null;try{cached=JSON.parse(localStorage.getItem(ck)||'null');}catch(e){}
-    if(cached&&cached.name){
-      window.schoolData={...window.schoolData,...cached};
-      if(cached.logo&&$('#bg-logo'))$('#bg-logo').style.backgroundImage=`url(${cached.logo})`;
-      if(cached.grading){try{window.grading=JSON.parse(cached.grading);}catch(e){}}
-      _o().then(s=>{if(s&&s.name){try{localStorage.setItem(ck,JSON.stringify(s));}catch(e){}applySchoolMetadata(s);}}).catch(()=>{});
-      fetchSaasBootstrap(false).catch(()=>{});
-      return cached;
-    }
-    const s=await _o();
-    if(s&&s.name)try{localStorage.setItem(ck,JSON.stringify(s));}catch(e){}
-    fetchSaasBootstrap(false).catch(()=>{});
-    return s;
-  };
-}
+if(typeof window.loadBgLogo==='function'){const _o=window.loadBgLogo;window.loadBgLogo=async function(){const s=await _o();await fetchSaasBootstrap(true);return s;};}
 
 function urlBase64ToUint8Array(b64){const p='='.repeat((4-b64.length%4)%4),r=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0));}
 const isNotifDisabled=()=>localStorage.getItem('sh_notif_disabled')==='1';
@@ -757,9 +738,6 @@ window.call=async function(m,u,b,s){
       else if((m==='POST'&&b.name!==undefined)||b.cnic!==undefined){if(!/^\d{13}$/.test(String(b.cnic||'').trim())){toast('⚠️ Pakistan Parent CNIC must be exactly 13 digits!','error');throw{error:'13-digit CNIC required'};}}
     }
   }
-  if(m==='POST'&&String(u)==='/school'&&b&&typeof b.logo==='string'&&b.logo.startsWith('data:image')&&b.logo.length>90000){
-    try{b.logo=await new Promise(res=>{const im=new Image();im.onload=()=>{const max=360;let w=im.width,h=im.height;if(w>max||h>max){if(w>h){h=Math.round(h*max/w);w=max;}else{w=Math.round(w*max/h);h=max;}}const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);const out=cv.toDataURL('image/png');res(out.length<b.logo.length?out:b.logo);};im.onerror=()=>res(b.logo);im.src=b.logo;});}catch(e){}
-  }
   const _preSchoolBrand=(m==='POST'&&String(u)==='/school')?{name:window.schoolData?.name||'',logo:window.schoolData?.logo||''}:null;
   let res;
   try{res=await _origCall(m,u,b,s);}
@@ -782,7 +760,7 @@ window.call=async function(m,u,b,s){
             if(su.includes('/subjects')&&typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
             localizeVisibleUi();
             if(_preSchoolBrand&&b&&((b.name!==undefined&&String(b.name).trim()!==String(_preSchoolBrand.name).trim())||(b.logo!==undefined&&String(b.logo||'')!==String(_preSchoolBrand.logo||'')))){
-              _origCall('POST','/saas/auto-rebuild-apk',{},true).then(ar=>{if(ar?.started)toast('📱 New Logo/Name saved — School APK auto-updating!','info');else if(ar?.reason==='cooldown')toast('⏳ APK build already started recently (wait 45s)','info');}).catch(()=>{});
+              _origCall('POST','/saas/auto-rebuild-apk',{},true).then(ar=>{if(ar?.started)toast('📱 New Logo/Name saved — School APK auto-updating!','info');}).catch(()=>{});
             }
           }
           if(su.includes('/teachers')){window._saasAllTeachersCache=null;setTimeout(()=>injectTeacherManageButtons(true),40);}

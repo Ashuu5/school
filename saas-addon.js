@@ -485,7 +485,7 @@ await masterDb.execute({ sql: "UPDATE super_schools SET name=?, phone=COALESCE(N
       if (!sc || sc.slug === 'demo') return res.json({ skipped: true });
       if (!(sc.plan_status === 'paid' || sc.slug === 'default' || sc.apk_status === 'ready' || sc.apk_status === 'building')) return res.json({ skipped: true });
       const lastTs = sc.last_apk_build_at ? new Date(sc.last_apk_build_at).getTime() : 0;
-      if (lastTs && (Date.now() - lastTs) < 45 * 1000) return res.json({ skipped: true, reason: 'cooldown' });
+      if (lastTs && (Date.now() - lastTs) < 5 * 60 * 1000) return res.json({ skipped: true, reason: 'cooldown' });
       await triggerGithubApkBuild(sc, req);
       apkRelCache.delete(String(sc.slug).toLowerCase());
       res.json({ ok: 1, started: true });
