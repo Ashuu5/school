@@ -1,10 +1,10 @@
 /* =====================================================================
-   SCHOOLFIELD — CONSTELLATION 3D ALPHABETS + ROAMING LOGO + 2050 PORTAL
-   1-2 Letters Assemble via Lines -> Lines Dissolve -> Full Name -> Portal
+   SCHOOLFIELD — SLOW 3D ALPHABET GENERATION + CONSTELLATION ASSEMBLY
+   Centered Logo Fix • Spaced Grid Spawn • Slow Smooth Motion • PC/Mobile
    ===================================================================== */
 (function () {
-  if (window.__sf2050ConstellationLoaded) return;
-  window.__sf2050ConstellationLoaded = true;
+  if (window.__sf2050ConstellationV2) return;
+  window.__sf2050ConstellationV2 = true;
 
   const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const IS_TOUCH = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -46,18 +46,11 @@ html.saas-preboot-landing .sf2050-replay-btn { display: none !important; }
 }
 
 .sf2050-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
+  position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none;
 }
 
 .login-wrapper.sf2050-active::before {
-  content: "";
-  position: fixed;
-  inset: -40% -20% 0 -20%;
+  content: ""; position: fixed; inset: -40% -20% 0 -20%;
   background-image:
     linear-gradient(to right, rgba(200, 162, 74, 0.08) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(200, 162, 74, 0.08) 1px, transparent 1px);
@@ -66,21 +59,14 @@ html.saas-preboot-landing .sf2050-replay-btn { display: none !important; }
   transform-origin: center bottom;
   mask-image: linear-gradient(to top, rgba(0,0,0,0.68) 0%, transparent 70%);
   -webkit-mask-image: linear-gradient(to top, rgba(0,0,0,0.68) 0%, transparent 70%);
-  animation: sf2050GridDrift 18s linear infinite;
-  pointer-events: none;
-  z-index: 0;
+  animation: sf2050GridDrift 18s linear infinite; pointer-events: none; z-index: 0;
 }
 @keyframes sf2050GridDrift { to { background-position: 0 52px; } }
 
 /* Top-Left Theme + Replay Pill (Exact Same Line) */
 body:has(.login-wrapper.sf2050-active) .login-theme-wrap {
-  position: fixed !important;
-  top: 14px !important;
-  left: 14px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  z-index: 99990 !important;
+  position: fixed !important; top: 14px !important; left: 14px !important;
+  display: inline-flex !important; align-items: center !important; gap: 8px !important; z-index: 99990 !important;
 }
 body:has(#sf-top-install-bar) .login-theme-wrap,
 body:has(#sf-apk-upd-bar) .login-theme-wrap { top: 62px !important; }
@@ -97,100 +83,48 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 
 .login-wrapper.sf2050-active:not(.sf2050-revealed) .login-card,
 .login-wrapper.sf2050-active:not(.sf2050-revealed) .sf2050-side-stage {
-  opacity: 0 !important;
-  pointer-events: none !important;
+  opacity: 0 !important; pointer-events: none !important;
 }
 
 /* ============ CONSTELLATION CANVAS INTRO OVERLAY ============ */
 #sf2050-name-intro {
-  position: fixed;
-  inset: 0;
-  z-index: 999998;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 45%, var(--theme-tint, #E1EFE4) 0%, #F5EEDC 68%),
-    #F7F1E3;
+  position: fixed; inset: 0; z-index: 999998; overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, var(--theme-tint, #E1EFE4) 0%, #F5EEDC 68%), #F7F1E3;
   cursor: pointer;
-  transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1), transform 550ms cubic-bezier(0.22, 1, 0.36, 1), filter 550ms ease;
+  transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1), filter 600ms ease;
 }
-#sf2050-name-intro.sf-intro-hide {
-  opacity: 0;
-  transform: scale(1.07);
-  filter: blur(8px);
-  pointer-events: none;
-}
-#sf2050-intro-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
+#sf2050-name-intro.sf-intro-hide { opacity: 0; transform: scale(1.07); filter: blur(8px); pointer-events: none; }
+#sf2050-intro-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sf-intro-tap-hint {
-  position: absolute;
-  bottom: 26px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 7px 18px;
-  border-radius: 50px;
-  background: rgba(255, 253, 249, 0.90);
-  border: 1.5px solid var(--gold-primary, #C8A24A);
-  color: var(--theme-mid, #19472F);
-  font-size: 11.5px;
-  font-weight: 700;
-  white-space: nowrap;
-  box-shadow: 0 8px 22px rgba(19, 52, 35, 0.10);
-  pointer-events: none;
+  position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+  padding: 7px 18px; border-radius: 50px;
+  background: rgba(255, 253, 249, 0.90); border: 1.5px solid var(--gold-primary, #C8A24A);
+  color: var(--theme-mid, #19472F); font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  box-shadow: 0 8px 22px rgba(19, 52, 35, 0.10); pointer-events: none;
 }
 
-/* ============ SIDE STAGES (NO SLUG, FULL SCHOOL NAME ONLY) ============ */
-.sf2050-side-stage {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 410px;
-  z-index: 2;
-  pointer-events: none;
-}
+/* ============ SIDE STAGES ============ */
+.sf2050-side-stage { display: flex; align-items: center; justify-content: center; width: 100%; max-width: 410px; z-index: 2; pointer-events: none; }
 .sf-side-left { display: none; }
 .sf-side-right { width: 100%; display: flex; justify-content: center; }
 
 .sf-campus-ribbon-mob {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 14px;
-  border-radius: 16px;
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 14px; border-radius: 16px;
   background: linear-gradient(145deg, rgba(255, 253, 249, 0.88), rgba(250, 244, 228, 0.78));
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1.5px solid rgba(200, 162, 74, 0.55);
   box-shadow: 0 10px 26px rgba(19, 52, 35, 0.08), inset 0 1px 1px #fff;
 }
-.login-wrapper.sf2050-revealed .sf-campus-ribbon-mob {
-  animation: sf2050RiseIn 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+.login-wrapper.sf2050-revealed .sf-campus-ribbon-mob { animation: sf2050RiseIn 550ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 @media (min-width: 1080px) {
   .sf-campus-ribbon-mob { display: none !important; }
   .sf2050-side-stage { position: fixed; inset: 0; max-width: none; display: block; perspective: 1400px; z-index: 1; }
-  .sf-side-left {
-    display: flex; flex-direction: column; align-items: center;
-    position: fixed; left: clamp(24px, 4.5vw, 76px); top: 50%; width: clamp(230px, 22vw, 290px);
-  }
-  .sf-side-right {
-    display: flex; flex-direction: column; align-items: center;
-    position: fixed; right: clamp(24px, 4.5vw, 76px); top: 50%; width: clamp(230px, 22vw, 290px);
-  }
-  .login-wrapper.sf2050-revealed .sf-side-left {
-    animation: sfPcWingInL 750ms cubic-bezier(0.22, 1, 0.36, 1) both, sfSideFloatL 5.8s ease-in-out 750ms infinite;
-  }
-  .login-wrapper.sf2050-revealed .sf-side-right {
-    animation: sfPcWingInR 750ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both, sfSideFloatR 6.2s ease-in-out 870ms infinite;
-  }
+  .sf-side-left { display: flex; flex-direction: column; align-items: center; position: fixed; left: clamp(24px, 4.5vw, 76px); top: 50%; width: clamp(230px, 22vw, 290px); }
+  .sf-side-right { display: flex; flex-direction: column; align-items: center; position: fixed; right: clamp(24px, 4.5vw, 76px); top: 50%; width: clamp(230px, 22vw, 290px); }
+  .login-wrapper.sf2050-revealed .sf-side-left { animation: sfPcWingInL 750ms cubic-bezier(0.22, 1, 0.36, 1) both, sfSideFloatL 5.8s ease-in-out 750ms infinite; }
+  .login-wrapper.sf2050-revealed .sf-side-right { animation: sfPcWingInR 750ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both, sfSideFloatR 6.2s ease-in-out 870ms infinite; }
 }
 @keyframes sfPcWingInL { from { opacity: 0; transform: translateY(-50%) translateX(-40px) scale(0.9); } to { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); } }
 @keyframes sfPcWingInR { from { opacity: 0; transform: translateY(-50%) translateX(40px) scale(0.9); } to { opacity: 1; transform: translateY(-50%) translateX(0) scale(1); } }
@@ -198,12 +132,10 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 @keyframes sfSideFloatR { 0%, 100% { transform: translateY(-50%) rotateY(-5deg); } 50% { transform: translateY(calc(-50% + 12px)) rotateY(4deg); } }
 
 .sf-pro-glass-panel {
-  width: 100%;
-  background: linear-gradient(155deg, rgba(255, 253, 249, 0.84) 0%, rgba(250, 244, 228, 0.72) 100%);
+  width: 100%; background: linear-gradient(155deg, rgba(255, 253, 249, 0.84) 0%, rgba(250, 244, 228, 0.72) 100%);
   backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
   border: 1.5px solid rgba(200, 162, 74, 0.52); border-radius: 22px; padding: 18px;
-  box-shadow: 0 22px 48px rgba(19, 52, 35, 0.12), inset 0 1px 1px #fff;
-  color: var(--theme-text, #153324); text-align: center;
+  box-shadow: 0 22px 48px rgba(19, 52, 35, 0.12), inset 0 1px 1px #fff; color: var(--theme-text, #153324); text-align: center;
 }
 .sf-pro-clock { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 24px; font-weight: 800; color: var(--theme-mid, #19472F); letter-spacing: 1px; }
 .sf-pro-stat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; margin-top: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.74); border: 1px solid rgba(200, 162, 74, 0.35); font-size: 11.5px; font-weight: 600; }
@@ -213,7 +145,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
   .sf-pro-glass-panel { display: none; }
 }
 
-/* ============ FIRST VERSION LUXURY 2050 LOGIN CARD ============ */
+/* ============ LUXURY 2050 LOGIN CARD (CENTERED LOGO FIX!) ============ */
 .login-wrapper.sf2050-active .login-card {
   position: relative; z-index: 2;
   background: linear-gradient(155deg, rgba(255, 253, 249, 0.92) 0%, rgba(250, 245, 232, 0.86) 100%) !important;
@@ -242,7 +174,19 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 .sf2050-hud-corners span:nth-child(4) { bottom: 0; right: 0; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 8px; }
 @keyframes sf2050HudIn { from { opacity: 0; transform: scale(1.45); } to { opacity: 0.85; transform: scale(1); } }
 
-.sf2050-logo-stage { position: relative; display: inline-flex; align-items: center; justify-content: center; margin: 4px auto 8px; cursor: pointer; z-index: 4; animation: sf2050LogoFloat 4.2s ease-in-out infinite; }
+/* Always Dead-Center Above School Name */
+.sf2050-logo-stage {
+  position: relative;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 118px;
+  height: 118px;
+  margin: 2px auto 10px !important;
+  cursor: pointer;
+  z-index: 4;
+  animation: sf2050LogoFloat 4.2s ease-in-out infinite;
+}
 .sf2050-logo-stage img, .sf2050-logo-stage > div:not(.sf2050-orbit) { position: relative; z-index: 2; margin: 0 !important; }
 .login-wrapper.sf2050-revealed .sf2050-logo-stage img, .login-wrapper.sf2050-revealed .sf2050-logo-stage > div:not(.sf2050-orbit) { animation: sf2050PopSpring 600ms cubic-bezier(0.34, 1.56, 0.64, 1) 120ms both; }
 .sf2050-orbit { position: absolute; border-radius: 50%; pointer-events: none; z-index: 1; }
@@ -252,6 +196,12 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 @keyframes sf2050SpinCCW { to { transform: rotate(-360deg); } }
 @keyframes sf2050LogoFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-6px); } }
 
+.login-wrapper.sf2050-active .login-card h2 {
+  display: block !important;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 22px !important;
+}
 .login-wrapper.sf2050-revealed .login-card h2 { animation: sf2050RiseIn 480ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both; }
 .login-wrapper.sf2050-revealed .login-card h2::after { animation: sf2050LineExpand 650ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both; }
 @keyframes sf2050LineExpand { from { width: 0%; opacity: 0; } to { width: 70%; opacity: 1; } }
@@ -294,7 +244,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
 @keyframes sf2050PopSpring { 0% { opacity: 0; transform: scale(0.65) translateY(14px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
 @keyframes sf2050RiseIn { 0% { opacity: 0; transform: translateY(16px); } 100% { opacity: 1; transform: translateY(0); } }
 
-@media (max-width: 480px) { .sf2050-orbit-1 { width: 96px; height: 96px; } .sf2050-orbit-2 { width: 108px; height: 108px; } }
+@media (max-width: 480px) { .sf2050-logo-stage { width: 108px; height: 108px; } .sf2050-orbit-1 { width: 96px; height: 96px; } .sf2050-orbit-2 { width: 108px; height: 108px; } }
 @media (prefers-reduced-motion: reduce) {
   .login-wrapper.sf2050-active::before, .login-wrapper.sf2050-active .login-card::before,
   .sf2050-orbit, .sf2050-logo-stage, .sf2050-login-btn::after, .sf-side-left, .sf-side-right { animation: none !important; }
@@ -315,7 +265,7 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
     };
   }
 
-  /* ---------- 2. 60FPS CANVAS CONSTELLATION ALPHABETS + ROAMING LOGO ---------- */
+  /* ---------- 2. SLOW 60FPS CANVAS: GENERATE SPACED -> CONNECTING LINES -> ASSEMBLE -> CLEAN ---------- */
   function revealLoginStage(wrapper) {
     if (wrapper && !wrapper.classList.contains('sf2050-revealed')) {
       wrapper.classList.add('sf2050-revealed');
@@ -346,7 +296,6 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
     const fullName = String(brand.name || 'REAL SCHOOL & COLLEGE').trim();
     const words = fullName.split(/\s+/).filter(Boolean);
 
-    // Load logo image if available
     const logoImg = new Image();
     let logoLoaded = false;
     if (brand.logo) {
@@ -354,106 +303,126 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
       logoImg.src = brand.logo;
     }
 
-    // Compute responsive font & centered wrapped lines
-    const maxLineW = Math.min(W * 0.88, 860);
-    let fontSize = Math.min(54, Math.max(22, Math.floor(W * 0.062)));
+    // Crisp Responsive Wrapping + Clean Spacing Between Characters
+    const maxLineW = Math.min(W * 0.88, 880);
+    let fontSize = Math.min(50, Math.max(20, Math.floor(W * 0.056)));
     const fontFamily = "Georgia, 'Times New Roman', serif";
+    const charExtraGap = Math.max(2, fontSize * 0.08);
+
+    function measureWord(w) {
+      let tw = 0;
+      for (let i = 0; i < w.length; i++) {
+        tw += ctx.measureText(w[i]).width + (i < w.length - 1 ? charExtraGap : 0);
+      }
+      return tw;
+    }
 
     function buildLayout() {
-      let lines = [], curLine = [];
       ctx.font = `800 ${fontSize}px ${fontFamily}`;
-      const spaceW = ctx.measureText(' ').width * 1.15;
-
-      // Shrink font if any single word exceeds maxLineW
       for (const w of words) {
-        while (fontSize > 18 && ctx.measureText(w).width > maxLineW) {
+        while (fontSize > 17 && measureWord(w) > maxLineW) {
           fontSize -= 2;
           ctx.font = `800 ${fontSize}px ${fontFamily}`;
         }
       }
-
-      let curW = 0;
+      const spaceW = Math.max(12, ctx.measureText(' ').width * 1.45);
+      let lines = [], curLine = [], curW = 0;
       for (const w of words) {
-        const ww = ctx.measureText(w).width;
+        const ww = measureWord(w);
         if (curLine.length && curW + spaceW + ww > maxLineW) {
           lines.push({ words: curLine, width: curW });
-          curLine = [w];
-          curW = ww;
+          curLine = [w]; curW = ww;
         } else {
           if (curLine.length) curW += spaceW;
-          curLine.push(w);
-          curW += ww;
+          curLine.push(w); curW += ww;
         }
       }
       if (curLine.length) lines.push({ words: curLine, width: curW });
-      return { lines, spaceW: ctx.measureText(' ').width * 1.15 };
+      return { lines, spaceW };
     }
 
     const layout = buildLayout();
-    const lineHeight = fontSize * 1.32;
+    const lineHeight = fontSize * 1.38;
     const totalH = layout.lines.length * lineHeight;
-    const startY = H * 0.54 - totalH / 2 + fontSize * 0.45;
-    const padX = Math.max(28, W * 0.08);
-    const padY = Math.max(48, H * 0.10);
+    const startY = H * 0.56 - totalH / 2 + fontSize * 0.45;
 
-    // Build scatter targets from different zones of screen
-    const zones = [
-      () => [padX + Math.random() * (W * 0.25), padY + Math.random() * (H * 0.28)],
-      () => [W - padX - Math.random() * (W * 0.25), padY + Math.random() * (H * 0.28)],
-      () => [padX + Math.random() * (W * 0.25), H - padY - Math.random() * (H * 0.28)],
-      () => [W - padX - Math.random() * (W * 0.25), H - padY - Math.random() * (H * 0.28)],
-      () => [W * 0.3 + Math.random() * (W * 0.4), padY + Math.random() * (H * 0.16)],
-      () => [W * 0.3 + Math.random() * (W * 0.4), H - padY - Math.random() * (H * 0.16)]
-    ];
-
-    const letters = [];
+    // Count non-space characters
+    const rawChars = [];
     ctx.font = `800 ${fontSize}px ${fontFamily}`;
-
     layout.lines.forEach((ln, li) => {
       let x = (W - ln.width) / 2;
       const y = startY + li * lineHeight;
       ln.words.forEach((w, wi) => {
-        for (const ch of w) {
+        for (let ci = 0; ci < w.length; ci++) {
+          const ch = w[ci];
           const cw = ctx.measureText(ch).width;
-          const idx = letters.length;
-          const [sx, sy] = zones[idx % zones.length]();
-          letters.push({
-            ch,
-            tx: x + cw / 2,
-            ty: y,
-            sx,
-            sy,
-            x: sx,
-            y: sy,
-            rot0: (Math.random() - 0.5) * 2.2,
-            sc0: 0.65 + Math.random() * 0.75,
-            idx
-          });
-          x += cw;
+          rawChars.push({ ch, tx: x + cw / 2, ty: y });
+          x += cw + (ci < w.length - 1 ? charExtraGap : 0);
         }
         if (wi < ln.words.length - 1) x += layout.spaceW;
       });
     });
 
-    const N = Math.max(1, letters.length);
-    // Pairs / 1-2 at a time sequential reveal
-    const pairDur = Math.min(240, Math.max(120, 2100 / Math.ceil(N / 2)));
-    const pairStep = pairDur * 0.72;
-    const totalAssemEnd = 350 + Math.floor((N - 1) / 2) * pairStep + 620;
-    const linesFadeEnd = totalAssemEnd + 650;
-    const introEndMs = linesFadeEnd + 850;
+    const N = Math.max(1, rawChars.length);
+
+    // Build well-spaced scatter grid slots across all parts of screen (fasly sy!)
+    const padX = Math.max(36, W * 0.08);
+    const padTop = Math.max(54, H * 0.11);
+    const padBot = Math.max(76, H * 0.14);
+    const cols = Math.max(4, Math.ceil(Math.sqrt(N * (W / Math.max(1, H)))));
+    const rows = Math.max(3, Math.ceil((N + 2) / cols));
+    const cellW = (W - padX * 2) / cols;
+    const cellH = (H - padTop - padBot) / rows;
+    const slots = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        slots.push([
+          padX + (c + 0.25 + Math.random() * 0.5) * cellW,
+          padTop + (r + 0.25 + Math.random() * 0.5) * cellH
+        ]);
+      }
+    }
+    // Shuffle slots so letters generate across different parts of the screen
+    for (let i = slots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+
+    // Slow, graceful timing!
+    const spawnStep = Math.min(115, Math.max(55, 1350 / N));
+    const spawnDoneMs = 220 + N * spawnStep + 260;
+    const pairStep = Math.min(270, Math.max(145, 2250 / Math.ceil(N / 2)));
+    const flightDur = 980; // Slow, smooth flight
+    const assembleStartBase = spawnDoneMs + 150;
+    const totalAssemEnd = assembleStartBase + Math.floor((N - 1) / 2) * pairStep + flightDur;
+    const linesFadeEnd = totalAssemEnd + 800;
+    const introEndMs = linesFadeEnd + 1000;
+
+    const letters = rawChars.map((rc, i) => {
+      const [sx, sy] = slots[i % slots.length];
+      return {
+        ...rc,
+        idx: i,
+        sx, sy,
+        x: sx, y: sy,
+        spawnAt: 160 + i * spawnStep,
+        flyAt: assembleStartBase + Math.floor(i / 2) * pairStep,
+        rot0: (Math.random() - 0.5) * 1.9,
+        sc0: 0.7 + Math.random() * 0.55,
+        t: 0
+      };
+    });
 
     const dockX = W / 2;
-    const dockY = startY - fontSize * 0.9 - 54;
+    const dockY = Math.max(72, startY - fontSize * 0.85 - 56);
     const logoRadius = Math.min(40, Math.max(28, W * 0.08));
 
     const trail = [];
     const startTime = performance.now();
-    let rafId = 0;
-    let closed = false;
+    let rafId = 0, closed = false;
 
     const easeOutBack = t => {
-      const c1 = 1.45, c3 = c1 + 1;
+      const c1 = 1.25, c3 = c1 + 1;
       return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     };
     const easeInOut = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -462,48 +431,34 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
       ctx.save();
       ctx.translate(lx, ly);
 
-      // Soft golden halo
       const hg = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.9 * glowScale);
       hg.addColorStop(0, 'rgba(229, 200, 120, 0.45)');
       hg.addColorStop(1, 'rgba(229, 200, 120, 0)');
       ctx.fillStyle = hg;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 1.9 * glowScale, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.9 * glowScale, 0, Math.PI * 2); ctx.fill();
 
-      // Rotating dashed outer orbit
       ctx.save();
       ctx.rotate(spinAngle);
       ctx.strokeStyle = pal.gold;
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r + 9, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
-      // Circular Gold Crest Frame
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = pal.gold;
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = pal.gold; ctx.stroke();
 
       if (logoLoaded && logoImg.naturalWidth > 0) {
         ctx.save();
-        ctx.beginPath();
-        ctx.arc(0, 0, r - 3, 0, Math.PI * 2);
-        ctx.clip();
+        ctx.beginPath(); ctx.arc(0, 0, r - 3, 0, Math.PI * 2); ctx.clip();
         const pad = 4;
         ctx.drawImage(logoImg, -r + pad, -r + pad, (r - pad) * 2, (r - pad) * 2);
         ctx.restore();
       } else {
         ctx.fillStyle = pal.mid;
         ctx.font = `800 ${Math.round(r * 0.72)}px ${fontFamily}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(fullName.slice(0, 2).toUpperCase(), 0, 1);
       }
       ctx.restore();
@@ -514,73 +469,89 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
       const elapsed = now - startTime;
       ctx.clearRect(0, 0, W, H);
 
-      // Update each letter position (1-2 at a time!)
+      // Update letters: 1) Visible Spawn Pop -> 2) Gentle Idle Hover -> 3) Slow Flight to Assemble
       for (let i = 0; i < N; i++) {
         const l = letters[i];
-        const groupIdx = Math.floor(i / 2);
-        const lStart = 320 + groupIdx * pairStep;
-        const rawT = Math.max(0, Math.min(1, (elapsed - lStart) / 620));
-        const p = easeOutBack(rawT);
-        l.t = rawT;
+        const spT = Math.max(0, Math.min(1, (elapsed - l.spawnAt) / 360));
+        l.spawnAlpha = spT;
+        l.spawnPop = spT > 0 ? easeOutBack(spT) : 0;
+
+        const rawFly = Math.max(0, Math.min(1, (elapsed - l.flyAt) / flightDur));
+        const p = easeOutBack(rawFly);
+        l.t = rawFly;
+
+        const hoverY = rawFly === 0 && spT > 0 ? Math.sin(elapsed * 0.003 + i) * 5 : 0;
         l.x = l.sx + (l.tx - l.sx) * p;
-        l.y = l.sy + (l.ty - l.sy) * p;
-        l.rot = l.rot0 * (1 - Math.min(1, rawT * 1.25));
-        l.scale = l.sc0 + (1 - l.sc0) * Math.min(1, rawT * 1.15);
-        l.spawnAlpha = Math.min(1, elapsed / 320);
+        l.y = (l.sy + hoverY) + (l.ty - (l.sy + hoverY)) * p;
+        l.rot = l.rot0 * (1 - Math.min(1, rawFly * 1.15));
+        l.scale = (l.sc0 * l.spawnPop) + (1 - l.sc0 * l.spawnPop) * Math.min(1, rawFly * 1.1);
       }
 
-      // Compute Line Opacity: Active during assembly, then smoothly fades out cleanly at the end!
+      // Line opacity: stays active while generating & joining, then smoothly dissolves at the end!
       let lineGlobalAlpha = 1;
       if (elapsed > totalAssemEnd) {
-        lineGlobalAlpha = Math.max(0, 1 - (elapsed - totalAssemEnd) / 600);
+        lineGlobalAlpha = Math.max(0, 1 - (elapsed - totalAssemEnd) / 720);
       }
 
-      // Draw Connecting Lines from each Alphabet -> Next Alphabet (until end!)
+      // Connecting Lines from each Alphabet -> Next Alphabet
       if (lineGlobalAlpha > 0.01) {
         for (let i = 0; i < N - 1; i++) {
           const a = letters[i], b = letters[i + 1];
-          const pairStart = 320 + Math.floor(i / 2) * pairStep;
-          if (elapsed < pairStart - 160) continue;
+          if (elapsed < b.spawnAt) continue;
 
-          const segAlpha = Math.min(1, (elapsed - (pairStart - 160)) / 220) * lineGlobalAlpha;
+          const drawGrow = Math.min(1, (elapsed - b.spawnAt) / 280);
+          const curBx = a.x + (b.x - a.x) * drawGrow;
+          const curBy = a.y + (b.y - a.y) * drawGrow;
+
           ctx.save();
-          ctx.globalAlpha = segAlpha * 0.78;
+          ctx.globalAlpha = Math.min(a.spawnAlpha, b.spawnAlpha) * lineGlobalAlpha * 0.78;
           ctx.strokeStyle = (i % 2 === 0) ? pal.gold : pal.primary;
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
-          const mx = (a.x + b.x) / 2;
-          const my = (a.y + b.y) / 2 - 18 * (1 - Math.min(a.t, b.t));
-          ctx.quadraticCurveTo(mx, my, b.x, b.y);
+          const mx = (a.x + curBx) / 2;
+          const my = (a.y + curBy) / 2 - 22 * (1 - Math.min(a.t, b.t));
+          ctx.quadraticCurveTo(mx, my, curBx, curBy);
           ctx.stroke();
 
-          // Travelling energy spark along the connecting line
-          const sparkT = ((elapsed * 0.0028 + i * 0.17) % 1);
-          const sx = (1 - sparkT) * (1 - sparkT) * a.x + 2 * (1 - sparkT) * sparkT * mx + sparkT * sparkT * b.x;
-          const sy = (1 - sparkT) * (1 - sparkT) * a.y + 2 * (1 - sparkT) * sparkT * my + sparkT * sparkT * b.y;
-          ctx.fillStyle = pal.soft;
-          ctx.globalAlpha = segAlpha * 0.95;
-          ctx.beginPath();
-          ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
-          ctx.fill();
+          if (drawGrow > 0.6) {
+            const sparkT = ((elapsed * 0.002 + i * 0.19) % 1);
+            const sx = (1 - sparkT) * (1 - sparkT) * a.x + 2 * (1 - sparkT) * sparkT * mx + sparkT * sparkT * curBx;
+            const sy = (1 - sparkT) * (1 - sparkT) * a.y + 2 * (1 - sparkT) * sparkT * my + sparkT * sparkT * curBy;
+            ctx.fillStyle = pal.soft;
+            ctx.globalAlpha = lineGlobalAlpha * 0.95;
+            ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, Math.PI * 2); ctx.fill();
+          }
           ctx.restore();
         }
       }
 
-      // Draw all Letters
+      // Draw Spawn Ripples + Letters
       ctx.font = `800 ${fontSize}px ${fontFamily}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
       for (let i = 0; i < N; i++) {
         const l = letters[i];
+        if (l.spawnAlpha <= 0) continue;
+
+        // Visible golden spawn ring as each alphabet generates across the screen
+        const ringAge = (elapsed - l.spawnAt) / 650;
+        if (ringAge > 0 && ringAge < 1) {
+          ctx.save();
+          ctx.strokeStyle = pal.gold;
+          ctx.globalAlpha = (1 - ringAge) * 0.75;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(l.sx, l.sy, 8 + ringAge * 26, 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+
         ctx.save();
         ctx.translate(l.x, l.y);
         ctx.rotate(l.rot);
         ctx.scale(l.scale, l.scale);
         ctx.globalAlpha = l.spawnAlpha;
 
-        // Glow while flying, crisp luxury metallic finish when locked
         if (l.t > 0 && l.t < 1) {
           ctx.shadowColor = pal.gold;
           ctx.shadowBlur = 16;
@@ -594,9 +565,9 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
         ctx.restore();
       }
 
-      // Draw Final Shockwave & Clean Underline AFTER lines disappear
+      // Clean Solid Underline + Shockwave AFTER lines fade out
       if (elapsed > totalAssemEnd) {
-        const postT = Math.min(1, (elapsed - totalAssemEnd) / 650);
+        const postT = Math.min(1, (elapsed - totalAssemEnd) / 750);
         const uw = Math.min(W * 0.72, 380) * easeInOut(postT);
         const uy = startY + (layout.lines.length - 1) * lineHeight + fontSize * 0.72;
         const ug = ctx.createLinearGradient(W / 2 - uw / 2, uy, W / 2 + uw / 2, uy);
@@ -618,38 +589,36 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
         }
       }
 
-      // Roaming School Logo across the screen until name is assembled, then docks at crest!
+      // Roaming School Logo across the screen until full name is formed, then settles above name!
       let lx, ly;
       const roamEnd = totalAssemEnd;
       if (elapsed < roamEnd) {
         const u = elapsed / roamEnd;
         const rx = Math.min(W * 0.36, 290);
         const ry = Math.min(H * 0.28, 190);
-        const ang = u * Math.PI * 2.4 - Math.PI * 0.5;
+        const ang = u * Math.PI * 2.6 - Math.PI * 0.5;
         lx = W / 2 + Math.sin(ang) * rx;
         ly = H / 2 + Math.sin(ang * 2) * ry * 0.55 - 20;
       } else {
-        const dockT = easeInOut(Math.min(1, (elapsed - roamEnd) / 520));
-        const endAng = Math.PI * 2.4 - Math.PI * 0.5;
+        const dockT = easeInOut(Math.min(1, (elapsed - roamEnd) / 650));
+        const endAng = Math.PI * 2.6 - Math.PI * 0.5;
         const lastX = W / 2 + Math.sin(endAng) * Math.min(W * 0.36, 290);
         const lastY = H / 2 + Math.sin(endAng * 2) * Math.min(H * 0.28, 190) * 0.55 - 20;
         lx = lastX + (dockX - lastX) * dockT;
         ly = lastY + (dockY - lastY) * dockT;
       }
 
-      trail.push({ x: lx, y: ly, a: 0.7 });
-      if (trail.length > 18) trail.shift();
+      trail.push({ x: lx, y: ly, a: 0.72 });
+      if (trail.length > 20) trail.shift();
       for (let tIdx = 0; tIdx < trail.length; tIdx++) {
         const tp = trail[tIdx];
-        tp.a *= 0.88;
+        tp.a *= 0.89;
         ctx.fillStyle = pal.soft;
         ctx.globalAlpha = tp.a * 0.45;
-        ctx.beginPath();
-        ctx.arc(tp.x, tp.y, 4 * (tIdx / trail.length), 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(tp.x, tp.y, 4 * (tIdx / trail.length), 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
-      drawLogoEmblem(lx, ly, logoRadius, elapsed * 0.0022, 1 + Math.sin(elapsed * 0.005) * 0.08);
+      drawLogoEmblem(lx, ly, logoRadius, elapsed * 0.002, 1 + Math.sin(elapsed * 0.004) * 0.08);
 
       if (elapsed >= introEndMs) {
         close();
@@ -665,14 +634,14 @@ body:has(.login-wrapper.sf2050-active) .login-theme-wrap .sf2050-replay-btn {
       if (!ov.isConnected || ov.classList.contains('sf-intro-hide')) return;
       ov.classList.add('sf-intro-hide');
       revealLoginStage(document.querySelector('.login-wrapper.sf2050-active') || wrapper);
-      setTimeout(() => ov.remove(), 550);
+      setTimeout(() => ov.remove(), 600);
     };
 
     ov.addEventListener('click', close);
     rafId = requestAnimationFrame(frame);
   }
 
-  /* ---------- 3. SIDE STAGES (FULL SCHOOL NAME & LIVE CLOCK — NO SLUG) ---------- */
+  /* ---------- 3. SIDE STAGES ---------- */
   let sideClockInt = 0;
   function syncSideStage(wrapper, brand) {
     let stage = wrapper.querySelector('.sf2050-side-stage');
