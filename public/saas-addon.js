@@ -551,6 +551,7 @@ function sfResolveElTab(el){
   if(el.dataset.saasDashTab==='1')return{tab:'Dashboard'};
   if(el.dataset.saasChatTab==='1'||el.dataset.saasTchat==='1'||el.dataset.saasPchat==='1')return{tab:'Chat'};
   if(el.dataset.saasCompTab==='1'||el.dataset.saasPcomp==='1')return{tab:'Complaints'};
+  if(el.dataset.saasBulkpromoTab==='1')return{tab:'BulkPromote'};
   if(el.dataset.saasExamsTab==='1')return{tab:'ExamsManage'};
   if(el.dataset.saasActTab==='1')return{tab:'TeacherActivity'};
   if(el.dataset.saasDlhTab==='1')return{tab:'DownloadHistory'};
@@ -638,6 +639,8 @@ function enhanceAllPortalsSidebars(){
   if(sess.role==='Admin'){
     const addA=(attr,html,tab,beforeEl)=>{if(!menu.querySelector(`[${attr}="1"]`)){const el=document.createElement('div');el.className='sidebar-item';el.setAttribute(attr,'1');el.innerHTML=html;el.onclick=()=>aTab(tab,el);if(beforeEl)menu.insertBefore(el,beforeEl);else menu.appendChild(el);}};
     addA('data-saas-dash-tab','🏠 Admin Hub & Charts','Dashboard',menu.firstChild);
+    const _addStMenu=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Add Student'));
+    addA('data-saas-bulkpromo-tab','⬆️ Bulk Promote / Demote','BulkPromote',_addStMenu?_addStMenu.nextSibling:null);
     const msgEl=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Messages'));
     addA('data-saas-chat-tab','💬 Parent & Staff Chat <span class="chat-unread-pill" id="adm-chat-menu-badge" style="display:none;"></span>','Chat',msgEl);
     addA('data-saas-comp-tab','📢 Student Complaints <span class="chat-unread-pill" id="adm-comp-menu-badge" style="display:none;"></span>','Complaints',msgEl);
@@ -1063,6 +1066,7 @@ window.aTab=async function(name,el){
   const backBarHtml=`<div class="no-print sh-pc-back" style="margin-bottom:10px;"><button type="button" class="gray btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">← Back to All Admin Modules</button></div>`;
   if(name==='Chat'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderPortalChat('#a-body');$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='Complaints'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderPortalComplaints('#a-body');$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
+  if(name==='BulkPromote'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminBulkPromote();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='ExamsManage'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminExamsManager();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
 if(name==='TeacherActivity'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminActivityCards();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='DownloadHistory'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');renderAdminDownloadHistory();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
@@ -1128,6 +1132,97 @@ window._saasHandleBulkFile=async inp=>{
 
 function getSaasGradingList(){return Array.isArray(window.schoolData?.grading)&&window.schoolData.grading.length?window.schoolData.grading:[{min:90,max:100,grade:'A+',color:'#16a34a'},{min:80,max:89,grade:'A',color:'#10b981'},{min:70,max:79,grade:'B',color:'#3b82f6'},{min:60,max:69,grade:'C',color:'#f59e0b'},{min:50,max:59,grade:'D',color:'#f97316'},{min:0,max:49,grade:'F',color:'#dc2626'}];}
 function calcSaasGrade(pct){return getSaasGradingList().find(g=>pct>=Number(g.min)&&pct<=Number(g.max))||{grade:pct>=50?'Pass':'F',color:pct>=50?'#16a34a':'#dc2626'};}
+
+async function renderAdminBulkPromote(){
+  const b=$('#a-body');if(!b)return;
+  b.innerHTML='<div class="card">Loading Classes &amp; Students...</div>';
+  try{
+    if(typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
+    const clsList=[...CLASSES];
+    if(!clsList.length){b.innerHTML='<div class="card msg info">No classes available. Add classes first!</div>';return;}
+    const defFrom=clsList[0];
+    b.innerHTML=`<div class="card">
+      <h2 style="margin-top:0;">⬆️ Bulk Student Promotion, Demotion &amp; Failed</h2>
+      <div class="msg info" style="font-size:12.5px;margin-bottom:12px;">
+        ✅ Purani classes ke saare Results, Attendance, Diary &amp; Fees <b>100% mehfooz</b> rehte hain. Failed students ka pichle saal ka exam record bhi safe rehta hai!
+      </div>
+      <div class="row theme-filter-bar">
+        <div><label>1. Select Class</label><select id="bp-from-cls" class="custom-select" onchange="window._sfLoadBulkPromoList()">${clsList.map(c=>`<option value="${esc(c)}" ${c===defFrom?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+        <div><label>2. Action</label><select id="bp-status" class="custom-select" onchange="window._sfOnPromoActionChange(this.value)"><option value="Promoted">⬆️ Promote (Pass)</option><option value="Demoted">⬇️ Demote (Previous Class)</option><option value="Failed (Repeated)">🔄 Failed (Repeat Same Class)</option></select></div>
+        <div><label>3. Target Class</label><select id="bp-to-cls" class="custom-select" onchange="window._sfOnPromoTargetChange(this.value)"></select></div>
+        <div><label>4. Date</label><input type="date" id="bp-date" class="custom-input" value="${today()}"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-weight:700;"><input type="checkbox" id="bp-sel-all" onchange="window._sfToggleAllBulkPromo(this.checked)"> <span>Select All</span></label>
+          <input id="bp-q" class="custom-input m0" style="max-width:220px;padding:7px 12px;" placeholder="🔍 Filter student..." oninput="window._sfRenderBulkPromoRows()">
+        </div>
+        <button type="button" id="bp-save-btn" class="green btn-xs" onclick="window._sfSubmitBulkPromote()">✅ Save Selected (0)</button>
+      </div>
+      <div id="bp-list-wrap">Loading students...</div>
+    </div>`;
+    await window._sfLoadBulkPromoList();
+  }catch(e){b.innerHTML='<div class="card msg error">Failed to load classes.</div>';}
+}
+window._sfSyncBulkTargetDropdown=(preferStatus='')=>{
+  const fromCls=$('#bp-from-cls')?.value||'',toSel=$('#bp-to-cls'),stSel=$('#bp-status');if(!toSel||!stSel)return;
+  const idx=CLASSES.indexOf(fromCls),nextCls=idx>=0?CLASSES.slice(idx+1):[],prevCls=idx>0?CLASSES.slice(0,idx):[];
+  let html='';
+  if(nextCls.length)html+=`<optgroup label="⬆️ Promote (Next Classes)">${nextCls.map(c=>`<option value="${esc(c)}">⬆️ ${esc(c)}</option>`).join('')}</optgroup>`;
+  if(prevCls.length)html+=`<optgroup label="⬇️ Demote (Previous Classes)">${prevCls.slice().reverse().map(c=>`<option value="${esc(c)}">⬇️ ${esc(c)}</option>`).join('')}</optgroup>`;
+  html+=`<optgroup label="🔄 Failed / Repeat Same Class"><option value="${esc(fromCls)}">🔄 ${esc(fromCls)} (Same Class)</option></optgroup>`;
+  toSel.innerHTML=html;
+  const mode=preferStatus||stSel.value;
+  if(mode==='Promoted'&&nextCls.length){toSel.value=nextCls[0];stSel.value='Promoted';}
+  else if(mode==='Demoted'&&prevCls.length){toSel.value=prevCls[prevCls.length-1];stSel.value='Demoted';}
+  else{toSel.value=fromCls;stSel.value=(mode==='Promoted'&&!nextCls.length)?'Failed (Repeated)':(mode==='Demoted'&&!prevCls.length?'Failed (Repeated)':mode);}
+};
+window._sfOnPromoActionChange=v=>{window._sfSyncBulkTargetDropdown(v);};
+window._sfOnPromoTargetChange=toCls=>{
+  const fromCls=$('#bp-from-cls')?.value||'',stSel=$('#bp-status');if(!stSel)return;
+  const fi=CLASSES.indexOf(fromCls),ti=CLASSES.indexOf(toCls);
+  if(toCls===fromCls)stSel.value='Failed (Repeated)';
+  else if(fi>=0&&ti>=0)stSel.value=ti>fi?'Promoted':'Demoted';
+};
+window._sfLoadBulkPromoList=async()=>{
+  window._sfSyncBulkTargetDropdown('Promoted');
+  const fromCls=$('#bp-from-cls')?.value||'';if(!fromCls)return;
+  const wrap=$('#bp-list-wrap');if(wrap)wrap.innerHTML='Loading...';
+  window._sfBulkPromoStudents=await call('GET','/students?class='+encodeURIComponent(fromCls)).catch(()=>[]);
+  window._sfBulkPromoSelected=new Set();
+  if($('#bp-sel-all'))$('#bp-sel-all').checked=false;
+  window._sfRenderBulkPromoRows();
+};
+window._sfToggleAllBulkPromo=chk=>{
+  const q=($('#bp-q')?.value||'').trim().toLowerCase(),list=(window._sfBulkPromoStudents||[]).filter(s=>!q||`${s.name} ${s.parent_name} ${s.roll}`.toLowerCase().includes(q));
+  if(!window._sfBulkPromoSelected)window._sfBulkPromoSelected=new Set();
+  list.forEach(s=>{if(chk)window._sfBulkPromoSelected.add(String(s.id));else window._sfBulkPromoSelected.delete(String(s.id));});
+  window._sfRenderBulkPromoRows();
+};
+window._sfToggleOneBulkPromo=(id,chk)=>{
+  if(!window._sfBulkPromoSelected)window._sfBulkPromoSelected=new Set();
+  if(chk)window._sfBulkPromoSelected.add(String(id));else window._sfBulkPromoSelected.delete(String(id));
+  const btn=$('#bp-save-btn');if(btn)btn.textContent=`✅ Save Selected (${window._sfBulkPromoSelected.size})`;
+};
+window._sfRenderBulkPromoRows=()=>{
+  const wrap=$('#bp-list-wrap');if(!wrap)return;
+  const q=($('#bp-q')?.value||'').trim().toLowerCase(),all=window._sfBulkPromoStudents||[],sel=window._sfBulkPromoSelected||new Set();
+  const list=all.filter(s=>!q||`${s.name} ${s.parent_name} ${s.roll}`.toLowerCase().includes(q));
+  const btn=$('#bp-save-btn');if(btn)btn.textContent=`✅ Save Selected (${sel.size})`;
+  if(!list.length){wrap.innerHTML='<div class="msg info">No students in this class.</div>';return;}
+  wrap.innerHTML=`<div class="table-wrap"><table><tr><th style="width:42px;">Pick</th><th>Roll</th><th>Student Name</th><th>Parent Name</th><th>Current Class</th><th>Last Promotion</th></tr>${list.map(s=>{let last='-';try{const h=JSON.parse(s.promotion_history||'[]');if(h.length){const x=h[h.length-1];last=`${esc(x.from)} → ${esc(x.to)} (${esc(x.status||'Promoted')})`;}}catch(e){}return `<tr><td><input type="checkbox" ${sel.has(String(s.id))?'checked':''} onchange="window._sfToggleOneBulkPromo(${s.id},this.checked)"></td><td>${esc(s.roll||'-')}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.parent_name||'-')}</td><td><span class="badge info">${esc(s.class)}</span></td><td><small>${last}</small></td></tr>`;}).join('')}</table></div>`;
+};
+window._sfSubmitBulkPromote=()=>{
+  const ids=Array.from(window._sfBulkPromoSelected||[]).map(Number).filter(Boolean);
+  const fromCls=$('#bp-from-cls')?.value||'',toCls=$('#bp-to-cls')?.value||'',status=$('#bp-status')?.value||'Promoted',dt=$('#bp-date')?.value||today();
+  if(!ids.length)return toast('Select at least 1 student!','error');
+  if(!toCls)return toast('Select target class!','error');
+  confirmModal(`${status} (${ids.length} Students)`,`Move ${ids.length} selected student(s) from "${fromCls}" → "${toCls}" as "${status}"?`,async()=>{
+    const r=await call('POST','/saas/students/bulk-promote',{student_ids:ids,new_class:toCls,status,date:dt});
+    toast(`✅ ${r.updated} student(s) marked ${r.status} (${fromCls} → ${toCls})!`);
+    await window._sfLoadBulkPromoList();
+  },`Confirm ${status}`);
+};
 
 async function renderAdminExamsManager(){
   $('#a-body').innerHTML='<div class="card">Loading Exams & All Student Results...</div>';

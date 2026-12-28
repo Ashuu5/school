@@ -884,6 +884,34 @@ res.setHeader('Cache-Control', 'no-store');
 
   app.get('/api/saas/checkout-methods', async (req, res) => { try { const cfg = await getConfig(), sys = String(req.query.system_type || 'PK_BOARDS'), tid = String(req.query.tier_id || ''), out = filterMethodsForPrice(cfg, sys), tr = resolveTierObj(cfg, sys, tid); res.json({ ...out, pricing: tr.tier, priceInfo: tr.tier, tiers: tr.tiers, selected_tier_id: tr.tier.id || '' }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
+  app.post('/api/saas/students/bulk-promote', auth(['Admin']), async (req, res) => {
+    try {
+      const { student_ids, new_class, status = 'Promoted', date = '' } = req.body || {};
+      const ids = Array.isArray(student_ids) ? [...new Set(student_ids.map(x => Number(x)).filter(n => Number.isInteger(n) && n > 0))] : [];
+      const targetCls = String(new_class || '').trim();
+      const allowedSt = ['Promoted', 'Demoted', 'Failed (Repeated)'];
+      const cleanSt = allowedSt.includes(status) ? status : 'Promoted';
+      const pDate = /^\d{4}-\d{2}-\d{2}$/.test(String(date).trim()) ? String(date).trim() : new Date().toISOString().slice(0, 10);
+      if (!ids.length) return res.status(400).json({ error: 'Select at least 1 student!' });
+      if (!targetCls) return res.status(400).json({ error: 'Select target class!' });
+      const ph = ids.map(() => '?').join(',');
+      const stRes = await req.db.execute({ sql: `SELECT id, name, class, promotion_history FROM students WHERE id IN (${ph})`, args: ids });
+      if (!stRes.rows.length) return res.status(404).json({ error: 'Students not found!' });
+      const actor = req.sess.name || req.sess.user || 'Admin';
+      const ops = stRes.rows.map(st => {
+        let hist = [];
+        try { hist = JSON.parse(st.promotion_history || '[]'); if (!Array.isArray(hist)) hist = []; } catch (e) { hist = []; }
+        hist.push({ from: st.class, to: targetCls, date: pDate, by: actor, status: cleanSt });
+        return { sql: 'UPDATE students SET class=?, promotion_history=? WHERE id=?', args: [targetCls, JSON.stringify(hist), st.id] };
+      });
+      await req.db.batch(ops, 'write');
+      const fromCls = [...new Set(stRes.rows.map(s => s.class))].join(', ');
+      const names = stRes.rows.slice(0, 6).map(s => s.name).join(', ') + (stRes.rows.length > 6 ? ` +${stRes.rows.length - 6} more` : '');
+      await req.db.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: [actor, `Admin ${actor} marked ${stRes.rows.length} student(s) as ${cleanSt} (${fromCls} → ${targetCls}): ${names}`, new Date().toISOString()] }).catch(() => {});
+      res.json({ ok: 1, updated: stRes.rows.length, status: cleanSt, new_class: targetCls });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   app.get('/api/saas/admin-quick-search', auth(['Admin']), async (req, res) => {
     try { const q = String(req.query.q || '').trim().toLowerCase(), showAll = req.query.all === '1', [stRes, tcRes] = await Promise.all([req.db.execute('SELECT id, name, parent_name, class, roll, cnic, phone, joining_date, feePaid, portalLocked FROM students ORDER BY class, name'), req.db.execute('SELECT id, name, email, phone, joining_date, active FROM teachers ORDER BY name')]); const stF = q ? stRes.rows.filter(s => `${s.name} ${s.parent_name} ${s.class} ${s.roll} ${s.cnic} ${s.phone}`.toLowerCase().includes(q)) : stRes.rows, tcF = q ? tcRes.rows.filter(t => `${t.name} ${t.email} ${t.phone}`.toLowerCase().includes(q)) : tcRes.rows; res.json({ students: showAll ? stF : stF.slice(0, 80), teachers: showAll ? tcF : tcF.slice(0, 40) }); } catch (e) { res.status(500).json({ error: e.message }); }
   });
