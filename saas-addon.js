@@ -132,7 +132,7 @@ module.exports = function registerSaasAddon(app, deps) {
           const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
           const meta = (await sdb.execute('SELECT login_key_type FROM school ORDER BY id ASC LIMIT 1')).rows[0];
           const b = req.body || {};
-          const arr = Array.isArray(b.items) ? b.items : Array.isArray(b.students) ? b.students : Array.isArray(b.rows) ? b.rows : null;
+          const arr = Array.isArray(b) ? b : Array.isArray(b.items) ? b.items : Array.isArray(b.students) ? b.students : Array.isArray(b.rows) ? b.rows : null;
           if (req.method === 'POST' && (arr || b.name !== undefined)) {
             const maxSt = Number(sc.max_students) || 0;
             if (maxSt > 0) {
@@ -1742,13 +1742,16 @@ function parsePayoutMethods(p) {
   app.put('/api/saas/school-appearance', auth(['Admin']), async (req, res) => {
     try {
       await ensureSchoolSaasMeta(req.db);
+      const isDef = req.school?.slug === 'default';
       const { system_type, currency, id_label, login_key_type, attendance_mode, period_count, result_template, voucher_template, stamp_image, signature_image, pc_hub_look, exams, apply_curriculum, principal_name, principal_message } = req.body;
       if ((stamp_image !== undefined && !isSafeImageDataUrl(stamp_image)) || (signature_image !== undefined && !isSafeImageDataUrl(signature_image))) return res.status(400).json({ error: 'Invalid image (PNG/JPG/WEBP under 3MB)' });
-      if (apply_curriculum && system_type && SYSTEM_TEMPLATES[system_type]) {
+      if (isDef && apply_curriculum && system_type && SYSTEM_TEMPLATES[system_type]) {
         const tpl = SYSTEM_TEMPLATES[system_type];
         await applyTemplateToSchoolDb(req.db, system_type, '', { currency, id_label, login_key_type, attendance_mode });
         if (req.sess.school_id) await masterDb.execute({ sql: 'UPDATE super_schools SET country=?, system_type=?, currency=? WHERE id=?', args: [tpl.country, system_type, currency || tpl.currency, req.sess.school_id] }).catch(() => {});
-      } else await req.db.execute({ sql: `UPDATE school SET currency=COALESCE(?,currency), id_label=COALESCE(?,id_label), login_key_type=COALESCE(?,login_key_type), attendance_mode=COALESCE(?,attendance_mode), period_count=COALESCE(?,period_count), result_template=COALESCE(?,result_template), voucher_template=COALESCE(?,voucher_template), stamp_image=COALESCE(?,stamp_image), signature_image=COALESCE(?,signature_image), pc_hub_look=COALESCE(?,pc_hub_look), exams=COALESCE(?,exams), principal_name=COALESCE(?,principal_name), principal_message=COALESCE(?,principal_message) WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`, args: [currency || null, id_label || null, login_key_type || null, attendance_mode || null, period_count ? Number(period_count) : null, result_template || null, voucher_template || null, stamp_image !== undefined ? stamp_image : null, signature_image !== undefined ? signature_image : null, pc_hub_look || null, Array.isArray(exams) ? JSON.stringify(exams) : null, principal_name !== undefined ? String(principal_name).trim().slice(0, 80) : null, principal_message !== undefined ? String(principal_message).trim().slice(0, 320) : null] });
+      } else {
+        await req.db.execute({ sql: `UPDATE school SET currency=COALESCE(?,currency), id_label=COALESCE(?,id_label), login_key_type=COALESCE(?,login_key_type), attendance_mode=COALESCE(?,attendance_mode), period_count=COALESCE(?,period_count), result_template=COALESCE(?,result_template), voucher_template=COALESCE(?,voucher_template), stamp_image=COALESCE(?,stamp_image), signature_image=COALESCE(?,signature_image), pc_hub_look=COALESCE(?,pc_hub_look), exams=COALESCE(?,exams), principal_name=COALESCE(?,principal_name), principal_message=COALESCE(?,principal_message) WHERE id=(SELECT id FROM school ORDER BY id ASC LIMIT 1)`, args: [isDef ? (currency || null) : null, isDef ? (id_label || null) : null, isDef ? (login_key_type || null) : null, attendance_mode || null, period_count ? Number(period_count) : null, result_template || null, voucher_template || null, stamp_image !== undefined ? stamp_image : null, signature_image !== undefined ? signature_image : null, pc_hub_look || null, Array.isArray(exams) ? JSON.stringify(exams) : null, principal_name !== undefined ? String(principal_name).trim().slice(0, 80) : null, principal_message !== undefined ? String(principal_message).trim().slice(0, 320) : null] });
+      }
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
