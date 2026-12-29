@@ -272,7 +272,8 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS school_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, room_type TEXT, parent_cnic TEXT, parent_name TEXT, teacher_id INTEGER, teacher_name TEXT, sender_role TEXT, sender_name TEXT, message TEXT, is_read INTEGER DEFAULT 0, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS school_complaints(id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, student_name TEXT, student_class TEXT, student_roll TEXT, parent_cnic TEXT, parent_name TEXT, filed_by_role TEXT, filed_by_name TEXT, category TEXT, priority TEXT DEFAULT 'Normal', subject TEXT, description TEXT, status TEXT DEFAULT 'Open', response TEXT, responded_by TEXT, created_at TEXT, updated_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS portal_presence(user_key TEXT PRIMARY KEY, role TEXT, name TEXT, extra TEXT, last_seen TEXT)`,
-      `CREATE TABLE IF NOT EXISTS download_history(id INTEGER PRIMARY KEY AUTOINCREMENT, file_name TEXT, folder_path TEXT, size_bytes INTEGER DEFAULT 0, source TEXT, is_auto INTEGER DEFAULT 0, actor_name TEXT, device_type TEXT, date TEXT, time TEXT, created_at TEXT)`
+      `CREATE TABLE IF NOT EXISTS download_history(id INTEGER PRIMARY KEY AUTOINCREMENT, file_name TEXT, folder_path TEXT, size_bytes INTEGER DEFAULT 0, source TEXT, is_auto INTEGER DEFAULT 0, actor_name TEXT, device_type TEXT, date TEXT, time TEXT, created_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS parent_accounts(login_key TEXT PRIMARY KEY, pass_hash TEXT, pass_enc TEXT, last_login_at TEXT, last_login_device TEXT, updated_at TEXT)`
     ], 'write');
     for (const s of ['ALTER TABLE school_chats ADD COLUMN is_read INTEGER DEFAULT 0', "ALTER TABLE school_chats ADD COLUMN media_type TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN media_data TEXT DEFAULT ''", "ALTER TABLE school_chats ADD COLUMN hidden_for TEXT DEFAULT ''", 'ALTER TABLE school_complaints ADD COLUMN admin_read INTEGER DEFAULT 0', 'ALTER TABLE school_complaints ADD COLUMN parent_read INTEGER DEFAULT 0', 'ALTER TABLE school ADD COLUMN notif_last_read_id INTEGER DEFAULT 0']) { try { await db.execute(s); } catch (e) {} }
     schoolMetaReady.add(db);
@@ -745,6 +746,232 @@ app.get('/api/saas/app-sw.js', (req, res) => {
     } catch (e) { res.redirect(`/?school=${encodeURIComponent(req.params.slug || '')}`); }
   });
   app.get('/api/saas/push-sw.js', (req, res) => { res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('Service-Worker-Allowed', '/api/saas/push/'); res.send(`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('push',e=>{e.waitUntil((async()=>{let d={title:'SchoolField Alert',body:'New notification received!',url:'/'};try{if(e.data)d=e.data.json();else{const sub=await self.registration.pushManager.getSubscription();if(sub){const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sub.endpoint));const k=Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);const r=await fetch('/api/saas/push-latest?k='+k+'&_t='+Date.now(),{cache:'no-store'});if(r.ok)d=await r.json();}}}catch(err){}const ic=d.icon||'/icon-192.png';await self.registration.showNotification(d.title||'SchoolField',{body:d.body||'',icon:ic,badge:ic,vibrate:[200,100,200],tag:'sf-push-'+Date.now(),renotify:true,data:{url:d.url||'/'}});})());});self.addEventListener('notificationclick',e=>{e.notification.close();const u=(e.notification.data&&e.notification.data.url)||'/';e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus'in c){try{c.navigate(u);}catch(er){}return c.focus();}}if(clients.openWindow)return clients.openWindow(u);}));});`); });
+
+  async function checkParentAccountLock(schoolId, key) {
+    await masterReady;
+    const ak = `par:${schoolId}:${String(key || '').trim().toLowerCase()}`, now = Date.now(), win = 15 * 60 * 1000;
+    const r = await masterDb.execute({ sql: 'SELECT count, first_at FROM login_attempts WHERE ip=?', args: [ak] }).catch(() => ({ rows: [] }));
+    if (!r.rows.length) return { ok: true, ak };
+    const rec = r.rows[0];
+    if (now - Number(rec.first_at) > win) {
+      await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [ak] }).catch(() => {});
+      return { ok: true, ak };
+    }
+    return { ok: Number(rec.count) < 5, ak, count: Number(rec.count) };
+  }
+
+  async function recordParentFail(ak, schoolId, schoolDb, schoolSlug, key, ip) {
+    await masterReady;
+    const now = Date.now(), win = 15 * 60 * 1000;
+    const r = await masterDb.execute({ sql: 'SELECT count, first_at FROM login_attempts WHERE ip=?', args: [ak] }).catch(() => ({ rows: [] }));
+    let newCnt = 1;
+    if (!r.rows.length || now - Number(r.rows[0].first_at) > win) {
+      await masterDb.execute({ sql: 'INSERT OR REPLACE INTO login_attempts(ip, count, first_at) VALUES(?,1,?)', args: [ak, now] }).catch(() => {});
+    } else {
+      newCnt = Number(r.rows[0].count) + 1;
+      await masterDb.execute({ sql: 'UPDATE login_attempts SET count=? WHERE ip=?', args: [newCnt, ak] }).catch(() => {});
+    }
+    await recordFailedLogin(ip);
+    if (newCnt === 5) {
+      const msg = `🚨 Security Alert: 5 failed Parent login attempts on ID "${key}" (IP: ${ip}) — locked for 15 mins.`;
+      await schoolDb.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: ['Security System', msg, new Date().toISOString()] }).catch(() => {});
+      sendWebPushToTargets("role='Admin' AND school_id=?", [schoolId], '🚨 Parent Login Security Alert', `5 wrong attempts on ID ${key} — locked 15m`, `/?school=${schoolSlug}`).catch(() => {});
+    }
+  }
+
+  function shortDeviceName(req) {
+    const ua = String(req.headers['user-agent'] || '');
+    if (/wv\)|Android/i.test(ua)) return 'Android / Mobile';
+    if (/iPhone|iPad/i.test(ua)) return 'iPhone / iPad';
+    if (/Windows/i.test(ua)) return 'Windows PC';
+    if (/Mac/i.test(ua)) return 'Mac';
+    return 'Web Browser';
+  }
+
+  app.locals.handleParentLogin = async (req, res, schoolRow, schoolDb, ip) => {
+    await ensureSchoolSaasMeta(schoolDb);
+    const key = String(req.body?.user || '').trim(), pass = String(req.body?.pass || '').trim();
+    const accLock = await checkParentAccountLock(schoolRow.id, key);
+    if (!accLock.ok) return res.status(429).json({ error: 'Account temporarily locked (5 wrong attempts). Wait 15 minutes or contact School Admin.' });
+
+    const r = await schoolDb.execute({ sql: 'SELECT * FROM students WHERE LOWER(TRIM(cnic))=LOWER(?)', args: [key] });
+    if (!r.rows.length) {
+      await recordParentFail(accLock.ak, schoolRow.id, schoolDb, schoolRow.slug, key, ip);
+      return res.status(401).json({ error: 'Parent ID / CNIC not registered' });
+    }
+    if (r.rows.every(st => st.portalLocked)) {
+      const scInfo = await schoolDb.execute('SELECT phone FROM school WHERE id=1');
+      const scPh = scInfo.rows[0]?.phone ? ` (${scInfo.rows[0].phone})` : '';
+      return res.status(403).json({ error: `Portal LOCKED due to fee/admin restriction. Contact School${scPh}.` });
+    }
+
+    const canonKey = String(r.rows[0].cnic || key).trim();
+    const acc = (await schoolDb.execute({ sql: 'SELECT * FROM parent_accounts WHERE LOWER(TRIM(login_key))=LOWER(?) LIMIT 1', args: [canonKey] })).rows[0];
+    if (!acc || !acc.pass_hash) {
+      const meta = (await schoolDb.execute('SELECT id_label FROM school ORDER BY id ASC LIMIT 1')).rows[0];
+      const hasPhone = r.rows.some(s => String(s.phone || '').replace(/\D/g, '').length >= 4);
+      return res.json({ needsSetup: true, user: canonKey, idLabel: meta?.id_label || 'Parent ID', hasPhone, school: schoolRow.slug });
+    }
+    if (!pass || !bcrypt.compareSync(pass, acc.pass_hash)) {
+      await recordParentFail(accLock.ak, schoolRow.id, schoolDb, schoolRow.slug, canonKey, ip);
+      return res.status(401).json({ error: !pass ? 'Enter your Parent Password / PIN (Contact School Admin if forgotten).' : 'Incorrect Parent Password / PIN!' });
+    }
+
+    await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip IN (?,?)', args: [ip, accLock.ak] }).catch(() => {});
+    const nowIso = new Date().toISOString(), dev = shortDeviceName(req);
+    await schoolDb.execute({ sql: 'UPDATE parent_accounts SET last_login_at=?, last_login_device=? WHERE LOWER(TRIM(login_key))=LOWER(?)', args: [nowIso, dev, canonKey] }).catch(() => {});
+    const pName = r.rows[0].parent_name || r.rows[0].name;
+    const t = await createSession({ role: 'Parent', school_id: schoolRow.id, school_slug: schoolRow.slug, user_key: canonKey, name: pName });
+    sendWebPushToTargets("role='Parent' AND school_id=? AND LOWER(user_key)=LOWER(?)", [schoolRow.id, canonKey], `🔐 New Login — ${schoolRow.name}`, `Parent Portal accessed from ${dev}`, `/?school=${schoolRow.slug}`).catch(() => {});
+    return res.json({ token: t, role: 'Parent', name: pName, school: schoolRow.slug });
+  };
+
+  app.post('/api/saas/parent-first-setup', async (req, res) => {
+    const ip = getClientIp(req);
+    if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many requests. Wait 15 minutes.' });
+    try {
+      const sc = await resolveSchool(req);
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      if (sc.status === 'locked') return res.status(403).json({ error: 'School portal is LOCKED by Super Admin.' });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+
+      const { user, phone_last4 = '', verify_detail = '', new_pass = '' } = req.body || {};
+      const key = String(user || '').trim();
+      const accLock = await checkParentAccountLock(sc.id, key);
+      if (!accLock.ok) return res.status(429).json({ error: 'Too many wrong verification attempts! Locked for 15 minutes.' });
+      if (!new_pass || String(new_pass).length < 6) return res.status(400).json({ error: 'Create a 6-digit PIN or 6+ character Password.' });
+
+      const r = await sdb.execute({ sql: 'SELECT * FROM students WHERE LOWER(TRIM(cnic))=LOWER(?)', args: [key] });
+      if (!r.rows.length) { await recordParentFail(accLock.ak, sc.id, sdb, sc.slug, key, ip); return res.status(404).json({ error: 'Parent ID not found' }); }
+      if (r.rows.every(st => st.portalLocked)) return res.status(403).json({ error: 'Portal is locked. Contact School.' });
+
+      const canonKey = String(r.rows[0].cnic || key).trim();
+      const existing = (await sdb.execute({ sql: 'SELECT pass_hash FROM parent_accounts WHERE LOWER(TRIM(login_key))=LOWER(?) LIMIT 1', args: [canonKey] })).rows[0];
+      if (existing?.pass_hash) return res.status(403).json({ error: 'PIN / Password already set! Please login directly or contact School Admin to reset.' });
+
+      const activeKids = r.rows.filter(st => !st.portalLocked);
+      const savedPhones = activeKids.map(s => String(s.phone || '').replace(/\D/g, '')).filter(d => d.length >= 4);
+      if (savedPhones.length) {
+        const inp4 = String(phone_last4 || '').replace(/\D/g, '').slice(-4);
+        if (inp4.length !== 4 || !savedPhones.some(p => p.slice(-4) === inp4)) {
+          await recordParentFail(accLock.ak, sc.id, sdb, sc.slug, canonKey, ip);
+          return res.status(401).json({ error: 'Verification failed: Phone last 4 digits do not match school record!' });
+        }
+      }
+
+      const vClean = String(verify_detail || '').trim().toLowerCase();
+      if (!vClean) return res.status(400).json({ error: 'Enter Child First Name, Roll No, or Joining Date (YYYY-MM-DD)!' });
+      const matchedKid = activeKids.some(s => {
+        const full = String(s.name || '').trim().toLowerCase(), first = full.split(/\s+/)[0] || '';
+        const roll = String(s.roll || '').trim().toLowerCase(), jd = String(s.joining_date || '').trim().toLowerCase();
+        return vClean === first || vClean === full || (roll && vClean === roll) || (jd && vClean === jd);
+      });
+      if (!matchedKid) {
+        await recordParentFail(accLock.ak, sc.id, sdb, sc.slug, canonKey, ip);
+        return res.status(401).json({ error: 'Verification failed: Child name / Roll No / Joining Date did not match!' });
+      }
+
+      const nowIso = new Date().toISOString(), dev = shortDeviceName(req);
+      await sdb.execute({
+        sql: `INSERT INTO parent_accounts(login_key,pass_hash,pass_enc,last_login_at,last_login_device,updated_at) VALUES(?,?,?,?,?,?)
+              ON CONFLICT(login_key) DO UPDATE SET pass_hash=excluded.pass_hash, pass_enc=excluded.pass_enc, last_login_at=excluded.last_login_at, last_login_device=excluded.last_login_device, updated_at=excluded.updated_at`,
+        args: [canonKey, bcrypt.hashSync(String(new_pass), 10), encPwd(String(new_pass)), nowIso, dev, nowIso]
+      });
+      await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip IN (?,?)', args: [ip, accLock.ak] }).catch(() => {});
+      await sdb.execute({ sql: 'INSERT INTO notifications(actor_name,message,date) VALUES(?,?,?)', args: ['Parent Security', `🔑 Parent "${r.rows[0].parent_name || canonKey}" verified & activated Portal PIN`, nowIso] }).catch(() => {});
+      const pName = r.rows[0].parent_name || r.rows[0].name;
+      const t = await createSession({ role: 'Parent', school_id: sc.id, school_slug: sc.slug, user_key: canonKey, name: pName });
+      res.json({ ok: 1, token: t, role: 'Parent', name: pName, school: sc.slug });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/parent/security', auth(['Parent']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const key = String(req.sess.cnic || req.sess.user || '');
+      const [acc, ses] = await Promise.all([
+        req.db.execute({ sql: 'SELECT last_login_at, last_login_device, updated_at FROM parent_accounts WHERE LOWER(TRIM(login_key))=LOWER(?) LIMIT 1', args: [key] }),
+        masterDb.execute({ sql: "SELECT COUNT(*) c FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [req.sess.school_id, key] })
+      ]);
+      res.json({ ...(acc.rows[0] || {}), active_sessions: Number(ses.rows[0]?.c || 1) });
+    } catch (e) { res.json({ active_sessions: 1 }); }
+  });
+
+  app.post('/api/saas/parent/change-pin', auth(['Parent']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const key = String(req.sess.cnic || req.sess.user || ''), { current_pass = '', new_pass = '' } = req.body || {};
+      if (String(new_pass).length < 6) return res.status(400).json({ error: 'New PIN / Password must be at least 6 characters!' });
+      const acc = (await req.db.execute({ sql: 'SELECT pass_hash FROM parent_accounts WHERE LOWER(TRIM(login_key))=LOWER(?) LIMIT 1', args: [key] })).rows[0];
+      if (acc?.pass_hash && !bcrypt.compareSync(String(current_pass), acc.pass_hash)) return res.status(401).json({ error: 'Current PIN / Password is incorrect!' });
+      const nowIso = new Date().toISOString();
+      await req.db.execute({
+        sql: `INSERT INTO parent_accounts(login_key,pass_hash,pass_enc,updated_at) VALUES(?,?,?,?)
+              ON CONFLICT(login_key) DO UPDATE SET pass_hash=excluded.pass_hash, pass_enc=excluded.pass_enc, updated_at=excluded.updated_at`,
+        args: [key, bcrypt.hashSync(String(new_pass), 10), encPwd(String(new_pass)), nowIso]
+      });
+      const curTok = req.headers.authorization?.replace('Bearer ', '') || '';
+      await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?) AND token!=?", args: [req.sess.school_id, key, curTok] }).catch(() => {});
+      res.json({ ok: 1, message: '✅ PIN updated & other devices logged out!' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/parent/logout-all', auth(['Parent']), async (req, res) => {
+    try {
+      const key = String(req.sess.cnic || req.sess.user || ''), curTok = req.headers.authorization?.replace('Bearer ', '') || '';
+      await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?) AND token!=?", args: [req.sess.school_id, key, curTok] });
+      res.json({ ok: 1, message: '🚪 Logged out from all other phones/browsers!' });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/admin-parent-accounts', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const [stRes, paRes] = await Promise.all([
+        req.db.execute('SELECT id, name, class, roll, cnic, parent_name, phone, portalLocked FROM students ORDER BY parent_name, name'),
+        req.db.execute('SELECT * FROM parent_accounts')
+      ]);
+      const accMap = new Map(paRes.rows.map(a => [String(a.login_key || '').trim().toLowerCase(), a]));
+      const pMap = new Map();
+      for (const s of stRes.rows) {
+        const key = String(s.cnic || '').trim(), kl = key.toLowerCase();
+        if (!key) continue;
+        if (!pMap.has(kl)) {
+          const a = accMap.get(kl);
+          pMap.set(kl, { login_key: key, parent_name: s.parent_name || s.name, phone: s.phone || '', pass_plain: a ? decPwd(a.pass_enc) : '', has_pass: !!(a && a.pass_hash), last_login_at: a?.last_login_at || '', last_login_device: a?.last_login_device || '', children: [] });
+        }
+        pMap.get(kl).children.push({ id: s.id, name: s.name, class: s.class, roll: s.roll || '', locked: !!s.portalLocked });
+      }
+      res.json({ parents: Array.from(pMap.values()) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/admin-parent-security', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSchoolSaasMeta(req.db);
+      const { login_key, action, new_pass } = req.body || {}, key = String(login_key || '').trim();
+      if (!key) return res.status(400).json({ error: 'Parent ID required' });
+      const ak = `par:${req.sess.school_id}:${key.toLowerCase()}`;
+      if (action === 'logout_all') {
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [req.sess.school_id, key] });
+        return res.json({ ok: 1, message: `🚪 Logged out all active sessions for ${key}!` });
+      }
+      if (action === 'unlock_attempts') {
+        await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [ak] });
+        return res.json({ ok: 1, message: `🔓 Login lock cleared for ${key}!` });
+      }
+      if (!new_pass || String(new_pass).length < 6) return res.status(400).json({ error: 'PIN / Password must be at least 6 characters!' });
+      const nowIso = new Date().toISOString();
+      await req.db.execute({
+        sql: `INSERT INTO parent_accounts(login_key,pass_hash,pass_enc,updated_at) VALUES(?,?,?,?)
+              ON CONFLICT(login_key) DO UPDATE SET pass_hash=excluded.pass_hash, pass_enc=excluded.pass_enc, updated_at=excluded.updated_at`,
+        args: [key, bcrypt.hashSync(String(new_pass), 10), encPwd(String(new_pass)), nowIso]
+      });
+      await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [ak] }).catch(() => {});
+      await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [req.sess.school_id, key] }).catch(() => {});
+      res.json({ ok: 1, pass_plain: String(new_pass), message: `✅ Parent PIN updated for ${key}!` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
 
   app.post('/api/saas/vault-sync', auth(['Admin', 'Teacher']), async (req, res) => {
     try {
@@ -1369,10 +1596,11 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
       await Promise.all(allSchools.map(async sc => {
         try {
           const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
-          const [ad, tc, st] = await Promise.all([sdb.execute('SELECT id, user, name, status, pass_enc FROM admins'), sdb.execute('SELECT id, name, email, phone, joining_date, active, pass_enc FROM teachers'), sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, joining_date, feePaid, portalLocked FROM students')]);
+          const [ad, tc, st, pa] = await Promise.all([sdb.execute('SELECT id, user, name, status, pass_enc FROM admins'), sdb.execute('SELECT id, name, email, phone, joining_date, active, pass_enc FROM teachers'), sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, joining_date, feePaid, portalLocked FROM students'), sdb.execute('SELECT login_key, pass_enc, last_login_at, last_login_device FROM parent_accounts').catch(() => ({ rows: [] }))]);
+          const paMap = new Map(pa.rows.map(x => [String(x.login_key || '').trim().toLowerCase(), x]));
           ad.rows.forEach(a => { const pp = decPwd(a.pass_enc); if (showAll || `${a.name} ${a.user} ${sc.name} ${sc.slug} ${pp}`.toLowerCase().includes(rawQ)) admins.push({ school_id: sc.id, school_name: sc.name, school_slug: sc.slug, id: a.id, name: a.name, user: a.user, status: a.status, pass_plain: pp }); });
           tc.rows.forEach(t => { const pp = decPwd(t.pass_enc); if (showAll || `${t.name} ${t.email} ${t.phone} ${sc.name} ${sc.slug} ${pp}`.toLowerCase().includes(rawQ)) teachers.push({ school_id: sc.id, school_name: sc.name, school_slug: sc.slug, id: t.id, name: t.name, user: t.email, phone: t.phone, joining_date: t.joining_date, active: t.active, pass_plain: pp }); });
-          st.rows.forEach(s => { if (showAll || `${s.name} ${s.parent_name} ${s.cnic} ${s.phone} ${s.class} ${s.roll} ${sc.name} ${sc.slug}`.toLowerCase().includes(rawQ)) students.push({ school_id: sc.id, school_name: sc.name, school_slug: sc.slug, id: s.id, name: s.name, parent_name: s.parent_name, class: s.class, roll: s.roll, login_key: s.cnic, phone: s.phone, joining_date: s.joining_date, feePaid: s.feePaid, portalLocked: s.portalLocked }); });
+          st.rows.forEach(s => { const paRow = paMap.get(String(s.cnic || '').trim().toLowerCase()), pp = paRow ? decPwd(paRow.pass_enc) : ''; if (showAll || `${s.name} ${s.parent_name} ${s.cnic} ${s.phone} ${s.class} ${s.roll} ${sc.name} ${sc.slug} ${pp}`.toLowerCase().includes(rawQ)) students.push({ school_id: sc.id, school_name: sc.name, school_slug: sc.slug, id: s.id, name: s.name, parent_name: s.parent_name, class: s.class, roll: s.roll, login_key: s.cnic, phone: s.phone, joining_date: s.joining_date, feePaid: s.feePaid, portalLocked: s.portalLocked, parent_pass_plain: pp, last_login_at: paRow?.last_login_at || '' }); });
         } catch (e) {}
       }));
       res.json({ schools: schools.slice(0, 40), admins: admins.slice(0, 60), teachers: teachers.slice(0, 60), students: students.slice(0, 60), pending: pending.slice(0, 30) });
@@ -1392,7 +1620,8 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
         sdb.execute({ sql: 'SELECT id, type, date, class, subject, data FROM records WHERE student_id=? ORDER BY date DESC, id DESC LIMIT 120', args: [sid] }).catch(() => ({ rows: [] })),
         sdb.execute({ sql: 'SELECT * FROM school_complaints WHERE student_id=? ORDER BY id DESC LIMIT 30', args: [sid] }).catch(() => ({ rows: [] }))
       ]);
-      res.json({ school: { id: sc.id, name: sc.name, slug: sc.slug, currency: sc.currency || 'Rs.' }, student, fees: fees.rows, attendance: recs.rows.filter(r => r.type === 'attendance'), exams: recs.rows.filter(r => r.type === 'test'), complaints: complaints.rows });
+      const paRow = (await sdb.execute({ sql: 'SELECT pass_enc, last_login_at, last_login_device FROM parent_accounts WHERE LOWER(TRIM(login_key))=LOWER(?) LIMIT 1', args: [String(student.cnic || '').trim()] }).catch(() => ({ rows: [] }))).rows[0];
+      res.json({ school: { id: sc.id, name: sc.name, slug: sc.slug, currency: sc.currency || 'Rs.' }, student: { ...student, parent_pass_plain: paRow ? decPwd(paRow.pass_enc) : '', last_login_at: paRow?.last_login_at || '', last_login_device: paRow?.last_login_device || '' }, fees: fees.rows, attendance: recs.rows.filter(r => r.type === 'attendance'), exams: recs.rows.filter(r => r.type === 'test'), complaints: complaints.rows });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -1415,7 +1644,27 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
   });
 
   app.post('/api/saas/superadmin/set-user-password', auth(['SuperAdmin']), async (req, res) => {
-    try { const { school_id, role, user_id, new_pass } = req.body; if (!new_pass || String(new_pass).length < 4) return res.status(400).json({ error: 'Min 4 chars' }); const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [school_id] })).rows[0]; if (!sc) return res.status(404).json({ error: 'School not found' }); const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb); const hash = bcrypt.hashSync(String(new_pass), 10), enc = encPwd(String(new_pass)); if (role === 'Admin') await sdb.execute({ sql: 'UPDATE admins SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] }); else if (role === 'Teacher') await sdb.execute({ sql: 'UPDATE teachers SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] }); res.json({ ok: 1, pass_plain: new_pass }); } catch (e) { res.status(500).json({ error: e.message }); }
+    try {
+      const { school_id, role, user_id, login_key, new_pass, action } = req.body;
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [school_id] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      if (role === 'Parent' && action === 'logout_all') {
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [sc.id, String(login_key || '')] });
+        return res.json({ ok: 1, message: 'Logged out all parent sessions' });
+      }
+      if (!new_pass || String(new_pass).length < (role === 'Parent' ? 6 : 4)) return res.status(400).json({ error: role === 'Parent' ? 'Min 6 chars' : 'Min 4 chars' });
+      const hash = bcrypt.hashSync(String(new_pass), 10), enc = encPwd(String(new_pass)), nowIso = new Date().toISOString();
+      if (role === 'Admin') await sdb.execute({ sql: 'UPDATE admins SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] });
+      else if (role === 'Teacher') await sdb.execute({ sql: 'UPDATE teachers SET pass=?, pass_enc=? WHERE id=?', args: [hash, enc, user_id] });
+      else if (role === 'Parent' && login_key) {
+        const lk = String(login_key).trim();
+        await sdb.execute({ sql: `INSERT INTO parent_accounts(login_key,pass_hash,pass_enc,updated_at) VALUES(?,?,?,?) ON CONFLICT(login_key) DO UPDATE SET pass_hash=excluded.pass_hash, pass_enc=excluded.pass_enc, updated_at=excluded.updated_at`, args: [lk, hash, enc, nowIso] });
+        await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [`par:${sc.id}:${lk.toLowerCase()}`] }).catch(() => {});
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [sc.id, lk] }).catch(() => {});
+      }
+      res.json({ ok: 1, pass_plain: new_pass });
+    } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
   app.post('/api/saas/superadmin/school/:id/plan/:planId/unsubscribe', auth(['SuperAdmin']), async (req, res) => {
@@ -2050,8 +2299,9 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
       await ensureSaasMaster();
       const cfg = await getConfig(), scRes = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [req.params.id] }); if (!scRes.rows.length) return res.status(404).json({ error: 'Not found' });
       const school = scRes.rows[0], sdb = await getSchoolClient(school); await ensureSchoolSaasMeta(sdb);
-      const [admins, teachers, students, fees, payHistory] = await Promise.all([sdb.execute('SELECT id, user, name, status, pass_enc FROM admins'), sdb.execute('SELECT id, name, email, phone, joining_date, active, pass_enc FROM teachers ORDER BY name'), sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, joining_date, feePaid, portalLocked FROM students ORDER BY class, name'), sdb.execute('SELECT * FROM fees ORDER BY id DESC LIMIT 100'), masterDb.execute({ sql: "SELECT *, COALESCE(status,'active') AS status FROM school_payments WHERE school_id=? ORDER BY id DESC", args: [school.id] })]);
-      res.json({ pricing: cfg.pricing, tiers: resolveTierObj(cfg, school.system_type || 'PK_BOARDS', school.tier_id || '').tiers, school: { id: school.id, name: school.name, slug: school.slug, ref_code: school.ref_code || '', status: school.status, phone: school.phone, email: school.email, country: school.country, ip_country: school.ip_country || '', last_ip_country: school.last_ip_country || '', max_students: Number(school.max_students) || 0, tier_id: school.tier_id || '', tier_name: school.tier_name || '', system_type: school.system_type, currency: school.currency, monthly_fee: school.monthly_fee, plan_status: school.plan_status, plan_cycle: school.plan_cycle, trial_ends_at: school.trial_ends_at, next_due_date: school.next_due_date, last_paid_date: school.last_paid_date, apk_status: school.apk_status }, admins: admins.rows.map(a => ({ ...a, pass_plain: decPwd(a.pass_enc) })), teachers: teachers.rows.map(t => ({ ...t, pass_plain: decPwd(t.pass_enc) })), students: students.rows, fees: fees.rows, billingHistory: payHistory.rows });
+      const [admins, teachers, students, fees, payHistory, parentAccs] = await Promise.all([sdb.execute('SELECT id, user, name, status, pass_enc FROM admins'), sdb.execute('SELECT id, name, email, phone, joining_date, active, pass_enc FROM teachers ORDER BY name'), sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, joining_date, feePaid, portalLocked FROM students ORDER BY class, name'), sdb.execute('SELECT * FROM fees ORDER BY id DESC LIMIT 100'), masterDb.execute({ sql: "SELECT *, COALESCE(status,'active') AS status FROM school_payments WHERE school_id=? ORDER BY id DESC", args: [school.id] }), sdb.execute('SELECT login_key, pass_enc, last_login_at, last_login_device FROM parent_accounts').catch(() => ({ rows: [] }))]);
+      const paMap = new Map(parentAccs.rows.map(x => [String(x.login_key || '').trim().toLowerCase(), x]));
+      res.json({ pricing: cfg.pricing, tiers: resolveTierObj(cfg, school.system_type || 'PK_BOARDS', school.tier_id || '').tiers, school: { id: school.id, name: school.name, slug: school.slug, ref_code: school.ref_code || '', status: school.status, phone: school.phone, email: school.email, country: school.country, ip_country: school.ip_country || '', last_ip_country: school.last_ip_country || '', max_students: Number(school.max_students) || 0, tier_id: school.tier_id || '', tier_name: school.tier_name || '', system_type: school.system_type, currency: school.currency, monthly_fee: school.monthly_fee, plan_status: school.plan_status, plan_cycle: school.plan_cycle, trial_ends_at: school.trial_ends_at, next_due_date: school.next_due_date, last_paid_date: school.last_paid_date, apk_status: school.apk_status }, admins: admins.rows.map(a => ({ ...a, pass_plain: decPwd(a.pass_enc) })), teachers: teachers.rows.map(t => ({ ...t, pass_plain: decPwd(t.pass_enc) })), students: students.rows.map(st => { const pr = paMap.get(String(st.cnic || '').trim().toLowerCase()); return { ...st, parent_pass_plain: pr ? decPwd(pr.pass_enc) : '', last_login_at: pr?.last_login_at || '', last_login_device: pr?.last_login_device || '' }; }), fees: fees.rows, billingHistory: payHistory.rows });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

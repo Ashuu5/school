@@ -523,6 +523,7 @@ app.post('/api/login', async (req, res) => {
       return res.json({ token: t, role: 'Teacher', name: r.rows[0].name, id: r.rows[0].id, school: schoolRow.slug });
     }
     if (role === 'Parent') {
+      if (app.locals.handleParentLogin) return await app.locals.handleParentLogin(req, res, schoolRow, schoolDb, ip);
       const r = await schoolDb.execute({ sql: 'SELECT * FROM students WHERE cnic=?', args: [user] });
       if (!r.rows.length) { await recordFailedLogin(ip); return res.status(401).json({ error: 'CNIC not registered' }); }
       if (r.rows.every(st => st.portalLocked)) {
