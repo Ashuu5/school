@@ -1131,7 +1131,7 @@ function injectBulkStudentCountryHelper(){
 window._saasSendClassUpgradeReq=async()=>{const picked=Array.from(document.querySelectorAll('.cu-chk:checked')).map(x=>x.value),extra=($('#cu-custom')?.value||'').split(',').map(x=>x.trim()).filter(Boolean),requested_classes=[...new Set([...picked,...extra])].join(', ');if(!requested_classes)return toast('Select or enter at least 1 class!','error');await call('POST','/saas/class-upgrade-requests',{requested_classes,note:$('#cu-note')?.value||''});toast('✅ Upgrade Request Sent to SuperAdmin!');loadClassListForAdmin();};
 window._saasPayClassUpgrade=async id=>{const trx_id=$(`#cu-trx-${id}`)?.value?.trim(),f=$(`#cu-prf-${id}`)?.files?.[0];if(!trx_id||!f)return toast('Enter Trx ID & Screenshot!','error');const proof_image=await readLogoDataUrl(f);await call('POST',`/saas/class-upgrade-requests/${id}/pay`,{trx_id,proof_image});toast('✅ Payment Submitted!');loadClassListForAdmin();};
 window._saasValidateBulkText=txt=>{
-  const sys=window._saasState?.schoolMeta?.system_type||'PK_BOARDS',kt=getActiveKeyType(),idL=getActiveIdLabel(),lookup=new Map(CLASSES.map(c=>[String(c).trim().toLowerCase(),c]));
+  const normC=s=>String(s||'').trim().replace(/\s+/g,' '),sys=window._saasState?.schoolMeta?.system_type||'PK_BOARDS',kt=getActiveKeyType(),idL=getActiveIdLabel(),lookup=new Map(CLASSES.map(c=>[normC(c).toLowerCase(),c]));
   const rawLines=String(txt||'').replace(/^\uFEFF/,'').split(/\r?\n/),validRows=[],errors=[];let lineNo=0;
   for(const raw of rawLines){
     lineNo++;const line=raw.trim();if(!line)continue;
@@ -1142,7 +1142,7 @@ window._saasValidateBulkText=txt=>{
     if(cols.length<5){errors.push({line:lineNo,raw:line.slice(0,45),msg:`Need 5+ columns (found ${cols.length})`});continue;}
     const[sName,pName,rawCls,roll,rawKey,phone='',jd='']=cols;
     if(!sName||!pName){errors.push({line:lineNo,raw:sName||line.slice(0,30),msg:'Student Name & Parent Name required'});continue;}
-    const matchedCls=lookup.get(String(rawCls||'').trim().toLowerCase());
+    const matchedCls=lookup.get(normC(rawCls).toLowerCase());
     if(!matchedCls){errors.push({line:lineNo,raw:sName,msg:`Invalid Class "${rawCls}" for ${sys}. Allowed: ${CLASSES.join(', ')}`});continue;}
     const cleanKey=kt==='cnic'?String(rawKey||'').replace(/\s+/g,''):String(rawKey||'').trim();
     if(kt==='cnic'&&!/^\d{13}$/.test(cleanKey)){errors.push({line:lineNo,raw:sName,msg:`Invalid ${idL} "${rawKey}" (Pakistan requires exact 13 digits)`});continue;}
@@ -1899,8 +1899,29 @@ async function renderSaasClassManager(){
       <td><span class="badge ${r.status==='approved'?'ok':r.status==='rejected'?'lock':'leave'}">${esc(r.status.toUpperCase())}</span>${r.amount>0?`<br><b>${esc(r.currency)} ${r.amount}</b>`:''}${r.trx_id?`<br><small>Trx: <code>${esc(r.trx_id)}</code></small>`:''}${r.proof_image?`<br><button class="btn-xs" onclick="window._saViewProofImg(window._saClassMgrReqs[${i}].proof_image,'${esc(r.school_name)}')">🖼️</button>`:''}</td>
       <td>${r.status==='approved'||r.status==='rejected'?`<small>${esc(r.superadmin_note||r.pricing_type||'-')}</small>`:`<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"><input id="sac-amt-${r.id}" type="number" class="custom-input m0" style="width:90px;padding:5px;" value="${r.amount||0}" placeholder="Fee"><input id="sac-note-${r.id}" class="custom-input m0" style="width:120px;padding:5px;" value="${esc(r.superadmin_note||'')}" placeholder="Note"><button class="green btn-xs" onclick="window._saDecideClassReq(${r.id},'approve_free')">🆓 Free Unlock</button><button class="btn-xs" onclick="window._saDecideClassReq(${r.id},'quote')">💳 Set Charges</button><button class="green btn-xs" onclick="window._saDecideClassReq(${r.id},'approve_paid')">✅ Paid Approve</button><button class="red btn-xs" onclick="window._saDecideClassReq(${r.id},'reject')">✕</button></div>`}</td>
     </tr>`).join('')||'<tr><td colspan="4">No upgrade requests yet.</td></tr>'}</table></div>
-    <h3 style="margin-top:20px;">🏫 Current Active Classes Per School (${schools.length})</h3>
-    <div class="table-wrap"><table><tr><th>School</th><th>Country / System</th><th>Unlocked Classes</th></tr>${schools.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.system_type)}</td><td><small>${esc((s.classes||[]).join(', '))}</small></td></tr>`).join('')}</table></div>
+    <h3 style="margin-top:20px;">🏫 All Schools — Active Classes (${schools.length}) <small style="color:#64748b;font-weight:500;">(Rename, Delete, or Add directly per school)</small></h3>
+    ${schools.map(s=>{
+      const clsArr=s.classes||[],cnts=s.class_counts||{};
+      return `<div class="doc-card" style="display:block;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div><b style="font-size:14.5px;">${esc(s.name)}</b> <span class="badge info">${esc(s.system_type)}</span> <small style="color:#64748b;">(${esc(s.slug)} • ${clsArr.length} Active Classes)</small></div>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <input id="sac-add-${s.id}" class="custom-input m0" style="width:190px;padding:5px 10px;font-size:12px;" placeholder="Add class (e.g. 1st Year ICS)">
+            <button type="button" class="green btn-xs" onclick="window._saQuickAddOneSchoolClass(${s.id})">➕ Add</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:7px;">
+          ${clsArr.map(c=>{
+            const stCnt=cnts[c]||0;
+            return `<div class="badge ok" style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;">
+              <span><b>${esc(c)}</b>${stCnt?` <small>(${stCnt} stu)</small>`:''}</span>
+              <button type="button" title="Rename Class" style="padding:2px 6px!important;font-size:10.5px!important;width:auto!important;margin:0!important;background:#f59e0b!important;color:#fff!important;" onclick="window._saRenameSchoolClass(${s.id},'${esc(s.name)}','${esc(c)}')">✏️</button>
+              <button type="button" title="Delete Class" class="red" style="padding:2px 6px!important;font-size:10.5px!important;width:auto!important;margin:0!important;" onclick="window._saDeleteSchoolClass(${s.id},'${esc(s.name)}','${esc(c)}',${stCnt})">🗑️</button>
+            </div>`;
+          }).join('')||'<small style="color:#64748b;">No active classes</small>'}
+        </div>
+      </div>`;
+    }).join('')}
   </div>`;
 }
 window._saAssignClasses=async()=>{
@@ -1908,6 +1929,26 @@ window._saAssignClasses=async()=>{
   const school_ids=Array.from(document.querySelectorAll('.sac-sch-chk:checked')).map(x=>Number(x.value));
   const r=await call('POST','/saas/superadmin/classes/assign',{scope,system_type,school_ids,classes,default_subjects,action});
   toast(r.message||'Updated!');renderSaasClassManager();
+};
+window._saQuickAddOneSchoolClass=async sid=>{
+  const inp=$(`#sac-add-${sid}`),v=(inp?.value||'').trim();if(!v)return toast('Enter class name(s)','error');
+  const r=await call('POST','/saas/superadmin/classes/assign',{scope:'selected',school_ids:[sid],classes:v,action:'add'});
+  toast(r.message||'Added!');renderSaasClassManager();
+};
+window._saRenameSchoolClass=(sid,sn,oldName)=>{
+  promptModal(`Rename Class — ${sn}`,`Current class: "${oldName}". Enter new exact class name (all students, fees & records will move to the new name):`,async nn=>{
+    const clean=String(nn||'').trim();if(!clean)return;
+    const r=await call('POST','/saas/superadmin/classes/rename',{school_id:sid,old_name:oldName,new_name:clean});
+    toast(r.message||'Renamed!');renderSaasClassManager();
+  },false);
+  setTimeout(()=>{if($('#pm-inp'))$('#pm-inp').value=oldName;},60);
+};
+window._saDeleteSchoolClass=(sid,sn,cname,stCnt)=>{
+  const warn=stCnt>0?` ⚠️ Note: ${stCnt} student(s) currently have this class — rename instead if you want to move them!`:'';
+  confirmModal(`Delete Class — ${sn}`,`Remove "${cname}" from ${sn}'s active classes?${warn}`,async()=>{
+    const r=await call('POST','/saas/superadmin/classes/delete',{school_id:sid,class_name:cname});
+    toast(r.message||'Deleted!');renderSaasClassManager();
+  },'Delete Class');
 };
 window._saDecideClassReq=async(id,decision)=>{
   const amount=$(`#sac-amt-${id}`)?.value||0,note=$(`#sac-note-${id}`)?.value||'';

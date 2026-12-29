@@ -125,6 +125,31 @@ module.exports = function registerSaasAddon(app, deps) {
     next();
   });
 
+  const normCls = s => String(s || '').trim().replace(/\s+/g, ' ');
+
+  function getCountryDefaultSubjectsForClass(sys, className) {
+    const cn = normCls(className), tpl = SYSTEM_TEMPLATES[sys] || SYSTEM_TEMPLATES.PK_BOARDS;
+    if (sys === 'PK_BOARDS') {
+      if (['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].includes(cn)) return [];
+      if (/ics|computer/i.test(cn)) return ['English', 'Urdu', 'Islamiat', 'Computer Science', 'Mathematics', 'Physics', 'Statistics'];
+      if (/med|bio/i.test(cn)) return ['English', 'Urdu', 'Islamiat', 'Biology', 'Chemistry', 'Physics'];
+      if (/eng|fsc/i.test(cn)) return ['English', 'Urdu', 'Islamiat', 'Mathematics', 'Chemistry', 'Physics'];
+      if (/com|i\.?com/i.test(cn)) return ['English', 'Urdu', 'Islamiat', 'Accounting', 'Economics', 'Business Math', 'Commerce'];
+      if (/hifz|quran|nazra/i.test(cn)) return ['Hifz-ul-Quran', 'Tajweed', 'Islamiat', 'Urdu', 'English', 'Mathematics'];
+      return ['English', 'Urdu', 'Islamiat', 'Mathematics', 'General Science'];
+    }
+    if (typeof tpl.subjectsByClass === 'function') {
+      const hasNum = /\d+/.test(cn);
+      if (!hasNum && /senior|high|honors|ap\b|diploma|sixth|a-?level|ib\b|college|prep/i.test(cn)) {
+        return tpl.subjectsByClass(sys === 'UK_GCSE' ? 'Year 12' : sys === 'IN_CBSE' ? 'Class 12' : 'Grade 12');
+      }
+      return tpl.subjectsByClass(cn);
+    }
+    if (tpl.subjectsByClass && tpl.subjectsByClass[cn]) return tpl.subjectsByClass[cn];
+    if (sys === 'PK_OLEVELS') return ['English (1123)', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science'];
+    return ['English', 'Mathematics', 'Science'];
+  }
+
   async function getAllowedClassesForSchool(db, sc) {
     await ensureSchoolSaasMeta(db);
     const meta = (await db.execute('SELECT system_type, login_key_type, id_label FROM school ORDER BY id ASC LIMIT 1')).rows[0] || {};
@@ -132,11 +157,11 @@ module.exports = function registerSaasAddon(app, deps) {
     const tpl = SYSTEM_TEMPLATES[sys] || SYSTEM_TEMPLATES.PK_BOARDS;
     const base = tpl.classes || [];
     const csRows = (await db.execute("SELECT class, subject FROM custom_subjects WHERE class IN ('__CLASS__','__DEL_CLASS__')")).rows;
-    const delSet = new Set(csRows.filter(r => r.class === '__DEL_CLASS__').map(r => String(r.subject).trim().toLowerCase()));
-    const cust = csRows.filter(r => r.class === '__CLASS__').map(r => String(r.subject).trim()).filter(Boolean);
+    const delSet = new Set(csRows.filter(r => r.class === '__DEL_CLASS__').map(r => normCls(r.subject).toLowerCase()));
+    const cust = csRows.filter(r => r.class === '__CLASS__').map(r => normCls(r.subject)).filter(Boolean);
     const allowed = [], lookup = new Map();
-    for (const c of [...base.filter(x => !delSet.has(String(x).trim().toLowerCase())), ...cust]) {
-      const clean = String(c).trim(), low = clean.toLowerCase();
+    for (const c of [...base.filter(x => !delSet.has(normCls(x).toLowerCase())), ...cust]) {
+      const clean = normCls(c), low = clean.toLowerCase();
       if (clean && !lookup.has(low)) { lookup.set(low, clean); allowed.push(clean); }
     }
     return { sys, keyType: meta.login_key_type || tpl.login_key_type || 'cnic', idLabel: meta.id_label || tpl.id_label || 'Parent ID', allowed, lookup };
@@ -145,30 +170,66 @@ module.exports = function registerSaasAddon(app, deps) {
   async function applyClassesToSchoolDb(sc, classNames, action = 'add', defaultSubjects = []) {
     const sdb = await getSchoolClient(sc);
     await ensureSchoolSaasMeta(sdb);
-    const cleanNames = [...new Set((Array.isArray(classNames) ? classNames : String(classNames || '').split(',')).map(x => String(x).trim()).filter(Boolean))];
+    const cleanNames = [...new Set((Array.isArray(classNames) ? classNames : String(classNames || '').split(',')).map(normCls).filter(Boolean))];
     if (!cleanNames.length) return 0;
     const { sys } = await getAllowedClassesForSchool(sdb, sc);
     const tpl = SYSTEM_TEMPLATES[sys] || SYSTEM_TEMPLATES.PK_BOARDS;
-    const subsClean = (Array.isArray(defaultSubjects) ? defaultSubjects : String(defaultSubjects || '').split(',')).map(x => String(x).trim()).filter(Boolean);
+    const manualSubs = (Array.isArray(defaultSubjects) ? defaultSubjects : String(defaultSubjects || '').split(',')).map(normCls).filter(Boolean);
     for (const cn of cleanNames) {
       if (action === 'remove') {
-        await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
-        if ((tpl.classes || []).some(b => b.toLowerCase() === cn.toLowerCase())) {
-          const exDel = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
+        await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [cn] });
+        if ((tpl.classes || []).some(b => normCls(b).toLowerCase() === cn.toLowerCase())) {
+          const exDel = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [cn] });
           if (!exDel.rows.length) await sdb.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__DEL_CLASS__',?)", args: [cn] });
         }
       } else {
-        await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
-        const inBase = (tpl.classes || []).some(b => b.toLowerCase() === cn.toLowerCase());
-        const ex = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
+        await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [cn] });
+        const inBase = (tpl.classes || []).some(b => normCls(b).toLowerCase() === cn.toLowerCase());
+        const ex = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [cn] });
         if (!inBase && !ex.rows.length) await sdb.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__CLASS__',?)", args: [cn] });
-        for (const sb of subsClean) {
-          const exSub = await sdb.execute({ sql: 'SELECT id FROM custom_subjects WHERE class=? AND LOWER(subject)=LOWER(?)', args: [cn, sb] });
-          if (!exSub.rows.length) await sdb.execute({ sql: 'INSERT INTO custom_subjects(class,subject) VALUES(?,?)', args: [cn, sb] });
+        const subsToAdd = manualSubs.length ? manualSubs : getCountryDefaultSubjectsForClass(sys, cn);
+        if (subsToAdd.length) {
+          const exSubCnt = Number((await sdb.execute({ sql: "SELECT COUNT(*) c FROM custom_subjects WHERE LOWER(TRIM(class))=LOWER(?)", args: [cn] })).rows[0]?.c || 0);
+          if (manualSubs.length || exSubCnt === 0) {
+            for (const sb of subsToAdd) {
+              const exSub = await sdb.execute({ sql: 'SELECT id FROM custom_subjects WHERE LOWER(TRIM(class))=LOWER(?) AND LOWER(TRIM(subject))=LOWER(?)', args: [cn, sb] });
+              if (!exSub.rows.length) await sdb.execute({ sql: 'INSERT INTO custom_subjects(class,subject) VALUES(?,?)', args: [cn, sb] });
+            }
+          }
         }
       }
     }
     return cleanNames.length;
+  }
+
+  async function renameClassInSchoolDb(sc, oldName, newName) {
+    const sdb = await getSchoolClient(sc);
+    await ensureSchoolSaasMeta(sdb);
+    const oldClean = normCls(oldName), newClean = normCls(newName);
+    if (!oldClean || !newClean) throw new Error('Both old and new class names are required');
+    if (oldClean === newClean) throw new Error('New class name is same as current');
+    const { sys } = await getAllowedClassesForSchool(sdb, sc);
+    const tpl = SYSTEM_TEMPLATES[sys] || SYSTEM_TEMPLATES.PK_BOARDS;
+    const oldIsBase = (tpl.classes || []).some(b => normCls(b).toLowerCase() === oldClean.toLowerCase());
+    const newIsBase = (tpl.classes || []).some(b => normCls(b).toLowerCase() === newClean.toLowerCase());
+
+    await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [oldClean] });
+    if (oldIsBase && oldClean.toLowerCase() !== newClean.toLowerCase()) {
+      const exDel = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [oldClean] });
+      if (!exDel.rows.length) await sdb.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__DEL_CLASS__',?)", args: [oldClean] });
+    }
+    await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [newClean] });
+    if (!newIsBase) {
+      const exNew = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__CLASS__' AND LOWER(TRIM(subject))=LOWER(?)", args: [newClean] });
+      if (!exNew.rows.length) await sdb.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__CLASS__',?)", args: [newClean] });
+    }
+    await sdb.execute({ sql: "UPDATE custom_subjects SET class=? WHERE class NOT IN ('__CLASS__','__DEL_CLASS__') AND LOWER(TRIM(class))=LOWER(?)", args: [newClean, oldClean] }).catch(() => {});
+    await sdb.execute({ sql: 'UPDATE deleted_default_subjects SET class=? WHERE LOWER(TRIM(class))=LOWER(?)', args: [newClean, oldClean] }).catch(() => {});
+    await sdb.execute({ sql: 'UPDATE renamed_default_subjects SET class=? WHERE LOWER(TRIM(class))=LOWER(?)', args: [newClean, oldClean] }).catch(() => {});
+    await sdb.execute({ sql: 'UPDATE students SET class=? WHERE LOWER(TRIM(class))=LOWER(?)', args: [newClean, oldClean] }).catch(() => {});
+    await sdb.execute({ sql: 'UPDATE records SET class=? WHERE LOWER(TRIM(class))=LOWER(?)', args: [newClean, oldClean] }).catch(() => {});
+    await sdb.execute({ sql: 'UPDATE fees SET class=? WHERE LOWER(TRIM(class))=LOWER(?)', args: [newClean, oldClean] }).catch(() => {});
+    sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], '✏️ Class Renamed', `"${oldClean}" → "${newClean}"`, `/?school=${sc.slug}`).catch(() => {});
   }
 
   app.locals.validateStudentPayload = async (req, rawRows, isUpdate = false) => {
@@ -192,7 +253,7 @@ module.exports = function registerSaasAddon(app, deps) {
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       if (!String(row.name || '').trim()) return { ok: false, status: 400, error: `Row ${i + 1}: Student Name is required.` };
-      const rawCls = String(row.class || '').trim(), canonical = lookup.get(rawCls.toLowerCase());
+      const rawCls = normCls(row.class), canonical = lookup.get(rawCls.toLowerCase());
       if (!canonical) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): Class "${rawCls}" is not allowed for ${sys}. Exact allowed classes: ${allowed.join(', ')}. (Upgrade classes in Manage Classes)` };
       row.class = canonical;
       const keyVal = String(row.cnic || '').trim();
@@ -203,7 +264,6 @@ module.exports = function registerSaasAddon(app, deps) {
     }
     return { ok: true, rows };
   };
-
   const schoolMetaReady = new WeakSet();
   async function ensureSchoolSaasMeta(db) {
     if (schoolMetaReady.has(db)) return;
@@ -2266,12 +2326,40 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
         masterDb.execute('SELECT * FROM saas_class_requests ORDER BY id DESC LIMIT 120')
       ]);
       const schools = await Promise.all(scRes.rows.map(async s => {
-        let classes = [];
-        try { classes = (await getAllowedClassesForSchool(await getSchoolClient(s), s)).allowed; } catch (e) {}
-        return { id: s.id, name: s.name, slug: s.slug, country: s.country, system_type: s.system_type, currency: s.currency, status: s.status, classes };
+        let classes = [], class_counts = {};
+        try {
+          const sdb = await getSchoolClient(s);
+          classes = (await getAllowedClassesForSchool(sdb, s)).allowed;
+          const cntRows = (await sdb.execute('SELECT class, COUNT(*) c FROM students GROUP BY class')).rows;
+          cntRows.forEach(r => { class_counts[normCls(r.class)] = Number(r.c) || 0; });
+        } catch (e) {}
+        return { id: s.id, name: s.name, slug: s.slug, country: s.country, system_type: s.system_type, currency: s.currency, status: s.status, classes, class_counts };
       }));
       res.json({ schools, requests: reqRes.rows });
     } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/classes/rename', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const { school_id, old_name, new_name } = req.body || {};
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [Number(school_id)] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      await renameClassInSchoolDb(sc, old_name, new_name);
+      res.json({ ok: 1, message: `✏️ Renamed "${normCls(old_name)}" → "${normCls(new_name)}" in ${sc.name}!` });
+    } catch (e) { res.status(400).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/classes/delete', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const { school_id, class_name } = req.body || {};
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [Number(school_id)] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      await applyClassesToSchoolDb(sc, [class_name], 'remove');
+      sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], '🏫 Class Removed', `Class "${normCls(class_name)}" removed by SuperAdmin`, `/?school=${sc.slug}`).catch(() => {});
+      res.json({ ok: 1, message: `🗑️ Deleted class "${normCls(class_name)}" from ${sc.name}!` });
+    } catch (e) { res.status(400).json({ error: e.message }); }
   });
 
   app.post('/api/saas/superadmin/classes/assign', auth(['SuperAdmin']), async (req, res) => {
