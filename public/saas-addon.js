@@ -1124,7 +1124,7 @@ function injectBulkStudentCountryHelper(){
   const tplEntries=isDef?Object.entries(BULK_COUNTRY_TEMPLATES):[[sys,BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS]];
   const box=document.createElement('div');box.id='sf-bulk-helper';
   box.style.cssText='background:#FAF6EC;border:1.5px solid #C8A24A;border-radius:14px;padding:12px 14px;margin:10px 0 12px;';
-  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><b>🌍 Bulk Student Template, File Upload &amp; Format Checker</b>${isDef?`<select id="sf-bulk-sys" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saasRenderBulkTplPreview(this.value)">${tplEntries.map(([k,v])=>`<option value="${k}" ${k===sys?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`:`<input type="hidden" id="sf-bulk-sys" value="${esc(sys)}"><span class="badge ok">${esc((BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS).label)}</span>`}</div><div id="sf-bulk-tpl-info" style="font-size:12px;color:#1E293B;line-height:1.55;"></div><div style="font-size:11.5px;margin-top:6px;"><b>✅ Allowed Exact Classes:</b> <span id="sf-bulk-allowed-list" style="color:#19472F;font-weight:800;">${esc(CLASSES.join(', '))}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><button type="button" class="btn-xs" onclick="window._saasDownloadBulkCsv()">⬇️ Download CSV Template</button><button type="button" class="gray btn-xs" onclick="window._saasFillBulkSample()">📋 Paste Sample Rows</button><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:#fff;border:1px solid #C8A24A;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;"><span>📂 Upload .CSV / .TXT File</span><input type="file" accept=".csv,.txt,text/csv,text/plain" style="display:none;" onchange="window._saasHandleBulkFile(this)"></label><button type="button" class="green btn-xs" onclick="window._saasRenderBulkCheckResult(window._saasValidateBulkText($('#bulk-data')?.value||''))">🔍 Check Format / File</button></div>`;
+  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><b>🌍 Bulk Student Template, File Upload &amp; Format Checker</b>${isDef?`<select id="sf-bulk-sys" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saasRenderBulkTplPreview(this.value)">${tplEntries.map(([k,v])=>`<option value="${k}" ${k===sys?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`:`<input type="hidden" id="sf-bulk-sys" value="${esc(sys)}"><span class="badge ok">${esc((BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS).label)}</span>`}</div><div id="sf-bulk-tpl-info" style="font-size:12px;color:#1E293B;line-height:1.55;"></div><div style="font-size:11.5px;margin-top:6px;"><b>✅ Allowed Exact Classes:</b> <span id="sf-bulk-allowed-list" style="color:#19472F;font-weight:800;">${esc(CLASSES.join(', '))}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><button type="button" class="btn-xs" onclick="window._saasDownloadBulkCsv()">⬇️ CSV Template</button><button type="button" class="blue btn-xs" onclick="window._saasDownloadBulkWord()">📄 Word Template (.doc)</button><button type="button" class="gray btn-xs" onclick="window._saasFillBulkSample()">📋 Paste Sample</button><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:#fff;border:1px solid #C8A24A;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;"><span>📂 Upload CSV / TXT / Word</span><input type="file" accept=".csv,.txt,.doc,.docx,text/csv,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" onchange="window._saasHandleBulkFile(this)"></label><button type="button" class="green btn-xs" onclick="window._saasRenderBulkCheckResult(window._saasValidateBulkText($('#bulk-data')?.value||''))">🔍 Check Format / File</button></div>`;
   if(ta)targetParent.insertBefore(box,ta);else targetParent.appendChild(box);
   window._saasRenderBulkTplPreview(sys);
 }
@@ -1170,21 +1170,82 @@ window._saasDownloadBulkCsv=()=>{
   const csv=[`Name,Parent Name,Class,Roll,${tpl.idHeader},Phone,Joining Date`,...tpl.rows.map(r=>r.map(x=>`"${x}"`).join(','))].join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`SchoolField_Bulk_Students_${sys}.csv`;document.body.appendChild(a);a.click();a.remove();
 };
+window._saasDownloadBulkWord=()=>{
+  const sys=$('#sf-bulk-sys')?.value||window._saasState.schoolMeta?.system_type||'PK_BOARDS',tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
+  const sn=window.schoolData?.name||'SchoolField Cloud',curSys=window._saasState.schoolMeta?.system_type||'PK_BOARDS';
+  const allowedList=(sys===curSys&&typeof CLASSES!=='undefined'&&CLASSES.length)?CLASSES:(window._saasState.bootstrap?.templates?.[sys]?.classes||[]);
+  const headers=['Student Name','Parent Name','Class','Roll No (Optional)',tpl.idHeader,'Phone (Optional)','Joining Date (YYYY-MM-DD)'];
+  const blankRow=`<tr>${headers.map(()=>'<td style="height:24px;"></td>').join('')}</tr>`;
+  const html=`\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#111;}table{border-collapse:collapse;width:100%;margin-top:10px;}th{background:#19472F;color:#fff;padding:8px;border:1px solid #C8A24A;text-align:left;font-size:10.5pt;}td{padding:7px 8px;border:1px solid #94A3B8;font-size:10.5pt;}.box{background:#FAF6EC;border:1px solid #C8A24A;padding:10px 12px;margin-bottom:10px;font-size:10pt;}</style></head><body><h2 style="margin:0 0 4px;color:#19472F;">${esc(sn)} — Bulk Student Upload Template</h2><div class="box"><div><b>🌍 Country System:</b> ${esc(tpl.label)}</div><div><b>✅ Exact Allowed Classes:</b> ${esc(allowedList.join(', '))}</div><div><b>🔑 Parent ID Format (${esc(tpl.idHeader)}):</b> Same key for all siblings in one family.</div><div><b>📝 Instructions:</b> Fill rows in the table below (replace or delete sample rows), save as <b>.doc</b> or <b>.docx</b>, and upload on the Add Student page.</div></div><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${tpl.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}${blankRow.repeat(5)}</tbody></table></body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'application/msword'}));a.download=`SchoolField_Bulk_Students_${sys}.doc`;document.body.appendChild(a);a.click();a.remove();
+};
 window._saasFillBulkSample=()=>{
   const sys=$('#sf-bulk-sys')?.value||window._saasState.schoolMeta?.system_type||'PK_BOARDS',tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
   const ta=document.querySelector('#a-body textarea');if(!ta)return toast('Bulk textarea not found','error');
   ta.value=tpl.rows.map(r=>r.join(', ')).join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));toast('✅ Sample rows pasted into Bulk Add box!');
 };
+async function sfExtractDocxXml(file){
+  const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);
+  let eocd=-1;for(let i=buf.length-22;i>=Math.max(0,buf.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+  if(eocd<0)throw new Error('Invalid .docx file');
+  let pos=dv.getUint32(eocd+16,true);const count=dv.getUint16(eocd+10,true);
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(pos,true)!==0x02014b50)break;
+    const meth=dv.getUint16(pos+10,true),cSz=dv.getUint32(pos+20,true),nL=dv.getUint16(pos+28,true),eL=dv.getUint16(pos+30,true),cmL=dv.getUint16(pos+32,true),lOff=dv.getUint32(pos+42,true);
+    const nm=new TextDecoder().decode(buf.subarray(pos+46,pos+46+nL));pos+=46+nL+eL+cmL;
+    if(nm==='word/document.xml'){
+      const lhN=dv.getUint16(lOff+26,true),lhE=dv.getUint16(lOff+28,true),comp=buf.subarray(lOff+30+lhN+lhE,lOff+30+lhN+lhE+cSz);
+      if(meth===0)return new TextDecoder().decode(comp);
+      if(meth===8){if(typeof DecompressionStream==='undefined')throw new Error('Browser does not support .docx unzip — save as .doc or .csv');return await new Response(new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}
+    }
+  }
+  throw new Error('word/document.xml not found in .docx');
+}
+function sfCellsToBulkLine(cells){return cells.map(c=>/,|"/.test(c)?`"${c.replace(/"/g,'""')}"`:c).join(', ');}
+function sfDecodeMhtml(raw){
+  if(!/Content-Transfer-Encoding:\s*quoted-printable/i.test(raw))return raw;
+  const hIdx=raw.search(/<html[\s>]/i);if(hIdx>=0)raw=raw.slice(hIdx);
+  return raw.replace(/=\r?\n/g,'').replace(/=([0-9A-F]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
+}
+async function sfParseBulkWordFile(file){
+  const isDocx=/\.docx$/i.test(file.name);
+  if(isDocx){
+    const xml=await sfExtractDocxXml(file),doc=new DOMParser().parseFromString(xml,'application/xml'),tbls=Array.from(doc.getElementsByTagNameNS('*','tbl')),out=[];
+    for(const tbl of tbls){
+      for(const tr of Array.from(tbl.getElementsByTagNameNS('*','tr'))){
+        const cells=Array.from(tr.getElementsByTagNameNS('*','tc')).map(tc=>Array.from(tc.getElementsByTagNameNS('*','t')).map(t=>t.textContent||'').join('').replace(/\s+/g,' ').trim());
+        if(cells.length<5||cells.every(c=>!c)||/^(student\s*name|name)$/i.test(cells[0]))continue;
+        out.push(sfCellsToBulkLine(cells));
+      }
+    }
+    if(out.length)return out;
+    const paras=Array.from(doc.getElementsByTagNameNS('*','p')).map(p=>Array.from(p.getElementsByTagNameNS('*','t')).map(t=>t.textContent||'').join('')).join('\n');
+    return parseCsvLines(paras);
+  }
+  let raw=sfDecodeMhtml(await file.text());
+  if(/<table[\s>]/i.test(raw)){
+    const doc=new DOMParser().parseFromString(raw,'text/html'),out=[];
+    for(const tr of Array.from(doc.querySelectorAll('tr'))){
+      const cells=Array.from(tr.querySelectorAll('td,th')).map(td=>td.textContent.replace(/\s+/g,' ').trim());
+      if(cells.length<5||cells.every(c=>!c)||/^(student\s*name|name)$/i.test(cells[0]))continue;
+      out.push(sfCellsToBulkLine(cells));
+    }
+    if(out.length)return out;
+  }
+  return parseCsvLines(raw);
+}
 window._saasHandleBulkFile=async inp=>{
   const f=inp.files?.[0];if(!f)return;
-  if(!/\.(csv|txt)$/i.test(f.name)){inp.value='';return toast('Please upload a .CSV or .TXT file (Save Excel as CSV UTF-8)','error');}
-  const lines=parseCsvLines(await f.text());if(!lines.length){inp.value='';return toast('No valid student rows found in file!','error');}
+  if(!/\.(csv|txt|doc|docx)$/i.test(f.name)){inp.value='';return toast('Please upload .CSV, .TXT, .DOC or .DOCX file','error');}
+  let lines=[];
+  try{lines=/\.(doc|docx)$/i.test(f.name)?await sfParseBulkWordFile(f):parseCsvLines(await f.text());}
+  catch(e){inp.value='';return toast(e.message||'Failed to read Word file','error');}
+  if(!lines.length){inp.value='';return toast('No valid student rows found in file!','error');}
   const ta=document.querySelector('#a-body textarea');if(!ta)return toast('Bulk textarea not found','error');
   ta.value=lines.join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}));
   if(window._saasRenderBulkCheckResult)window._saasRenderBulkCheckResult(window._saasValidateBulkText(ta.value));
   inp.value='';toast(`✅ Loaded & checked ${lines.length} row(s) from ${f.name}!`);
 };
-
 function getSaasGradingList(){return Array.isArray(window.schoolData?.grading)&&window.schoolData.grading.length?window.schoolData.grading:[{min:90,max:100,grade:'A+',color:'#16a34a'},{min:80,max:89,grade:'A',color:'#10b981'},{min:70,max:79,grade:'B',color:'#3b82f6'},{min:60,max:69,grade:'C',color:'#f59e0b'},{min:50,max:59,grade:'D',color:'#f97316'},{min:0,max:49,grade:'F',color:'#dc2626'}];}
 function calcSaasGrade(pct){return getSaasGradingList().find(g=>pct>=Number(g.min)&&pct<=Number(g.max))||{grade:pct>=50?'Pass':'F',color:pct>=50?'#16a34a':'#dc2626'};}
 
