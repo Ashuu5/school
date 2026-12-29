@@ -19,7 +19,7 @@ const VOUCHER_DESIGNS=[{id:'classic-official',name:'🧾 1. Classic Official'},{
 const LOGIN_KEY_TYPES=[{id:'cnic',label:'🇵🇰 Parent CNIC (13 Digits)'},{id:'national_id',label:'🇦🇪 Emirates ID / Iqama / National ID'},{id:'email',label:'📧 Parent Email Address'},{id:'phone',label:'📱 Parent Mobile / Phone Number'},{id:'family_id',label:'👨‍👩‍👧 Family ID / Guardian Code'}];
 const BULK_COUNTRY_TEMPLATES={
   PK_BOARDS:{label:'🇵🇰 Pakistan (CNIC 13-Digits)',idHeader:'Parent CNIC',rows:[['Zain Ali','Tariq Ali','5','101','3520112345671','03001234567','2026-04-01'],['Hira Fatima','Salman Raza','5','102','3520112345672','03019876543','2026-04-01']]},
-  PK_OLEVELS:{label:'🎓 Cambridge O/A Levels (CNIC/Family ID)',idHeader:'Parent CNIC or Family ID',rows:[['Hamza Tariq','Tariq Mahmood','O-Level I','201','FAM-1001','03211234567','2026-04-01'],['Ayesha Khan','Imran Khan','AS Level','202','FAM-1002','03331234567','2026-04-01']]},
+  PK_OLEVELS:{label:'🎓 Cambridge O-Levels (CNIC/Family ID)',idHeader:'Parent CNIC or Family ID',rows:[['Hamza Tariq','Tariq Mahmood','O-Level I','201','3520112345671','03211234567','2026-04-01'],['Ayesha Khan','Imran Khan','O-Level II','202','3520112345672','03331234567','2026-04-01']]},
   US_K12:{label:'🇺🇸 USA K-12 (Parent Email)',idHeader:'Parent Email',rows:[['Liam Carter','Daniel Carter','Grade 5','101','carter.family@mail.com','+15552345678','2026-04-01'],['Emma Brooks','Sarah Brooks','Grade 8','102','brooks.home@mail.com','+15559876543','2026-04-01']]},
   ME_INTL:{label:'🇦🇪 Middle East UAE/KSA (Emirates ID/Iqama)',idHeader:'Emirates ID or Iqama',rows:[['Omar Al Mansoor','Rashid Al Mansoor','Grade 4','101','784-1990-1234567-1','+971501234567','2026-04-01'],['Layla Hassan','Hassan Ali','Grade 7','102','784-1992-7654321-2','+971559876543','2026-04-01']]},
   UK_GCSE:{label:'🇬🇧 UK GCSE/A-Level (Phone/UPN)',idHeader:'Parent Phone or UPN',rows:[['Oliver Smith','James Smith','Year 7','101','07700900123','07700900123','2026-04-01'],['Amelia Taylor','Claire Taylor','Year 10','102','07700900456','07700900456','2026-04-01']]},
@@ -102,7 +102,8 @@ function applySchoolMetadata(meta){
   const sbI=document.querySelector('.sidebar-header img');if(sbI&&meta.logo)sbI.src=meta.logo;
   if(meta.logo&&document.getElementById('bg-logo'))document.getElementById('bg-logo').style.backgroundImage=`url(${meta.logo})`;if(token&&sess&&sess.role==='Admin'&&localStorage.getItem('sh_just_verified_slug')===meta.slug){localStorage.removeItem('sh_just_verified_slug');setTimeout(()=>window._saasCelebrate('verified',`🎉 Payment Verified — ${meta.name}!`,`Your SchoolField Cloud portal is officially active!`),500);}if(token&&sess&&sess.role==='Admin'&&localStorage.getItem('sh_just_verified_slug')===meta.slug){localStorage.removeItem('sh_just_verified_slug');setTimeout(()=>window._saasCelebrate('verified',`🎉 Payment Verified — ${meta.name}!`,`Your SchoolField Cloud portal is officially active!`),500);}syncDynamicManifest(meta.slug,meta.logo_hash||'');applyPcHubLook(getActivePcLook());
   const tpl=window._saasState.bootstrap?.templates?.[meta.system_type];
-  if(tpl&&Array.isArray(tpl.classes)&&typeof CLASSES!=='undefined'){CLASSES.length=0;CLASSES.push(...tpl.classes);}
+  if(typeof syncClasses==='function')syncClasses();
+  else if(tpl&&Array.isArray(tpl.classes)&&typeof CLASSES!=='undefined'){CLASSES.length=0;CLASSES.push(...tpl.classes);}
   const exams=(Array.isArray(meta.exams)&&meta.exams.length)?meta.exams:(tpl?.exams||[]);
   if(exams.length&&typeof EXAM_OPTIONS!=='undefined'){EXAM_OPTIONS.length=0;EXAM_OPTIONS.push(...exams);}
 }
@@ -491,12 +492,21 @@ window._sfCanAutoRefreshView=()=>{
   if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return false;
   return true;
 };
+window.refreshLiveClassDropdowns=()=>{
+  if(typeof CLASSES==='undefined')return;
+  const opts=CLASSES.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''),allOpts=`<option value="">All Classes</option>`+opts;
+  ['#s-c','#ed-st-class','#sub-class','#att-c','#d-c','#t-c','#as-c','#bp-from-cls'].forEach(sel=>{const el=document.querySelector(sel);if(!el)return;const pv=el.value;el.innerHTML=opts;if(CLASSES.includes(pv))el.value=pv;});
+  ['#search-class','#ad-class','#ady-class','#fs-class','#ta-class','#my-class'].forEach(sel=>{const el=document.querySelector(sel);if(!el)return;const pv=el.value;el.innerHTML=allOpts;if(!pv||CLASSES.includes(pv))el.value=pv;});
+  const al=document.getElementById('sf-bulk-allowed-list');if(al)al.textContent=CLASSES.join(', ');
+};
 window._sfRefreshActiveView=async(metaChanged=false)=>{
   if(!token||!sess)return;
   if(!window._sfCanAutoRefreshView()){window._sfPendingLiveRefresh=true;return;}
   window._sfPendingLiveRefresh=false;
+  if(sess.role!=='Parent'&&typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
   if(sess.role==='Admin'){
     const t=window._saasCurrentATab;
+    if(t==='Classes'&&typeof loadClassListForAdmin==='function')await loadClassListForAdmin();
     window._sfTchActRows=null;window._sfStuGridCache=null;window._saasAllTeachersCache=null;
     if(t==='Dashboard')await renderAdminGraphicalDashboard();
     else if(t==='Search'&&typeof searchStudents==='function')await searchStudents();
@@ -536,6 +546,7 @@ window._sfRefreshActiveView=async(metaChanged=false)=>{
     else if(t==='SaasSalesTeam')await renderSaasSalesTeam();
     else if(t==='SaasProfitLoss')await renderSaasProfitLoss();
     else if(t==='SaasMedia')await renderSaasMediaManager();
+    else if(t==='SaasClasses')await renderSaasClassManager();
     else if(t==='Schools'&&typeof saTab==='function')await saTab('Schools');
   }
 };
@@ -1113,10 +1124,42 @@ function injectBulkStudentCountryHelper(){
   const tplEntries=isDef?Object.entries(BULK_COUNTRY_TEMPLATES):[[sys,BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS]];
   const box=document.createElement('div');box.id='sf-bulk-helper';
   box.style.cssText='background:#FAF6EC;border:1.5px solid #C8A24A;border-radius:14px;padding:12px 14px;margin:10px 0 12px;';
-  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><b>🌍 Bulk Student Template &amp; File Upload</b>${isDef?`<select id="sf-bulk-sys" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saasRenderBulkTplPreview(this.value)">${tplEntries.map(([k,v])=>`<option value="${k}" ${k===sys?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`:`<input type="hidden" id="sf-bulk-sys" value="${esc(sys)}"><span class="badge ok">${esc((BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS).label)}</span>`}</div><div id="sf-bulk-tpl-info" style="font-size:12px;color:#1E293B;line-height:1.55;"></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><button type="button" class="btn-xs" onclick="window._saasDownloadBulkCsv()">⬇️ Download CSV Template</button><button type="button" class="gray btn-xs" onclick="window._saasFillBulkSample()">📋 Paste Sample Rows</button><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:#fff;border:1px solid #C8A24A;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;"><span>📂 Upload .CSV / .TXT File</span><input type="file" accept=".csv,.txt,text/csv,text/plain" style="display:none;" onchange="window._saasHandleBulkFile(this)"></label></div>`;
+  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><b>🌍 Bulk Student Template, File Upload &amp; Format Checker</b>${isDef?`<select id="sf-bulk-sys" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saasRenderBulkTplPreview(this.value)">${tplEntries.map(([k,v])=>`<option value="${k}" ${k===sys?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`:`<input type="hidden" id="sf-bulk-sys" value="${esc(sys)}"><span class="badge ok">${esc((BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS).label)}</span>`}</div><div id="sf-bulk-tpl-info" style="font-size:12px;color:#1E293B;line-height:1.55;"></div><div style="font-size:11.5px;margin-top:6px;"><b>✅ Allowed Exact Classes:</b> <span id="sf-bulk-allowed-list" style="color:#19472F;font-weight:800;">${esc(CLASSES.join(', '))}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><button type="button" class="btn-xs" onclick="window._saasDownloadBulkCsv()">⬇️ Download CSV Template</button><button type="button" class="gray btn-xs" onclick="window._saasFillBulkSample()">📋 Paste Sample Rows</button><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:#fff;border:1px solid #C8A24A;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;"><span>📂 Upload .CSV / .TXT File</span><input type="file" accept=".csv,.txt,text/csv,text/plain" style="display:none;" onchange="window._saasHandleBulkFile(this)"></label><button type="button" class="green btn-xs" onclick="window._saasRenderBulkCheckResult(window._saasValidateBulkText($('#bulk-data')?.value||''))">🔍 Check Format / File</button></div>`;
   if(ta)targetParent.insertBefore(box,ta);else targetParent.appendChild(box);
   window._saasRenderBulkTplPreview(sys);
 }
+window._saasSendClassUpgradeReq=async()=>{const picked=Array.from(document.querySelectorAll('.cu-chk:checked')).map(x=>x.value),extra=($('#cu-custom')?.value||'').split(',').map(x=>x.trim()).filter(Boolean),requested_classes=[...new Set([...picked,...extra])].join(', ');if(!requested_classes)return toast('Select or enter at least 1 class!','error');await call('POST','/saas/class-upgrade-requests',{requested_classes,note:$('#cu-note')?.value||''});toast('✅ Upgrade Request Sent to SuperAdmin!');loadClassListForAdmin();};
+window._saasPayClassUpgrade=async id=>{const trx_id=$(`#cu-trx-${id}`)?.value?.trim(),f=$(`#cu-prf-${id}`)?.files?.[0];if(!trx_id||!f)return toast('Enter Trx ID & Screenshot!','error');const proof_image=await readLogoDataUrl(f);await call('POST',`/saas/class-upgrade-requests/${id}/pay`,{trx_id,proof_image});toast('✅ Payment Submitted!');loadClassListForAdmin();};
+window._saasValidateBulkText=txt=>{
+  const sys=window._saasState?.schoolMeta?.system_type||'PK_BOARDS',kt=getActiveKeyType(),idL=getActiveIdLabel(),lookup=new Map(CLASSES.map(c=>[String(c).trim().toLowerCase(),c]));
+  const rawLines=String(txt||'').replace(/^\uFEFF/,'').split(/\r?\n/),validRows=[],errors=[];let lineNo=0;
+  for(const raw of rawLines){
+    lineNo++;const line=raw.trim();if(!line)continue;
+    const cols=[];let cur='',inQ=false;
+    for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(inQ&&line[i+1]==='"'){cur+='"';i++;}else inQ=!inQ;}else if(ch===','&&!inQ){cols.push(cur.trim());cur='';}else cur+=ch;}
+    cols.push(cur.trim());
+    if(lineNo===1&&/^(student\s*name|name)$/i.test(cols[0]))continue;
+    if(cols.length<5){errors.push({line:lineNo,raw:line.slice(0,45),msg:`Need 5+ columns (found ${cols.length})`});continue;}
+    const[sName,pName,rawCls,roll,rawKey,phone='',jd='']=cols;
+    if(!sName||!pName){errors.push({line:lineNo,raw:sName||line.slice(0,30),msg:'Student Name & Parent Name required'});continue;}
+    const matchedCls=lookup.get(String(rawCls||'').trim().toLowerCase());
+    if(!matchedCls){errors.push({line:lineNo,raw:sName,msg:`Invalid Class "${rawCls}" for ${sys}. Allowed: ${CLASSES.join(', ')}`});continue;}
+    const cleanKey=kt==='cnic'?String(rawKey||'').replace(/\s+/g,''):String(rawKey||'').trim();
+    if(kt==='cnic'&&!/^\d{13}$/.test(cleanKey)){errors.push({line:lineNo,raw:sName,msg:`Invalid ${idL} "${rawKey}" (Pakistan requires exact 13 digits)`});continue;}
+    if(kt==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanKey)){errors.push({line:lineNo,raw:sName,msg:`Invalid ${idL} "${rawKey}" (Valid email required)`});continue;}
+    if(kt==='phone'&&cleanKey.replace(/\D/g,'').length<7){errors.push({line:lineNo,raw:sName,msg:`Invalid ${idL} "${rawKey}"`});continue;}
+    if(!cleanKey){errors.push({line:lineNo,raw:sName,msg:`${idL} required`});continue;}
+    if(jd&&!/^\d{4}-\d{2}-\d{2}$/.test(jd)){errors.push({line:lineNo,raw:sName,msg:`Invalid Joining Date "${jd}" (YYYY-MM-DD)`});continue;}
+    validRows.push({name:sName,parent_name:pName,class:matchedCls,roll,cnic:cleanKey,phone,joining_date:jd||today()});
+  }
+  return{sys,validRows,errors,total:validRows.length+errors.length};
+};
+window._saasRenderBulkCheckResult=res=>{
+  let box=document.getElementById('sf-bulk-check-res');
+  if(!box){const ta=document.querySelector('#a-body textarea');if(!ta)return;box=document.createElement('div');box.id='sf-bulk-check-res';ta.parentElement.insertBefore(box,ta.nextSibling);}
+  if(!res.total){box.innerHTML='<div class="msg info">Paste lines in Notepad box or upload CSV/TXT first.</div>';return;}
+  box.innerHTML=`<div class="doc-card" style="display:block;margin:8px 0;border-color:${res.errors.length?'#dc2626':'#16a34a'};background:${res.errors.length?'#FEF2F2':'#EEF6F0'};"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><b>${res.errors.length?'⚠️ Format Errors Found':'✅ 100% Valid Format — Ready for Bulk Add!'} (${esc(res.sys)})</b><div><span class="badge ok">✅ Valid: ${res.validRows.length}</span> <span class="badge ${res.errors.length?'lock':'ok'}">❌ Errors: ${res.errors.length}</span></div></div>${res.errors.length?`<div class="table-wrap" style="max-height:170px;overflow-y:auto;margin-top:8px;"><table><tr><th>Line</th><th>Student</th><th>Error</th></tr>${res.errors.map(e=>`<tr><td><b>#${e.line}</b></td><td>${esc(e.raw)}</td><td style="color:#b91c1c;">${esc(e.msg)}</td></tr>`).join('')}</table></div>`:''}</div>`;
+};
 window._saasRenderBulkTplPreview=sys=>{
   const info=document.getElementById('sf-bulk-tpl-info');if(!info)return;
   const tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
@@ -1138,7 +1181,8 @@ window._saasHandleBulkFile=async inp=>{
   const lines=parseCsvLines(await f.text());if(!lines.length){inp.value='';return toast('No valid student rows found in file!','error');}
   const ta=document.querySelector('#a-body textarea');if(!ta)return toast('Bulk textarea not found','error');
   ta.value=lines.join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}));
-  inp.value='';toast(`✅ Loaded ${lines.length} student(s) from ${f.name}! Click Bulk Add to save.`);
+  if(window._saasRenderBulkCheckResult)window._saasRenderBulkCheckResult(window._saasValidateBulkText(ta.value));
+  inp.value='';toast(`✅ Loaded & checked ${lines.length} row(s) from ${f.name}!`);
 };
 
 function getSaasGradingList(){return Array.isArray(window.schoolData?.grading)&&window.schoolData.grading.length?window.schoolData.grading:[{min:90,max:100,grade:'A+',color:'#16a34a'},{min:80,max:89,grade:'A',color:'#10b981'},{min:70,max:79,grade:'B',color:'#3b82f6'},{min:60,max:69,grade:'C',color:'#f59e0b'},{min:50,max:59,grade:'D',color:'#f97316'},{min:0,max:49,grade:'F',color:'#dc2626'}];}
@@ -1382,6 +1426,7 @@ function enhanceSuperAdmin(){
   addM('data-sa-support','🤖 Support Chats <span class="chat-unread-pill" id="sa-support-unread-badge" style="display:none;"></span>','SaasSupportChats');
   addM('data-sa-paycfg','💳 Gateways & Country Modes','SaasPayments');
   addM('data-sa-media','🎬 Landing Media (Video/Img)','SaasMedia');
+  addM('data-sa-classes','🏫 Classes & Upgrades','SaasClasses');
   addM('data-sa-boards','📚 Boards & Default Test','SaasBoards');
   addM('data-sa-sales','💼 Sales Team & Commission','SaasSalesTeam');
   addM('data-sa-pnl','📈 Profit & Loss Ledger','SaasProfitLoss');
@@ -1429,7 +1474,7 @@ window.saTab=async function(name,el,_isAuto=false){
   pushNav(()=>window.saTab(name));
   if(name==='SaasHub'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderSuperAdminCardHub();}
   const backBarHtml=`<div class="no-print sa-pc-back" style="margin-bottom:10px;"><button type="button" class="gray btn-xs" onclick="saTab('SaasHub',document.querySelector('[data-sa-dash-tab]'))">← Back to All SuperAdmin Modules</button></div>`;
-  if(['SaasSearch','SaasOverview','SaasDataManager','SaasSupportChats','SaasPayments','SaasMedia','SaasBoards','SaasSalesTeam','SaasProfitLoss'].includes(name)){
+  if(['SaasSearch','SaasOverview','SaasDataManager','SaasSupportChats','SaasPayments','SaasMedia','SaasClasses','SaasBoards','SaasSalesTeam','SaasProfitLoss'].includes(name)){
     $$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');
     if(name==='SaasSearch')await renderSaasGlobalSearch();
     else if(name==='SaasOverview')await renderSaasOverview();
@@ -1437,6 +1482,7 @@ window.saTab=async function(name,el,_isAuto=false){
     else if(name==='SaasSupportChats')await renderSaasSupportChats();
     else if(name==='SaasPayments')await renderSaasPaymentsConfig();
     else if(name==='SaasMedia')await renderSaasMediaManager();
+    else if(name==='SaasClasses')await renderSaasClassManager();
     else if(name==='SaasBoards')await renderSaasBoardsAndDemo();
     else if(name==='SaasSalesTeam')await renderSaasSalesTeam();
     else if(name==='SaasProfitLoss')await renderSaasProfitLoss();
@@ -1822,6 +1868,52 @@ window._saDelPartnerPayMethod=async idx=>{
 window._saSaveGlobalSalesPct=async()=>{const r=await call('PUT','/saas/superadmin/sales-commission',{sales_commission_pct:$('#sa-sales-pct').value,sales_install_commission_pct:$('#sa-sales-inst-pct').value});toast(`✅ Plan: ${r.sales_commission_pct}% | Install Fee: ${r.sales_install_commission_pct}% saved!`);renderSaasSalesTeam();};
 window._saUpdateSalesPartner=async(id,body)=>{await call('PUT',`/saas/superadmin/sales-team/${id}`,body);toast('✅ Updated!');renderSaasSalesTeam();};
 window._saDelSalesPartner=(id,nm)=>confirmModal('Delete Partner',`Remove "${nm}" from Sales Team?`,async()=>{await call('DELETE',`/saas/superadmin/sales-team/${id}`);toast('Deleted');renderSaasSalesTeam();});
+async function renderSaasClassManager(){
+  const b=$('#sa-body');b.innerHTML='<div class="card">Loading Classes &amp; Upgrade Requests...</div>';
+  const d=await call('GET','/saas/superadmin/class-manager'),schools=d.schools||[],reqs=d.requests||[];
+  window._saClassMgrReqs=reqs;
+  b.innerHTML=`<div class="sa-hero-head"><div><h2>🏫 SuperAdmin Class Manager &amp; Upgrade Requests</h2><small>Assign/Remove classes for All Schools, By Country, or Selected Schools • Approve Free or Set Charges</small></div></div>
+  <div class="card">
+    <h3>➕ Create / Assign or Remove Classes</h3>
+    <div class="row theme-filter-bar">
+      <div><label>Target Scope</label><select id="sac-scope" class="custom-select" onchange="$('#sac-ctry-wrap').style.display=this.value==='country'?'block':'none';$('#sac-sch-wrap').style.display=this.value==='selected'?'block':'none';"><option value="selected">🎯 Selected Schools Only</option><option value="country">🌍 By Country / System</option><option value="all">🌐 All Active Schools</option></select></div>
+      <div id="sac-ctry-wrap" style="display:none;"><label>Country / System</label><select id="sac-sys" class="custom-select"><option value="PK_BOARDS">🇵🇰 PK Boards</option><option value="PK_OLEVELS">🎓 O-Levels</option><option value="US_K12">🇺🇸 USA K-12</option><option value="ME_INTL">🇦🇪 Middle East</option><option value="UK_GCSE">🇬🇧 UK GCSE</option><option value="IN_CBSE">🇮🇳 India CBSE</option><option value="CUSTOM">🌍 Global</option></select></div>
+      <div><label>Action</label><select id="sac-act" class="custom-select"><option value="add">➕ Unlock / Add Classes</option><option value="remove">➖ Lock / Remove Classes</option></select></div>
+    </div>
+    <div class="row theme-filter-bar">
+      <input id="sac-classes" class="custom-input" placeholder="Class names comma-separated (e.g. 11, 12 or Hifz)">
+      <input id="sac-subs" class="custom-input" placeholder="Default subjects optional (e.g. English, Maths, Physics)">
+    </div>
+    <div id="sac-sch-wrap" class="doc-card" style="display:block;max-height:175px;overflow-y:auto;background:#FAF6EC;margin-bottom:10px;">
+      <b>Select Schools:</b>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin-top:6px;">
+        ${schools.map(s=>`<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:0;cursor:pointer;"><input type="checkbox" class="sac-sch-chk" value="${s.id}"> <span><b>${esc(s.name)}</b> (${esc(s.system_type)})</span></label>`).join('')}
+      </div>
+    </div>
+    <button class="green" onclick="window._saAssignClasses()">🚀 Apply Classes Live</button>
+    <h3 style="margin-top:22px;">📩 School Upgrade Requests (${reqs.length})</h3>
+    <div class="table-wrap"><table><tr><th>School</th><th>Requested Classes</th><th>Status &amp; Payment</th><th>SuperAdmin Decision (Free / Charges)</th></tr>
+    ${reqs.map((r,i)=>`<tr>
+      <td><b>${esc(r.school_name)}</b><br><small>${esc(r.school_slug)} • ${esc(r.system_type)}</small>${r.admin_note?`<br><small>📝 ${esc(r.admin_note)}</small>`:''}</td>
+      <td><b>${esc(r.requested_classes)}</b></td>
+      <td><span class="badge ${r.status==='approved'?'ok':r.status==='rejected'?'lock':'leave'}">${esc(r.status.toUpperCase())}</span>${r.amount>0?`<br><b>${esc(r.currency)} ${r.amount}</b>`:''}${r.trx_id?`<br><small>Trx: <code>${esc(r.trx_id)}</code></small>`:''}${r.proof_image?`<br><button class="btn-xs" onclick="window._saViewProofImg(window._saClassMgrReqs[${i}].proof_image,'${esc(r.school_name)}')">🖼️</button>`:''}</td>
+      <td>${r.status==='approved'||r.status==='rejected'?`<small>${esc(r.superadmin_note||r.pricing_type||'-')}</small>`:`<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;"><input id="sac-amt-${r.id}" type="number" class="custom-input m0" style="width:90px;padding:5px;" value="${r.amount||0}" placeholder="Fee"><input id="sac-note-${r.id}" class="custom-input m0" style="width:120px;padding:5px;" value="${esc(r.superadmin_note||'')}" placeholder="Note"><button class="green btn-xs" onclick="window._saDecideClassReq(${r.id},'approve_free')">🆓 Free Unlock</button><button class="btn-xs" onclick="window._saDecideClassReq(${r.id},'quote')">💳 Set Charges</button><button class="green btn-xs" onclick="window._saDecideClassReq(${r.id},'approve_paid')">✅ Paid Approve</button><button class="red btn-xs" onclick="window._saDecideClassReq(${r.id},'reject')">✕</button></div>`}</td>
+    </tr>`).join('')||'<tr><td colspan="4">No upgrade requests yet.</td></tr>'}</table></div>
+    <h3 style="margin-top:20px;">🏫 Current Active Classes Per School (${schools.length})</h3>
+    <div class="table-wrap"><table><tr><th>School</th><th>Country / System</th><th>Unlocked Classes</th></tr>${schools.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.system_type)}</td><td><small>${esc((s.classes||[]).join(', '))}</small></td></tr>`).join('')}</table></div>
+  </div>`;
+}
+window._saAssignClasses=async()=>{
+  const scope=$('#sac-scope').value,system_type=$('#sac-sys')?.value||'',action=$('#sac-act').value,classes=$('#sac-classes').value.trim(),default_subjects=$('#sac-subs').value.trim();
+  const school_ids=Array.from(document.querySelectorAll('.sac-sch-chk:checked')).map(x=>Number(x.value));
+  const r=await call('POST','/saas/superadmin/classes/assign',{scope,system_type,school_ids,classes,default_subjects,action});
+  toast(r.message||'Updated!');renderSaasClassManager();
+};
+window._saDecideClassReq=async(id,decision)=>{
+  const amount=$(`#sac-amt-${id}`)?.value||0,note=$(`#sac-note-${id}`)?.value||'';
+  const r=await call('POST',`/saas/superadmin/class-requests/${id}/decide`,{decision,amount,note});
+  toast(r.message||'Done!');renderSaasClassManager();
+};
 async function renderSaasBoardsAndDemo(){
   const b=$('#sa-body');b.innerHTML='<div class="card">Loading...</div>';
   const d=await call('GET','/saas/superadmin/overview'),ds=d.demoStats,dr=d.demoRow;

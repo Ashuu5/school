@@ -37,13 +37,13 @@ module.exports = function registerSaasAddon(app, deps) {
   };
 
   const SYSTEM_TEMPLATES = {
-    PK_BOARDS: { country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC', login_key_type: 'cnic', attendance_mode: 'daily', weekend_days: 'Sunday', classes: ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'], exams: ['1st Term', '2nd Term', '3rd Term', 'Send-Up Exam', 'Annual Board Exam (9th-12th)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'F', color: '#991b1b' }], subjectsByClass: null },
-    PK_OLEVELS: { country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC', login_key_type: 'cnic', attendance_mode: 'subject', weekend_days: 'Saturday,Sunday', classes: ['Pre-O', 'O-Level I', 'O-Level II', 'O-Level III', 'AS Level', 'A2 Level'], exams: ['1st Term', '2nd Term', 'Mid-Term Exam', 'Send-Up Exam', 'Mock Exam', 'CAIE O/A-Level Exam', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A*', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'U', color: '#991b1b' }], subjectsByClass: { 'Pre-O': ['English', 'Mathematics', 'Urdu', 'Science', 'History', 'Geography', 'Islamiat', 'Computer'], 'O-Level I': ['English (1123)', 'Mathematics D (4024)', 'Urdu (3248)', 'Islamiat (2058)', 'Pak Studies (2059)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)'], 'O-Level II': ['English (1123)', 'Mathematics D (4024)', 'Urdu (3248)', 'Islamiat (2058)', 'Pak Studies (2059)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)', 'Economics (2281)'], 'O-Level III': ['English (1123)', 'Mathematics D (4024)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)', 'Economics (2281)'], 'AS Level': ['General Paper', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accounting', 'Business', 'Economics'], 'A2 Level': ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accounting', 'Business', 'Economics'] } },
-    US_K12: { country: 'US', currency: '$', id_label: 'Parent Email / Family ID', login_key_type: 'email', attendance_mode: 'period', weekend_days: 'Saturday,Sunday', classes: ['Pre-K', 'Kindergarten', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)], exams: ['Quarter 1', 'Quarter 2', 'Mid-Term Exam', 'Quarter 3', 'Quarter 4', 'Final Exam', 'State Assessment', 'SAT / ACT / AP Exam (Grade 9-12)', ...MONTHS.map(m => `${m} Quiz`)], grading: [{ min: 93, max: 100, grade: 'A', color: '#16a34a' }, { min: 90, max: 92, grade: 'A-', color: '#10b981' }, { min: 87, max: 89, grade: 'B+', color: '#22c55e' }, { min: 83, max: 86, grade: 'B', color: '#3b82f6' }, { min: 80, max: 82, grade: 'B-', color: '#6366f1' }, { min: 70, max: 79, grade: 'C', color: '#f59e0b' }, { min: 60, max: 69, grade: 'D', color: '#f97316' }, { min: 0, max: 59, grade: 'F', color: '#dc2626' }], subjectsByClass: c => { if (['Pre-K', 'Kindergarten'].includes(c)) return ['English Language Arts', 'Basic Math', 'Science Exploration', 'Art & Music', 'Physical Education']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 5) return ['English Language Arts', 'Mathematics', 'Science', 'Social Studies', 'Computer Science', 'Art', 'Physical Education']; if (g <= 8) return ['English Language Arts', 'Pre-Algebra / Math', 'Earth & Life Science', 'US History', 'World Geography', 'Computer Science', 'Physical Education']; return ['English', 'Algebra I / II', 'Geometry', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'US History', 'World History', 'Computer Science', 'Spanish / Elective']; } },
-    ME_INTL: { country: 'ME', currency: '$', id_label: 'Emirates ID / Iqama', login_key_type: 'national_id', attendance_mode: 'daily', weekend_days: 'Friday,Saturday', classes: ['KG 1', 'KG 2', ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)], exams: ['Term 1 Exam', 'Term 2 Exam', 'Term 3 Exam', 'Mid-Term Assessment', 'Ministry Final Exam (Grade 1-12)', 'EmSAT National Exam (Grade 11-12)', ...MONTHS.map(m => `${m} Assessment`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }], subjectsByClass: c => { if (['KG 1', 'KG 2'].includes(c)) return ['English', 'Arabic', 'Mathematics', 'Science', 'Islamic Studies', 'Art & Play']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 8) return ['English', 'Arabic', 'Islamic Education', 'Mathematics', 'Science', 'Social Studies', 'Moral Education', 'ICT']; return ['English', 'Arabic', 'Islamic Education', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Business Studies', 'Economics']; } },
-    UK_GCSE: { country: 'UK', currency: '£', id_label: 'Parent Phone / UPN', login_key_type: 'phone', attendance_mode: 'period', weekend_days: 'Saturday,Sunday', classes: ['Reception', ...Array.from({ length: 13 }, (_, i) => `Year ${i + 1}`)], exams: ['Autumn Term', 'Spring Term', 'Summer Term', 'Half-Term Assessment', 'Mock Exam', 'SATs / GCSE (Year 10-11)', 'A-Level Exam (Year 12-13)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: '9 (A*)', color: '#16a34a' }, { min: 80, max: 89, grade: '8 (A*)', color: '#10b981' }, { min: 70, max: 79, grade: '7 (A)', color: '#3b82f6' }, { min: 60, max: 69, grade: '6 (B)', color: '#6366f1' }, { min: 50, max: 59, grade: '5 (C+)', color: '#f59e0b' }, { min: 40, max: 49, grade: '4 (C)', color: '#f97316' }, { min: 0, max: 39, grade: 'U', color: '#dc2626' }], subjectsByClass: c => { const y = parseInt(String(c).replace(/\D/g, ''), 10) || 0; if (y <= 6) return ['English', 'Mathematics', 'Science', 'Computing', 'History', 'Geography', 'Art & Design', 'PE']; return ['English Literature', 'English Language', 'Mathematics', 'Biology', 'Chemistry', 'Physics', 'Computer Science', 'History', 'Geography', 'French / Spanish', 'Business']; } },
-    IN_CBSE: { country: 'IN', currency: '₹', id_label: 'Parent Phone / Aadhaar', login_key_type: 'phone', attendance_mode: 'daily', weekend_days: 'Sunday', classes: ['Nursery', 'LKG', 'UKG', ...Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`)], exams: ['Periodic Test 1', 'Half-Yearly Exam', 'Periodic Test 2', 'Annual Exam', 'Pre-Board 1', 'Pre-Board 2', 'CBSE Board Exam (Class 10 & 12)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 91, max: 100, grade: 'A1', color: '#16a34a' }, { min: 81, max: 90, grade: 'A2', color: '#10b981' }, { min: 71, max: 80, grade: 'B1', color: '#3b82f6' }, { min: 61, max: 70, grade: 'B2', color: '#6366f1' }, { min: 51, max: 60, grade: 'C1', color: '#f59e0b' }, { min: 41, max: 50, grade: 'C2', color: '#f97316' }, { min: 33, max: 40, grade: 'D', color: '#dc2626' }, { min: 0, max: 32, grade: 'E', color: '#991b1b' }], subjectsByClass: c => { if (['Nursery', 'LKG', 'UKG'].includes(c)) return ['English', 'Hindi', 'Maths', 'Rhymes & Drawing']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 5) return ['English', 'Hindi', 'Mathematics', 'EVS', 'Computer', 'GK']; if (g <= 10) return ['English', 'Hindi', 'Mathematics', 'Science', 'Social Science', 'Computer Applications', 'Sanskrit']; return ['English', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accountancy', 'Business Studies', 'Economics']; } },
-    CUSTOM: { country: 'INTL', currency: '$', id_label: 'Parent Family ID', login_key_type: 'family_id', attendance_mode: 'daily', weekend_days: 'Saturday,Sunday', classes: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12'], exams: ['Term 1', 'Term 2', 'Mid-Term', 'Final Exam', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }], subjectsByClass: () => ['English', 'Mathematics', 'Science', 'Social Studies', 'Computer'] }
+    PK_BOARDS: { country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC', login_key_type: 'cnic', attendance_mode: 'daily', weekend_days: 'Sunday', classes: ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], exams: ['1st Term', '2nd Term', '3rd Term', 'Send-Up Exam', 'Annual Board Exam (9th-10th)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'F', color: '#991b1b' }], subjectsByClass: null },
+    PK_OLEVELS: { country: 'PK', currency: 'Rs.', id_label: 'Parent CNIC', login_key_type: 'cnic', attendance_mode: 'subject', weekend_days: 'Saturday,Sunday', classes: ['Pre-O', 'O-Level I', 'O-Level II', 'O-Level III'], exams: ['1st Term', '2nd Term', 'Mid-Term Exam', 'Send-Up Exam', 'Mock Exam', 'CAIE O-Level Exam', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A*', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 40, max: 49, grade: 'E', color: '#dc2626' }, { min: 0, max: 39, grade: 'U', color: '#991b1b' }], subjectsByClass: { 'Pre-O': ['English', 'Mathematics', 'Urdu', 'Science', 'History', 'Geography', 'Islamiat', 'Computer'], 'O-Level I': ['English (1123)', 'Mathematics D (4024)', 'Urdu (3248)', 'Islamiat (2058)', 'Pak Studies (2059)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)'], 'O-Level II': ['English (1123)', 'Mathematics D (4024)', 'Urdu (3248)', 'Islamiat (2058)', 'Pak Studies (2059)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)', 'Economics (2281)'], 'O-Level III': ['English (1123)', 'Mathematics D (4024)', 'Physics (5054)', 'Chemistry (5070)', 'Biology (5090)', 'Computer Science (2210)', 'Accounting (7707)', 'Business Studies (7115)', 'Economics (2281)'], 'AS Level': ['General Paper', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accounting', 'Business', 'Economics'], 'A2 Level': ['Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accounting', 'Business', 'Economics'] } },
+    US_K12: { country: 'US', currency: '$', id_label: 'Parent Email / Family ID', login_key_type: 'email', attendance_mode: 'period', weekend_days: 'Saturday,Sunday', classes: ['Pre-K', 'Kindergarten', ...Array.from({ length: 10 }, (_, i) => `Grade ${i + 1}`)], exams: ['Quarter 1', 'Quarter 2', 'Mid-Term Exam', 'Quarter 3', 'Quarter 4', 'Final Exam', 'State Assessment', ...MONTHS.map(m => `${m} Quiz`)], grading: [{ min: 93, max: 100, grade: 'A', color: '#16a34a' }, { min: 90, max: 92, grade: 'A-', color: '#10b981' }, { min: 87, max: 89, grade: 'B+', color: '#22c55e' }, { min: 83, max: 86, grade: 'B', color: '#3b82f6' }, { min: 80, max: 82, grade: 'B-', color: '#6366f1' }, { min: 70, max: 79, grade: 'C', color: '#f59e0b' }, { min: 60, max: 69, grade: 'D', color: '#f97316' }, { min: 0, max: 59, grade: 'F', color: '#dc2626' }], subjectsByClass: c => { if (['Pre-K', 'Kindergarten'].includes(c)) return ['English Language Arts', 'Basic Math', 'Science Exploration', 'Art & Music', 'Physical Education']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 5) return ['English Language Arts', 'Mathematics', 'Science', 'Social Studies', 'Computer Science', 'Art', 'Physical Education']; if (g <= 8) return ['English Language Arts', 'Pre-Algebra / Math', 'Earth & Life Science', 'US History', 'World Geography', 'Computer Science', 'Physical Education']; return ['English', 'Algebra I / II', 'Geometry', 'Calculus', 'Biology', 'Chemistry', 'Physics', 'US History', 'World History', 'Computer Science', 'Spanish / Elective']; } },
+    ME_INTL: { country: 'ME', currency: '$', id_label: 'Emirates ID / Iqama', login_key_type: 'national_id', attendance_mode: 'daily', weekend_days: 'Friday,Saturday', classes: ['KG 1', 'KG 2', ...Array.from({ length: 10 }, (_, i) => `Grade ${i + 1}`)], exams: ['Term 1 Exam', 'Term 2 Exam', 'Term 3 Exam', 'Mid-Term Assessment', 'Ministry Final Exam (Grade 1-10)', ...MONTHS.map(m => `${m} Assessment`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }], subjectsByClass: c => { if (['KG 1', 'KG 2'].includes(c)) return ['English', 'Arabic', 'Mathematics', 'Science', 'Islamic Studies', 'Art & Play']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 8) return ['English', 'Arabic', 'Islamic Education', 'Mathematics', 'Science', 'Social Studies', 'Moral Education', 'ICT']; return ['English', 'Arabic', 'Islamic Education', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Business Studies', 'Economics']; } },
+    UK_GCSE: { country: 'UK', currency: '£', id_label: 'Parent Phone / UPN', login_key_type: 'phone', attendance_mode: 'period', weekend_days: 'Saturday,Sunday', classes: ['Reception', ...Array.from({ length: 10 }, (_, i) => `Year ${i + 1}`)], exams: ['Autumn Term', 'Spring Term', 'Summer Term', 'Half-Term Assessment', 'Mock Exam', 'SATs / GCSE (Year 10)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: '9 (A*)', color: '#16a34a' }, { min: 80, max: 89, grade: '8 (A*)', color: '#10b981' }, { min: 70, max: 79, grade: '7 (A)', color: '#3b82f6' }, { min: 60, max: 69, grade: '6 (B)', color: '#6366f1' }, { min: 50, max: 59, grade: '5 (C+)', color: '#f59e0b' }, { min: 40, max: 49, grade: '4 (C)', color: '#f97316' }, { min: 0, max: 39, grade: 'U', color: '#dc2626' }], subjectsByClass: c => { const y = parseInt(String(c).replace(/\D/g, ''), 10) || 0; if (y <= 6) return ['English', 'Mathematics', 'Science', 'Computing', 'History', 'Geography', 'Art & Design', 'PE']; return ['English Literature', 'English Language', 'Mathematics', 'Biology', 'Chemistry', 'Physics', 'Computer Science', 'History', 'Geography', 'French / Spanish', 'Business']; } },
+    IN_CBSE: { country: 'IN', currency: '₹', id_label: 'Parent Phone / Aadhaar', login_key_type: 'phone', attendance_mode: 'daily', weekend_days: 'Sunday', classes: ['Nursery', 'LKG', 'UKG', ...Array.from({ length: 10 }, (_, i) => `Class ${i + 1}`)], exams: ['Periodic Test 1', 'Half-Yearly Exam', 'Periodic Test 2', 'Annual Exam', 'Pre-Board', 'CBSE Board Exam (Class 10)', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 91, max: 100, grade: 'A1', color: '#16a34a' }, { min: 81, max: 90, grade: 'A2', color: '#10b981' }, { min: 71, max: 80, grade: 'B1', color: '#3b82f6' }, { min: 61, max: 70, grade: 'B2', color: '#6366f1' }, { min: 51, max: 60, grade: 'C1', color: '#f59e0b' }, { min: 41, max: 50, grade: 'C2', color: '#f97316' }, { min: 33, max: 40, grade: 'D', color: '#dc2626' }, { min: 0, max: 32, grade: 'E', color: '#991b1b' }], subjectsByClass: c => { if (['Nursery', 'LKG', 'UKG'].includes(c)) return ['English', 'Hindi', 'Maths', 'Rhymes & Drawing']; const g = parseInt(String(c).replace(/\D/g, ''), 10) || 1; if (g <= 5) return ['English', 'Hindi', 'Mathematics', 'EVS', 'Computer', 'GK']; if (g <= 10) return ['English', 'Hindi', 'Mathematics', 'Science', 'Social Science', 'Computer Applications', 'Sanskrit']; return ['English', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Computer Science', 'Accountancy', 'Business Studies', 'Economics']; } },
+    CUSTOM: { country: 'INTL', currency: '$', id_label: 'Parent Family ID', login_key_type: 'family_id', attendance_mode: 'daily', weekend_days: 'Saturday,Sunday', classes: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'], exams: ['Term 1', 'Term 2', 'Mid-Term', 'Final Exam', ...MONTHS.map(m => `${m} Test`)], grading: [{ min: 90, max: 100, grade: 'A+', color: '#16a34a' }, { min: 80, max: 89, grade: 'A', color: '#10b981' }, { min: 70, max: 79, grade: 'B', color: '#3b82f6' }, { min: 60, max: 69, grade: 'C', color: '#f59e0b' }, { min: 50, max: 59, grade: 'D', color: '#f97316' }, { min: 0, max: 49, grade: 'F', color: '#dc2626' }], subjectsByClass: () => ['English', 'Mathematics', 'Science', 'Social Studies', 'Computer'] }
   };
 
   function cycleMonths(c) { return c === '5years' ? 60 : (c === 'yearly' ? 12 : (c === '6months' ? 6 : 1)); }
@@ -80,7 +80,8 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS saas_leads(id INTEGER PRIMARY KEY AUTOINCREMENT, lead_type TEXT, name TEXT, school_name TEXT, school_slug TEXT, whatsapp TEXT, country TEXT, system_type TEXT, email TEXT, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_sales_team(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, name TEXT, whatsapp TEXT, email TEXT, country TEXT, commission_pct REAL DEFAULT 20, status TEXT DEFAULT 'pending', note TEXT, created_at TEXT, approved_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_sales_withdrawals(id INTEGER PRIMARY KEY AUTOINCREMENT, partner_id INTEGER, partner_code TEXT, partner_name TEXT, currency TEXT, amount REAL, payout_method TEXT, payout_account TEXT, status TEXT DEFAULT 'pending', trx_id TEXT DEFAULT '', proof_image TEXT DEFAULT '', admin_note TEXT DEFAULT '', created_at TEXT, reviewed_at TEXT)`,
-      `CREATE TABLE IF NOT EXISTS saas_super_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, category TEXT, currency TEXT DEFAULT '$', amount REAL, date TEXT, note TEXT, created_at TEXT)`
+      `CREATE TABLE IF NOT EXISTS saas_super_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, category TEXT, currency TEXT DEFAULT '$', amount REAL, date TEXT, note TEXT, created_at TEXT)`,
+      `CREATE TABLE IF NOT EXISTS saas_class_requests(id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, school_name TEXT, school_slug TEXT, system_type TEXT, currency TEXT, requested_classes TEXT, admin_note TEXT, pricing_type TEXT DEFAULT 'pending', amount REAL DEFAULT 0, pay_method TEXT DEFAULT '', trx_id TEXT DEFAULT '', proof_image TEXT DEFAULT '', superadmin_note TEXT DEFAULT '', status TEXT DEFAULT 'pending', created_at TEXT, reviewed_at TEXT)`
     ], 'write');
     for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN over_limit_spotted INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN over_limit_count INTEGER DEFAULT 0`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`, `ALTER TABLE pending_signups ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE super_schools ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE school_payments ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN commission_pct REAL DEFAULT 20`, `ALTER TABLE saas_sales_team ADD COLUMN note TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_method TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_account TEXT DEFAULT ''`, `ALTER TABLE saas_push_subs ADD COLUMN last_icon TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_hash TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_enc TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_methods TEXT DEFAULT '[]'`, `ALTER TABLE saas_sales_team ADD COLUMN install_commission_pct REAL`, `ALTER TABLE pending_signups ADD COLUMN setup_fee REAL DEFAULT 0`, `ALTER TABLE school_payments ADD COLUMN install_fee REAL DEFAULT 0`, `ALTER TABLE super_schools ADD COLUMN tier_id TEXT DEFAULT ''`]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
@@ -124,43 +125,84 @@ module.exports = function registerSaasAddon(app, deps) {
     next();
   });
 
-  app.use('/api/students', async (req, res, next) => {
-    try {
-      if (req.method === 'POST' || req.method === 'PUT') {
-        const sc = await resolveSchool(req);
-        if (sc) {
-          const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
-          const meta = (await sdb.execute('SELECT login_key_type FROM school ORDER BY id ASC LIMIT 1')).rows[0];
-          const b = req.body || {};
-          const arr = Array.isArray(b) ? b : Array.isArray(b.items) ? b.items : Array.isArray(b.students) ? b.students : Array.isArray(b.rows) ? b.rows : null;
-          if (req.method === 'POST' && (arr || b.name !== undefined)) {
-            const maxSt = Number(sc.max_students) || 0;
-            if (maxSt > 0) {
-              const curCnt = Number((await sdb.execute('SELECT COUNT(*) c FROM students')).rows[0]?.c || 0);
-              const addCnt = arr ? arr.length : 1;
-              if (curCnt > maxSt) await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=1, over_limit_count=? WHERE id=?', args: [curCnt, sc.id] }).catch(() => {});
-              if (curCnt + addCnt > maxSt) {
-                await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=1, over_limit_count=? WHERE id=?', args: [Math.max(curCnt, curCnt + addCnt), sc.id] }).catch(() => {});
-                return res.status(403).json({ error: `Student limit reached (${curCnt}/${maxSt} students allowed in your plan). Upgrade plan in App & Billing!` });
-              }
-            }
-          }
-          if ((meta?.login_key_type || 'cnic') === 'cnic') {
-            if (arr) {
-              for (const row of arr) {
-                const c = String(row?.cnic || '').trim();
-                if (!/^\d{13}$/.test(c)) return res.status(400).json({ error: `Invalid CNIC for "${row?.name || 'student'}": Pakistan CNIC must be exactly 13 digits.` });
-              }
-            } else if ((req.method === 'POST' && b.name !== undefined) || b.cnic !== undefined) {
-              const c = String(b.cnic || '').trim();
-              if (!/^\d{13}$/.test(c)) return res.status(400).json({ error: 'Pakistan Parent CNIC must be exactly 13 digits (numbers only).' });
-            }
-          }
+  async function getAllowedClassesForSchool(db, sc) {
+    await ensureSchoolSaasMeta(db);
+    const meta = (await db.execute('SELECT system_type, login_key_type, id_label FROM school ORDER BY id ASC LIMIT 1')).rows[0] || {};
+    const sys = meta.system_type || sc?.system_type || 'PK_BOARDS';
+    const tpl = SYSTEM_TEMPLATES[sys] || SYSTEM_TEMPLATES.PK_BOARDS;
+    const base = tpl.classes || [];
+    const csRows = (await db.execute("SELECT class, subject FROM custom_subjects WHERE class IN ('__CLASS__','__DEL_CLASS__')")).rows;
+    const delSet = new Set(csRows.filter(r => r.class === '__DEL_CLASS__').map(r => String(r.subject).trim().toLowerCase()));
+    const cust = csRows.filter(r => r.class === '__CLASS__').map(r => String(r.subject).trim()).filter(Boolean);
+    const allowed = [], lookup = new Map();
+    for (const c of [...base.filter(x => !delSet.has(String(x).trim().toLowerCase())), ...cust]) {
+      const clean = String(c).trim(), low = clean.toLowerCase();
+      if (clean && !lookup.has(low)) { lookup.set(low, clean); allowed.push(clean); }
+    }
+    return { sys, keyType: meta.login_key_type || tpl.login_key_type || 'cnic', idLabel: meta.id_label || tpl.id_label || 'Parent ID', allowed, lookup };
+  }
+
+  async function applyClassesToSchoolDb(sc, classNames, action = 'add', defaultSubjects = []) {
+    const sdb = await getSchoolClient(sc);
+    await ensureSchoolSaasMeta(sdb);
+    const cleanNames = [...new Set((Array.isArray(classNames) ? classNames : String(classNames || '').split(',')).map(x => String(x).trim()).filter(Boolean))];
+    if (!cleanNames.length) return 0;
+    const { sys } = await getAllowedClassesForSchool(sdb, sc);
+    const tpl = SYSTEM_TEMPLATES[sys] || SYSTEM_TEMPLATES.PK_BOARDS;
+    const subsClean = (Array.isArray(defaultSubjects) ? defaultSubjects : String(defaultSubjects || '').split(',')).map(x => String(x).trim()).filter(Boolean);
+    for (const cn of cleanNames) {
+      if (action === 'remove') {
+        await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
+        if ((tpl.classes || []).some(b => b.toLowerCase() === cn.toLowerCase())) {
+          const exDel = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
+          if (!exDel.rows.length) await sdb.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__DEL_CLASS__',?)", args: [cn] });
+        }
+      } else {
+        await sdb.execute({ sql: "DELETE FROM custom_subjects WHERE class='__DEL_CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
+        const inBase = (tpl.classes || []).some(b => b.toLowerCase() === cn.toLowerCase());
+        const ex = await sdb.execute({ sql: "SELECT id FROM custom_subjects WHERE class='__CLASS__' AND LOWER(subject)=LOWER(?)", args: [cn] });
+        if (!inBase && !ex.rows.length) await sdb.execute({ sql: "INSERT INTO custom_subjects(class,subject) VALUES('__CLASS__',?)", args: [cn] });
+        for (const sb of subsClean) {
+          const exSub = await sdb.execute({ sql: 'SELECT id FROM custom_subjects WHERE class=? AND LOWER(subject)=LOWER(?)', args: [cn, sb] });
+          if (!exSub.rows.length) await sdb.execute({ sql: 'INSERT INTO custom_subjects(class,subject) VALUES(?,?)', args: [cn, sb] });
         }
       }
-    } catch (e) {}
-    next();
-  });
+    }
+    return cleanNames.length;
+  }
+
+  app.locals.validateStudentPayload = async (req, rawRows, isUpdate = false) => {
+    const sc = req.school || await resolveSchool(req);
+    const sdb = req.db || (sc ? await getSchoolClient(sc) : null);
+    if (!sdb || !sc) return { ok: false, status: 404, error: 'School not found' };
+    const rows = Array.isArray(rawRows) ? rawRows.map(r => ({ ...r })) : [];
+    if (!rows.length) return { ok: false, status: 400, error: 'No student data' };
+    if (!isUpdate) {
+      const maxSt = Number(sc.max_students) || 0;
+      if (maxSt > 0) {
+        const curCnt = Number((await sdb.execute('SELECT COUNT(*) c FROM students')).rows[0]?.c || 0);
+        if (curCnt > maxSt) await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=1, over_limit_count=? WHERE id=?', args: [curCnt, sc.id] }).catch(() => {});
+        if (curCnt + rows.length > maxSt) {
+          await masterDb.execute({ sql: 'UPDATE super_schools SET over_limit_spotted=1, over_limit_count=? WHERE id=?', args: [Math.max(curCnt, curCnt + rows.length), sc.id] }).catch(() => {});
+          return { ok: false, status: 403, error: `Student limit reached (${curCnt}/${maxSt} students allowed in your plan). Upgrade plan in App & Billing!` };
+        }
+      }
+    }
+    const { sys, keyType, idLabel, allowed, lookup } = await getAllowedClassesForSchool(sdb, sc);
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      if (!String(row.name || '').trim()) return { ok: false, status: 400, error: `Row ${i + 1}: Student Name is required.` };
+      const rawCls = String(row.class || '').trim(), canonical = lookup.get(rawCls.toLowerCase());
+      if (!canonical) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): Class "${rawCls}" is not allowed for ${sys}. Exact allowed classes: ${allowed.join(', ')}. (Upgrade classes in Manage Classes)` };
+      row.class = canonical;
+      const keyVal = String(row.cnic || '').trim();
+      if (keyType === 'cnic' && !/^\d{13}$/.test(keyVal)) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): Pakistan ${idLabel} must be exactly 13 digits (numbers only).` };
+      if (keyType === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(keyVal)) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): Valid ${idLabel} (email) required.` };
+      if (keyType === 'phone' && keyVal.replace(/\D/g, '').length < 7) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): Valid ${idLabel} required.` };
+      if (!keyVal) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): ${idLabel} is required.` };
+    }
+    return { ok: true, rows };
+  };
 
   const schoolMetaReady = new WeakSet();
   async function ensureSchoolSaasMeta(db) {
@@ -247,7 +289,7 @@ module.exports = function registerSaasAddon(app, deps) {
     await db.execute("DELETE FROM custom_subjects WHERE class IN ('__CLASS__','__DEL_CLASS__')").catch(() => {});
     await db.execute("DELETE FROM deleted_default_subjects").catch(() => {});
     await db.execute("DELETE FROM renamed_default_subjects").catch(() => {});
-    const PK_DEFAULTS = ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+    const PK_DEFAULTS = ['Playgroup', 'Nursery', 'Prep', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
     if (systemKey === 'PK_BOARDS') await db.execute(`DELETE FROM custom_subjects WHERE class NOT IN (${PK_DEFAULTS.map(() => '?').join(',')})`, PK_DEFAULTS).catch(() => {});
     else {
       await db.execute(`DELETE FROM custom_subjects WHERE class NOT IN (${tpl.classes.map(() => '?').join(',')})`, tpl.classes).catch(() => {});
@@ -352,7 +394,7 @@ module.exports = function registerSaasAddon(app, deps) {
   const DEMO_COUNTRY_PACKS = {
     PK_BOARDS: { schoolName: 'Lahore Grammar Demo Academy', admin: 'Principal Tariq Mahmood', fee: '4500', exam: '1st Term', pSub: null, teachers: [['Ayesha Khan', 'teacher', '03001234567'], ['Usman Siddiqui', 'usman', '03214567890']], students: [['Zain Ali', '5', '101', '3520112345671', 'Tariq Ali', '03009876543', 1], ['Sara Ali (Sister)', '3', '105', '3520112345671', 'Tariq Ali', '03009876543', 1], ['Hira Fatima', '5', '102', '3520112345672', 'Salman Raza', '03011122334', 0], ['Bilal Ahmed', '9', '201', '3520112345673', 'Nadeem Ahmed', '03331112233', 1]], marks: { English: { gained: 92, total: 100 }, Urdu: { gained: 85, total: 100 }, Maths: { gained: 96, total: 100 }, Science: { gained: 88, total: 100 } }, diarySub: 'English', diaryTxt: 'Read Chapter 3 & complete exercise A in neat notebook.' },
     PK_OLEVELS: { schoolName: 'Beaconhouse Cambridge Demo', admin: 'Dean Kamran Qureshi', fee: '12500', exam: 'Mid-Term Exam', pSub: 'Subject: Mathematics D (4024)', teachers: [['Sarah Mansoor', 'teacher', '03005551122'], ['Omer Farooq', 'omer', '03215553344']], students: [['Rayyan Sheikh', 'O-Level I', '201', 'FAM-PK-101', 'Imran Sheikh', '03005559988', 1], ['Zoya Sheikh (Sister)', 'O-Level II', '304', 'FAM-PK-101', 'Imran Sheikh', '03005559988', 1], ['Amina Raza', 'O-Level I', '202', 'FAM-PK-102', 'Hassan Raza', '03334445566', 0]], marks: { 'English (1123)': { gained: 89, total: 100 }, 'Mathematics D (4024)': { gained: 94, total: 100 }, 'Physics (5054)': { gained: 91, total: 100 }, 'Chemistry (5070)': { gained: 86, total: 100 } }, diarySub: 'Physics (5054)', diaryTxt: 'Solve Past Paper 2 (Kinematics Q1–Q4).' },
-    UK_GCSE: { schoolName: 'Oxfordshire Crown Grammar Demo', admin: 'Headteacher Arthur Pendelton', fee: '350', exam: 'Autumn Term', pSub: 'Period 1', teachers: [['Eleanor Wright', 'teacher', '+447700900111'], ['Oliver Harrison', 'oliver', '+447700900222']], students: [['Oliver Bennett', 'Year 7', '101', '07700900101', 'Margaret Bennett', '+447700900101', 1], ['Charlotte Bennett (Sister)', 'Year 10', '204', '07700900101', 'Margaret Bennett', '+447700900101', 1], ['Harry Thompson', 'Year 7', '102', '07700900102', 'George Thompson', '+447700900102', 0], ['Amelia Clarke', 'Year 11', '301', '07700900103', 'Edward Clarke', '+447700900103', 1]], marks: { 'English Literature': { gained: 88, total: 100 }, Mathematics: { gained: 93, total: 100 }, Physics: { gained: 85, total: 100 }, History: { gained: 90, total: 100 } }, diarySub: 'English Literature', diaryTxt: 'Write a 400-word analysis of Macbeth Act 2, Scene 1.' },
+    UK_GCSE: { schoolName: 'Oxfordshire Crown Grammar Demo', admin: 'Headteacher Arthur Pendelton', fee: '350', exam: 'Autumn Term', pSub: 'Period 1', teachers: [['Eleanor Wright', 'teacher', '+447700900111'], ['Oliver Harrison', 'oliver', '+447700900222']], students: [['Oliver Bennett', 'Year 7', '101', '07700900101', 'Margaret Bennett', '+447700900101', 1], ['Charlotte Bennett (Sister)', 'Year 10', '204', '07700900101', 'Margaret Bennett', '+447700900101', 1], ['Harry Thompson', 'Year 7', '102', '07700900102', 'George Thompson', '+447700900102', 0], ['Amelia Clarke', 'Year 9', '301', '07700900103', 'Edward Clarke', '+447700900103', 1]], marks: { 'English Literature': { gained: 88, total: 100 }, Mathematics: { gained: 93, total: 100 }, Physics: { gained: 85, total: 100 }, History: { gained: 90, total: 100 } }, diarySub: 'English Literature', diaryTxt: 'Write a 400-word analysis of Macbeth Act 2, Scene 1.' },
     US_K12: { schoolName: 'Oakridge Charter K-12 Demo', admin: 'Principal Robert Miller', fee: '420', exam: 'Quarter 1', pSub: 'Period 1', teachers: [['Madison Reed', 'teacher', '+15552345678'], ['Ethan Brooks', 'ethan', '+15552349999']], students: [['Liam Carter', 'Grade 5', '101', 'carter.family@demo.edu', 'Daniel Carter', '+15551112233', 1], ['Sophia Carter (Sister)', 'Grade 8', '203', 'carter.family@demo.edu', 'Daniel Carter', '+15551112233', 1], ['Noah Reynolds', 'Grade 5', '102', 'reynolds@demo.edu', 'Jennifer Reynolds', '+15554445566', 0], ['Emma Mitchell', 'Grade 10', '401', 'mitchell@demo.edu', 'David Mitchell', '+15557778899', 1]], marks: { 'English Language Arts': { gained: 94, total: 100 }, Mathematics: { gained: 91, total: 100 }, Science: { gained: 89, total: 100 }, 'US History': { gained: 95, total: 100 } }, diarySub: 'Mathematics', diaryTxt: 'Complete Algebra worksheet #14 (linear equations).' },
     ME_INTL: { schoolName: 'Al Noor Emirates International Demo', admin: 'Director Khalid Al Mansoor', fee: '1450', exam: 'Term 1 Exam', pSub: null, teachers: [['Fatima Al Zaabi', 'teacher', '+971501234567'], ['Tariq Al Hashimi', 'tariq', '+971507654321']], students: [['Omar Al Mansoor', 'Grade 5', '101', '784-1990-1234567-1', 'Rashid Al Mansoor', '+971509876543', 1], ['Mariam Al Mansoor (Sister)', 'Grade 8', '205', '784-1990-1234567-1', 'Rashid Al Mansoor', '+971509876543', 1], ['Zayd Al Qasimi', 'Grade 5', '102', '784-1992-7654321-2', 'Nasser Al Qasimi', '+971551112233', 0]], marks: { English: { gained: 91, total: 100 }, Arabic: { gained: 95, total: 100 }, Mathematics: { gained: 89, total: 100 }, Science: { gained: 92, total: 100 } }, diarySub: 'Arabic', diaryTxt: 'Practice reading Lesson 4 and complete grammar exercises.' },
     IN_CBSE: { schoolName: 'Delhi Public Heritage Demo', admin: 'Principal Rajeshwar Nair', fee: '3500', exam: 'Half-Yearly Exam', pSub: null, teachers: [['Priya Iyer', 'teacher', '9876543210'], ['Vikram Kulkarni', 'vikram', '9811223344']], students: [['Aarav Sharma', 'Class 6', '101', '9876543210', 'Rajesh Sharma', '9876543210', 1], ['Ananya Sharma (Sister)', 'Class 10', '204', '9876543210', 'Rajesh Sharma', '9876543210', 1], ['Vihaan Patel', 'Class 6', '102', '9822334455', 'Suresh Patel', '9822334455', 0]], marks: { English: { gained: 90, total: 100 }, Hindi: { gained: 88, total: 100 }, Mathematics: { gained: 96, total: 100 }, Science: { gained: 93, total: 100 } }, diarySub: 'Mathematics', diaryTxt: 'Solve NCERT Chapter 5 Exercise 5.2 (Q1 to Q6).' },
@@ -947,6 +989,7 @@ res.setHeader('Cache-Control', 'no-store');
             (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status),'') FROM saas_sales_withdrawals) sw,
             (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM saas_media) md,
             (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM saas_super_ledger) lg,
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status),'') FROM saas_class_requests) cr,
             (SELECT LENGTH(COALESCE(value,'')) FROM saas_config WHERE key='main') cf`).catch(() => ({ rows: [{}] }))
         ]);
         const latest = Number(uRows.rows[0]?.m || 0), latestSignupId = Number(pend1.rows[0]?.m || 0), latestRenewalId = Number(pend2.rows[0]?.m || 0);
@@ -955,7 +998,7 @@ res.setHeader('Cache-Control', 'no-store');
         if (latestSignupId) { const ps = (await masterDb.execute({ sql: 'SELECT name, billing_cycle, currency, amount FROM pending_signups WHERE id=?', args: [latestSignupId] })).rows[0]; if (ps) latestSignupText = `${ps.name} (${ps.billing_cycle} • ${ps.currency} ${ps.amount})`; }
         if (latestRenewalId) { const pr = (await masterDb.execute({ sql: 'SELECT school_name, billing_cycle, currency, amount FROM payment_requests WHERE id=?', args: [latestRenewalId] })).rows[0]; if (pr) latestRenewalText = `${pr.school_name} (${pr.billing_cycle} • ${pr.currency} ${pr.amount})`; }
         const p1 = Number(pend1.rows[0]?.c || 0), p2 = Number(pend2.rows[0]?.c || 0), sr = sigRows.rows[0] || {};
-        const sa_sig = `${p1}:${latestSignupId}|${p2}:${latestRenewalId}|${sr.sc || ''}|${sr.py || ''}|${sr.st || ''}|${sr.sw || ''}|${sr.md || ''}|${sr.lg || ''}|${sr.cf || ''}`;
+        const sa_sig = `${p1}:${latestSignupId}|${p2}:${latestRenewalId}|${sr.sc || ''}|${sr.py || ''}|${sr.st || ''}|${sr.sw || ''}|${sr.md || ''}|${sr.lg || ''}|${sr.cr || ''}|${sr.cf || ''}`;
         return res.json({ unreadSupport: Number(uRows.rows[0]?.c || 0), latestSupportId: latest, latestMsg, pendingSignupsCount: p1, pendingRenewalsCount: p2, pendingApprovals: p1 + p2, latestSignupId, latestSignupText, latestRenewalId, latestRenewalText, sa_sig });
       }
       await ensureSchoolSaasMeta(req.db);
@@ -2174,5 +2217,119 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
       res.json({ ok: 1 });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
+  app.get('/api/saas/class-upgrade-requests', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const [{ sys, allowed }, reqs] = await Promise.all([
+        getAllowedClassesForSchool(req.db, req.school),
+        masterDb.execute({ sql: 'SELECT * FROM saas_class_requests WHERE school_id=? ORDER BY id DESC LIMIT 30', args: [req.sess.school_id] })
+      ]);
+      res.json({ system_type: sys, allowed_classes: allowed, requests: reqs.rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/class-upgrade-requests', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const classes = [...new Set(String(req.body?.requested_classes || '').split(',').map(x => x.trim()).filter(Boolean))];
+      if (!classes.length) return res.status(400).json({ error: 'Select or enter at least 1 class to request!' });
+      const sc = req.school, now = new Date().toISOString();
+      await masterDb.execute({
+        sql: `INSERT INTO saas_class_requests(school_id,school_name,school_slug,system_type,currency,requested_classes,admin_note,status,created_at) VALUES(?,?,?,?,?,?,?,'pending',?)`,
+        args: [sc.id, sc.name, sc.slug, sc.system_type || 'PK_BOARDS', sc.currency || 'Rs.', classes.join(', '), String(req.body?.note || '').trim(), now]
+      });
+      if (sendOwnerEmail) sendOwnerEmail(`🏫 Class Upgrade Request: ${sc.name}`, `<p>School: <b>${sc.name}</b> (${sc.slug})<br>Requested Classes: <b>${classes.join(', ')}</b><br>Note: ${req.body?.note || '-'}</p>`).catch(() => {});
+      sendWebPushToTargets("role='SuperAdmin'", [], `🏫 Class Upgrade: ${sc.name}`, `Requested: ${classes.join(', ')}`, '/').catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/class-upgrade-requests/:id/pay', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const id = Number(req.params.id), r = (await masterDb.execute({ sql: 'SELECT * FROM saas_class_requests WHERE id=? AND school_id=?', args: [id, req.sess.school_id] })).rows[0];
+      if (!r || r.status !== 'quoted') return res.status(400).json({ error: 'No payment quote pending for this request' });
+      const { pay_method = 'Transfer', trx_id = '', proof_image = '' } = req.body || {};
+      if (!String(trx_id).trim() || !proof_image) return res.status(400).json({ error: 'Transaction ID & Payment Screenshot required!' });
+      if (!isSafeImageDataUrl(proof_image)) return res.status(400).json({ error: 'Invalid screenshot (max 3MB)' });
+      await masterDb.execute({ sql: "UPDATE saas_class_requests SET pay_method=?, trx_id=?, proof_image=?, status='paid_pending' WHERE id=?", args: [pay_method, String(trx_id).trim(), proof_image, id] });
+      sendWebPushToTargets("role='SuperAdmin'", [], `💳 Class Upgrade Paid: ${r.school_name}`, `${r.currency} ${r.amount} • ${r.requested_classes}`, '/').catch(() => {});
+      res.json({ ok: 1 });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/superadmin/class-manager', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const [scRes, reqRes] = await Promise.all([
+        masterDb.execute("SELECT id, name, slug, country, system_type, currency, status, db_url, db_token FROM super_schools WHERE slug!='demo' ORDER BY id ASC"),
+        masterDb.execute('SELECT * FROM saas_class_requests ORDER BY id DESC LIMIT 120')
+      ]);
+      const schools = await Promise.all(scRes.rows.map(async s => {
+        let classes = [];
+        try { classes = (await getAllowedClassesForSchool(await getSchoolClient(s), s)).allowed; } catch (e) {}
+        return { id: s.id, name: s.name, slug: s.slug, country: s.country, system_type: s.system_type, currency: s.currency, status: s.status, classes };
+      }));
+      res.json({ schools, requests: reqRes.rows });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/classes/assign', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const { scope = 'selected', system_type = '', school_ids = [], classes = '', default_subjects = '', action = 'add' } = req.body || {};
+      const classList = [...new Set(String(classes).split(',').map(x => x.trim()).filter(Boolean))];
+      if (!classList.length) return res.status(400).json({ error: 'Enter at least 1 class name' });
+      let targets = (await masterDb.execute("SELECT * FROM super_schools WHERE slug!='demo'")).rows;
+      if (scope === 'country' && system_type) targets = targets.filter(s => s.system_type === system_type);
+      else if (scope === 'selected') {
+        const idSet = new Set((Array.isArray(school_ids) ? school_ids : []).map(Number));
+        targets = targets.filter(s => idSet.has(Number(s.id)));
+      }
+      if (!targets.length) return res.status(400).json({ error: 'Select at least 1 target school' });
+      let updated = 0;
+      for (const sc of targets) {
+        try {
+          await applyClassesToSchoolDb(sc, classList, action === 'remove' ? 'remove' : 'add', default_subjects);
+          sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], action === 'remove' ? '🏫 Class Updated' : '🎉 New Classes Unlocked!', `${classList.join(', ')}`, `/?school=${sc.slug}`).catch(() => {});
+          updated++;
+        } catch (e) {}
+      }
+      res.json({ ok: 1, updated, message: `✅ ${action === 'remove' ? 'Removed' : 'Added'} [${classList.join(', ')}] in ${updated} school(s)!` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/class-requests/:id/decide', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const id = Number(req.params.id), reqRow = (await masterDb.execute({ sql: 'SELECT * FROM saas_class_requests WHERE id=?', args: [id] })).rows[0];
+      if (!reqRow) return res.status(404).json({ error: 'Request not found' });
+      const { decision, amount = 0, classes, note = '' } = req.body || {};
+      const finalClasses = String(classes || reqRow.requested_classes || '').split(',').map(x => x.trim()).filter(Boolean);
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [reqRow.school_id] })).rows[0];
+      const now = new Date().toISOString();
+      if (decision === 'reject') {
+        await masterDb.execute({ sql: "UPDATE saas_class_requests SET status='rejected', superadmin_note=?, reviewed_at=? WHERE id=?", args: [String(note).trim(), now, id] });
+        return res.json({ ok: 1, message: 'Request declined.' });
+      }
+      if (decision === 'quote') {
+        const amt = Math.max(0, Number(amount) || 0);
+        if (amt <= 0) return res.status(400).json({ error: 'Enter charges > 0 (or click Free Approve)' });
+        await masterDb.execute({ sql: "UPDATE saas_class_requests SET pricing_type='paid', amount=?, requested_classes=?, superadmin_note=?, status='quoted', reviewed_at=? WHERE id=?", args: [amt, finalClasses.join(', '), String(note).trim(), now, id] });
+        sendWebPushToTargets("role='Admin' AND school_id=?", [reqRow.school_id], '💳 Class Upgrade Quote Ready', `${reqRow.currency} ${amt} for [${finalClasses.join(', ')}] — Pay in Manage Classes`, `/?school=${reqRow.school_slug}`).catch(() => {});
+        return res.json({ ok: 1, message: `Quote of ${reqRow.currency} ${amt} sent to school!` });
+      }
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      await applyClassesToSchoolDb(sc, finalClasses, 'add');
+      const finalAmt = decision === 'approve_free' ? 0 : (Number(amount) || Number(reqRow.amount) || 0);
+      await masterDb.execute({ sql: "UPDATE saas_class_requests SET pricing_type=?, amount=?, requested_classes=?, superadmin_note=?, status='approved', reviewed_at=? WHERE id=?", args: [finalAmt > 0 ? 'paid' : 'free', finalAmt, finalClasses.join(', '), String(note).trim(), now, id] });
+      if (finalAmt > 0) {
+        await masterDb.execute({ sql: "INSERT INTO school_payments(school_id,school_name,sales_code,month,year,amount,paid_date,method,note,next_due_after,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", args: [sc.id, sc.name, sc.sales_code || '', 'Class Upgrade', String(new Date().getFullYear()), finalAmt, now.slice(0, 10), reqRow.pay_method || 'SuperAdmin', `Classes: ${finalClasses.join(', ')}`, sc.next_due_date || '', 'active', now] });
+      }
+      sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], '🎉 New Classes Unlocked!', `${finalClasses.join(', ')} added to your portal!`, `/?school=${sc.slug}`).catch(() => {});
+      res.json({ ok: 1, message: `✅ Unlocked [${finalClasses.join(', ')}] for ${sc.name}!` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   app.post('/api/saas/superadmin/run-cleanup', auth(['SuperAdmin']), async (req, res) => { try { res.json(await runSaasMaintenance(true)); } catch (e) { res.status(500).json({ error: e.message }); } });
 };

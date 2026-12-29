@@ -1205,18 +1205,35 @@ app.get('/api/students', auth(['Admin', 'Teacher', 'Parent']), async (req, res) 
   const r = await req.db.execute(q); res.json(r.rows);
 });
 app.post('/api/students', auth(['Admin']), async (req, res) => {
+  if (app.locals.validateStudentPayload) {
+    const chk = await app.locals.validateStudentPayload(req, [req.body], false);
+    if (!chk.ok) return res.status(chk.status || 400).json({ error: chk.error });
+    req.body = chk.rows[0];
+  }
   const { name, class: c, roll, cnic, parent_name, phone, joining_date } = req.body;
   const jd = (joining_date || '').trim() || new Date().toISOString().slice(0, 10);
   await req.db.execute({ sql: 'INSERT INTO students(name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(?,?,?,?,?,?,?,0,0)', args: [name, c, roll || '', cnic || '', parent_name || '', phone || '', jd] });
   res.json({ ok: 1 });
 });
 app.post('/api/students/bulk', auth(['Admin']), async (req, res) => {
+  let rows = Array.isArray(req.body) ? req.body : [];
+  if (!rows.length) return res.status(400).json({ error: 'No student rows provided' });
+  if (app.locals.validateStudentPayload) {
+    const chk = await app.locals.validateStudentPayload(req, rows, false);
+    if (!chk.ok) return res.status(chk.status || 400).json({ error: chk.error });
+    rows = chk.rows;
+  }
   const defJd = new Date().toISOString().slice(0, 10);
-  for (const r of req.body) await req.db.execute({ sql: 'INSERT INTO students(name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(?,?,?,?,?,?,?,0,0)', args: [r.name, r.class, r.roll || '', r.cnic || '', r.parent_name || '', r.phone || '', (r.joining_date || '').trim() || defJd] });
-  res.json({ ok: req.body.length });
+  for (const r of rows) await req.db.execute({ sql: 'INSERT INTO students(name,class,roll,cnic,parent_name,phone,joining_date,feePaid,portalLocked) VALUES(?,?,?,?,?,?,?,0,0)', args: [r.name, r.class, r.roll || '', r.cnic || '', r.parent_name || '', r.phone || '', (r.joining_date || '').trim() || defJd] });
+  res.json({ ok: rows.length });
 });
 app.get('/api/students/search', auth(['Admin']), async (req, res) => { const q = `%${req.query.q || ''}%`; const r = await req.db.execute({ sql: 'SELECT * FROM students WHERE name LIKE ? OR parent_name LIKE ? OR cnic LIKE ? OR phone LIKE ?', args: [q, q, q, q] }); res.json(r.rows); });
 app.put('/api/students/:id', auth(['Admin']), async (req, res) => {
+  if (app.locals.validateStudentPayload) {
+    const chk = await app.locals.validateStudentPayload(req, [req.body], true);
+    if (!chk.ok) return res.status(chk.status || 400).json({ error: chk.error });
+    req.body = chk.rows[0];
+  }
   const { name, parent_name, class: c, roll, cnic, phone, joining_date } = req.body;
   await req.db.execute({ sql: 'UPDATE students SET name=?, parent_name=?, class=?, roll=?, cnic=?, phone=?, joining_date=? WHERE id=?', args: [name, parent_name || '', c, roll || '', cnic || '', phone || '', joining_date || '', req.params.id] });
   await req.db.execute({ sql: 'UPDATE records SET student_name=? WHERE student_id=?', args: [name, req.params.id] });
@@ -1354,9 +1371,8 @@ app.get('/api/subjects', auth(['Admin', 'Teacher']), async (req, res) => {
     res.json({ custom: custom.rows, deleted: deleted.rows, renamed: renamed.rows });
   } catch (e) { res.json({ custom: [], deleted: [], renamed: [] }); }
 });
-app.post('/api/subjects', auth(['Admin']), async (req, res) => { const { class: c, subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO custom_subjects(class, subject) VALUES(?,?)', args: [c, subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
-app.delete('/api/subjects/custom/:id', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'DELETE FROM custom_subjects WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
-app.post('/api/subjects/delete-default', auth(['Admin']), async (req, res) => { const { class: c, subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO deleted_default_subjects(class, subject) VALUES(?,?)', args: [c, subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.post('/api/subjects', auth(['Admin']), async (req, res) => { const { class: c, subject } = req.body; if (c === '__CLASS__' || c === '__DEL_CLASS__') return res.status(403).json({ error: 'Classes are locked! Request new classes from SuperAdmin in Manage Classes.' }); try { await req.db.execute({ sql: 'INSERT INTO custom_subjects(class, subject) VALUES(?,?)', args: [c, subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+app.delete('/api/subjects/custom/:id', auth(['Admin']), async (req, res) => { try { const ex = await req.db.execute({ sql: 'SELECT class FROM custom_subjects WHERE id=?', args: [req.params.id] }); if (ex.rows[0] && (ex.rows[0].class === '__CLASS__' || ex.rows[0].class === '__DEL_CLASS__')) return res.status(403).json({ error: 'Classes are locked by SuperAdmin!' }); await req.db.execute({ sql: 'DELETE FROM custom_subjects WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });app.post('/api/subjects/delete-default', auth(['Admin']), async (req, res) => { const { class: c, subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO deleted_default_subjects(class, subject) VALUES(?,?)', args: [c, subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 app.post('/api/subjects/rename-default', auth(['Admin']), async (req, res) => { const { class: c, old_subject, new_subject } = req.body; try { await req.db.execute({ sql: 'INSERT INTO renamed_default_subjects(class, old_subject, new_subject) VALUES(?,?,?)', args: [c, old_subject, new_subject] }); res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
 app.get(['/apk/:slug', '/api/apk/:slug'], (req, res) => {
