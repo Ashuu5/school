@@ -1643,6 +1643,61 @@ app.post('/api/saas/complaints/:id/read', auth(['Admin', 'Parent']), async (req,
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  app.get('/api/saas/superadmin/school/:id/parent-accounts', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [Number(req.params.id)] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      const [stRes, paRes] = await Promise.all([
+        sdb.execute('SELECT id, name, class, roll, cnic, parent_name, phone, portalLocked FROM students ORDER BY parent_name, name'),
+        sdb.execute('SELECT * FROM parent_accounts').catch(() => ({ rows: [] }))
+      ]);
+      const accMap = new Map(paRes.rows.map(a => [String(a.login_key || '').trim().toLowerCase(), a]));
+      const pMap = new Map();
+      for (const s of stRes.rows) {
+        const key = String(s.cnic || '').trim(), kl = key.toLowerCase();
+        if (!key) continue;
+        if (!pMap.has(kl)) {
+          const a = accMap.get(kl);
+          pMap.set(kl, { login_key: key, parent_name: s.parent_name || s.name, phone: s.phone || '', pass_plain: a ? decPwd(a.pass_enc) : '', has_pass: !!(a && a.pass_hash), last_login_at: a?.last_login_at || '', last_login_device: a?.last_login_device || '', children: [] });
+        }
+        pMap.get(kl).children.push({ id: s.id, name: s.name, class: s.class, roll: s.roll || '', locked: !!s.portalLocked });
+      }
+      res.json({ school: { id: sc.id, name: sc.name, slug: sc.slug }, parents: Array.from(pMap.values()) });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/school/:id/parent-security', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const sid = Number(req.params.id), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+      const sdb = await getSchoolClient(sc); await ensureSchoolSaasMeta(sdb);
+      const { login_key, action, new_pass } = req.body || {}, key = String(login_key || '').trim();
+      if (!key) return res.status(400).json({ error: 'Parent ID required' });
+      const ak = `par:${sc.id}:${key.toLowerCase()}`;
+      if (action === 'logout_all') {
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [sc.id, key] });
+        return res.json({ ok: 1, message: `🚪 Logged out all sessions for ${key}!` });
+      }
+      if (action === 'unlock_attempts') {
+        await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [ak] });
+        return res.json({ ok: 1, message: `🔓 Login lock cleared for ${key}!` });
+      }
+      if (!new_pass || String(new_pass).length < 6) return res.status(400).json({ error: 'Min 6 characters required!' });
+      const nowIso = new Date().toISOString();
+      await sdb.execute({
+        sql: `INSERT INTO parent_accounts(login_key,pass_hash,pass_enc,updated_at) VALUES(?,?,?,?)
+              ON CONFLICT(login_key) DO UPDATE SET pass_hash=excluded.pass_hash, pass_enc=excluded.pass_enc, updated_at=excluded.updated_at`,
+        args: [key, bcrypt.hashSync(String(new_pass), 10), encPwd(String(new_pass)), nowIso]
+      });
+      await masterDb.execute({ sql: 'DELETE FROM login_attempts WHERE ip=?', args: [ak] }).catch(() => {});
+      await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [sc.id, key] }).catch(() => {});
+      res.json({ ok: 1, message: `✅ Parent PIN updated for ${key}!` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
   app.post('/api/saas/superadmin/set-user-password', auth(['SuperAdmin']), async (req, res) => {
     try {
       const { school_id, role, user_id, login_key, new_pass, action } = req.body;
