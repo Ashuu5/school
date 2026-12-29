@@ -1124,7 +1124,7 @@ function injectBulkStudentCountryHelper(){
   const tplEntries=isDef?Object.entries(BULK_COUNTRY_TEMPLATES):[[sys,BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS]];
   const box=document.createElement('div');box.id='sf-bulk-helper';
   box.style.cssText='background:#FAF6EC;border:1.5px solid #C8A24A;border-radius:14px;padding:12px 14px;margin:10px 0 12px;';
-  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><b>🌍 Bulk Student Template, File Upload &amp; Format Checker</b>${isDef?`<select id="sf-bulk-sys" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saasRenderBulkTplPreview(this.value)">${tplEntries.map(([k,v])=>`<option value="${k}" ${k===sys?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`:`<input type="hidden" id="sf-bulk-sys" value="${esc(sys)}"><span class="badge ok">${esc((BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS).label)}</span>`}</div><div id="sf-bulk-tpl-info" style="font-size:12px;color:#1E293B;line-height:1.55;"></div><div style="font-size:11.5px;margin-top:6px;"><b>✅ Allowed Exact Classes:</b> <span id="sf-bulk-allowed-list" style="color:#19472F;font-weight:800;">${esc(CLASSES.join(', '))}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><button type="button" class="btn-xs" onclick="window._saasDownloadBulkCsv()">⬇️ CSV Template</button><button type="button" class="blue btn-xs" onclick="window._saasDownloadBulkWord()">📄 Word Template (.doc)</button><button type="button" class="gray btn-xs" onclick="window._saasFillBulkSample()">📋 Paste Sample</button><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:#fff;border:1px solid #C8A24A;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;"><span>📂 Upload CSV / TXT / Word</span><input type="file" accept=".csv,.txt,.doc,.docx,text/csv,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" onchange="window._saasHandleBulkFile(this)"></label><button type="button" class="green btn-xs" onclick="window._saasRenderBulkCheckResult(window._saasValidateBulkText($('#bulk-data')?.value||''))">🔍 Check Format / File</button></div>`;
+  box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;"><b>🌍 Bulk Student Template, File Upload &amp; Format Checker</b>${isDef?`<select id="sf-bulk-sys" class="custom-select m0" style="width:auto;padding:5px 28px 5px 10px;font-size:12px;" onchange="window._saasRenderBulkTplPreview(this.value)">${tplEntries.map(([k,v])=>`<option value="${k}" ${k===sys?'selected':''}>${esc(v.label)}</option>`).join('')}</select>`:`<input type="hidden" id="sf-bulk-sys" value="${esc(sys)}"><span class="badge ok">${esc((BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS).label)}</span>`}</div><div id="sf-bulk-tpl-info" style="font-size:12px;color:#1E293B;line-height:1.55;"></div><div style="font-size:11.5px;margin-top:6px;"><b>✅ Allowed Exact Classes:</b> <span id="sf-bulk-allowed-list" style="color:#19472F;font-weight:800;">${esc(CLASSES.join(', '))}</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;"><button type="button" class="btn-xs" onclick="window._saasDownloadBulkExcel()">📊 Excel Template (.xls)</button><button type="button" class="blue btn-xs" onclick="window._saasDownloadBulkWord()">📄 Word Template (.doc)</button><button type="button" class="gray btn-xs" onclick="window._saasDownloadBulkCsv()">⬇️ CSV</button><button type="button" class="gray btn-xs" onclick="window._saasFillBulkSample()">📋 Sample</button><label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;background:#fff;border:1px solid #C8A24A;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:700;"><span>📂 Upload Excel / Word / CSV</span><input type="file" accept=".xls,.xlsx,.csv,.txt,.doc,.docx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" style="display:none;" onchange="window._saasHandleBulkFile(this)"></label><button type="button" class="green btn-xs" onclick="window._saasRenderBulkCheckResult(window._saasValidateBulkText($('#bulk-data')?.value||''))">🔍 Check Format / File</button></div>`;
   if(ta)targetParent.insertBefore(box,ta);else targetParent.appendChild(box);
   window._saasRenderBulkTplPreview(sys);
 }
@@ -1170,6 +1170,17 @@ window._saasDownloadBulkCsv=()=>{
   const csv=[`Name,Parent Name,Class,Roll,${tpl.idHeader},Phone,Joining Date`,...tpl.rows.map(r=>r.map(x=>`"${x}"`).join(','))].join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`SchoolField_Bulk_Students_${sys}.csv`;document.body.appendChild(a);a.click();a.remove();
 };
+window._saasDownloadBulkExcel=()=>{
+  const sys=$('#sf-bulk-sys')?.value||window._saasState.schoolMeta?.system_type||'PK_BOARDS',tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
+  const sn=window.schoolData?.name||'SchoolField Cloud',curSys=window._saasState.schoolMeta?.system_type||'PK_BOARDS';
+  const allowedList=(sys===curSys&&typeof CLASSES!=='undefined'&&CLASSES.length)?CLASSES:(window._saasState.bootstrap?.templates?.[sys]?.classes||[]);
+  const headers=['Student Name','Parent Name','Class','Roll No (Optional)',tpl.idHeader,'Phone (Optional)','Joining Date (YYYY-MM-DD)'];
+  const xlsXml=`<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Bulk Students</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->`;
+  const tdStyle=`padding:7px 10px;border:1px solid #DCD2BC;font-size:10.5pt;mso-number-format:'\\@';`;
+  const blankRow=`<tr>${headers.map(()=>`<td bgcolor="#FFFFFF" style="background-color:#FFFFFF;height:22px;${tdStyle}"></td>`).join('')}</tr>`;
+  const html=`\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8">${xlsXml}<style>body{font-family:Calibri,Arial,sans-serif;}table{border-collapse:collapse;}</style></head><body><table border="1" cellspacing="0" cellpadding="6"><tr><td colspan="7" align="center" bgcolor="#19472F" style="background-color:#19472F;color:#F5DF98;font-size:15pt;font-weight:bold;padding:10px;text-align:center;"><font color="#F5DF98"><b>${esc(sn)} — Bulk Student Upload Template</b></font></td></tr><tr><td colspan="7" bgcolor="#FAF5E8" style="background-color:#FAF5E8;font-size:10.5pt;padding:6px 10px;border:1px solid #C8A24A;"><b>🌍 Country System:</b> ${esc(tpl.label)}</td></tr><tr><td colspan="7" bgcolor="#EEF6F0" style="background-color:#EEF6F0;font-size:10.5pt;padding:6px 10px;border:1px solid #C8A24A;"><b>✅ Exact Allowed Classes:</b> ${esc(allowedList.join(', '))}</td></tr><tr><td colspan="7" bgcolor="#FAF5E8" style="background-color:#FAF5E8;font-size:10pt;padding:6px 10px;border:1px solid #C8A24A;"><b>🔑 Parent ID (${esc(tpl.idHeader)}):</b> Same key for siblings &nbsp;|&nbsp; <b>📝 Note:</b> Replace/delete sample rows below, save as <b>.xls</b> or <b>.xlsx</b>, and upload on Add Student page.</td></tr><tr>${headers.map(h=>`<th bgcolor="#19472F" style="background-color:#19472F;color:#FFFFFF;padding:8px 10px;border:1px solid #C8A24A;text-align:left;font-size:11pt;font-weight:bold;"><font color="#FFFFFF"><b>${esc(h)}</b></font></th>`).join('')}</tr>${tpl.rows.map((r,i)=>{const bg=i%2===0?'#FFFFFF':'#FAF6EC';return `<tr bgcolor="${bg}">${r.map(c=>`<td bgcolor="${bg}" style="background-color:${bg};color:#111111;${tdStyle}">${esc(c)}</td>`).join('')}</tr>`;}).join('')}${blankRow.repeat(5)}</table></body></html>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'application/vnd.ms-excel'}));a.download=`SchoolField_Bulk_Students_${sys}.xls`;document.body.appendChild(a);a.click();a.remove();
+};
 window._saasDownloadBulkWord=()=>{
   const sys=$('#sf-bulk-sys')?.value||window._saasState.schoolMeta?.system_type||'PK_BOARDS',tpl=BULK_COUNTRY_TEMPLATES[sys]||BULK_COUNTRY_TEMPLATES.PK_BOARDS;
   const sn=window.schoolData?.name||'SchoolField Cloud',curSys=window._saasState.schoolMeta?.system_type||'PK_BOARDS';
@@ -1184,22 +1195,22 @@ window._saasFillBulkSample=()=>{
   const ta=document.querySelector('#a-body textarea');if(!ta)return toast('Bulk textarea not found','error');
   ta.value=tpl.rows.map(r=>r.join(', ')).join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));toast('✅ Sample rows pasted into Bulk Add box!');
 };
-async function sfExtractDocxXml(file){
-  const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer);
+async function sfReadZipMap(file,wantNames){
+  const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer),want=new Set(wantNames.map(x=>x.toLowerCase())),out={};
   let eocd=-1;for(let i=buf.length-22;i>=Math.max(0,buf.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
-  if(eocd<0)throw new Error('Invalid .docx file');
+  if(eocd<0)throw new Error('Invalid .docx / .xlsx archive');
   let pos=dv.getUint32(eocd+16,true);const count=dv.getUint16(eocd+10,true);
   for(let i=0;i<count;i++){
     if(dv.getUint32(pos,true)!==0x02014b50)break;
     const meth=dv.getUint16(pos+10,true),cSz=dv.getUint32(pos+20,true),nL=dv.getUint16(pos+28,true),eL=dv.getUint16(pos+30,true),cmL=dv.getUint16(pos+32,true),lOff=dv.getUint32(pos+42,true);
     const nm=new TextDecoder().decode(buf.subarray(pos+46,pos+46+nL));pos+=46+nL+eL+cmL;
-    if(nm==='word/document.xml'){
+    if(want.has(nm.toLowerCase())){
       const lhN=dv.getUint16(lOff+26,true),lhE=dv.getUint16(lOff+28,true),comp=buf.subarray(lOff+30+lhN+lhE,lOff+30+lhN+lhE+cSz);
-      if(meth===0)return new TextDecoder().decode(comp);
-      if(meth===8){if(typeof DecompressionStream==='undefined')throw new Error('Browser does not support .docx unzip — save as .doc or .csv');return await new Response(new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}
+      if(meth===0)out[nm.toLowerCase()]=new TextDecoder().decode(comp);
+      else if(meth===8){if(typeof DecompressionStream==='undefined')throw new Error('Browser does not support unzip — save as .xls, .doc, or .csv');out[nm.toLowerCase()]=await new Response(new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();}
     }
   }
-  throw new Error('word/document.xml not found in .docx');
+  return out;
 }
 function sfCellsToBulkLine(cells){return cells.map(c=>/,|"/.test(c)?`"${c.replace(/"/g,'""')}"`:c).join(', ');}
 function sfDecodeMhtml(raw){
@@ -1207,10 +1218,39 @@ function sfDecodeMhtml(raw){
   const hIdx=raw.search(/<html[\s>]/i);if(hIdx>=0)raw=raw.slice(hIdx);
   return raw.replace(/=\r?\n/g,'').replace(/=([0-9A-F]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16)));
 }
-async function sfParseBulkWordFile(file){
-  const isDocx=/\.docx$/i.test(file.name);
-  if(isDocx){
-    const xml=await sfExtractDocxXml(file),doc=new DOMParser().parseFromString(xml,'application/xml'),tbls=Array.from(doc.getElementsByTagNameNS('*','tbl')),out=[];
+function sfColRefToIdx(ref){let n=0;for(const ch of String(ref||'').replace(/[^A-Z]/gi,'').toUpperCase())n=n*26+(ch.charCodeAt(0)-64);return Math.max(0,n-1);}
+async function sfParseBulkXlsx(file){
+  const files=await sfReadZipMap(file,['xl/sharedstrings.xml','xl/worksheets/sheet1.xml']);
+  const sheetXml=files['xl/worksheets/sheet1.xml'];if(!sheetXml)throw new Error('sheet1.xml not found in .xlsx');
+  const ss=[];
+  if(files['xl/sharedstrings.xml']){
+    const sDoc=new DOMParser().parseFromString(files['xl/sharedstrings.xml'],'application/xml');
+    for(const si of Array.from(sDoc.getElementsByTagNameNS('*','si'))){ss.push(Array.from(si.getElementsByTagNameNS('*','t')).map(t=>t.textContent||'').join(''));}
+  }
+  const doc=new DOMParser().parseFromString(sheetXml,'application/xml'),out=[];
+  for(const row of Array.from(doc.getElementsByTagNameNS('*','row'))){
+    const cells=[];
+    for(const c of Array.from(row.getElementsByTagNameNS('*','c'))){
+      const idx=sfColRefToIdx(c.getAttribute('r')),tp=c.getAttribute('t')||'';
+      while(cells.length<=idx)cells.push('');
+      let val='';
+      if(tp==='s'){val=ss[parseInt(c.getElementsByTagNameNS('*','v')[0]?.textContent||'-1',10)]||'';}
+      else if(tp==='inlineStr'){val=Array.from(c.getElementsByTagNameNS('*','t')).map(t=>t.textContent||'').join('');}
+      else{val=c.getElementsByTagNameNS('*','v')[0]?.textContent||'';}
+      val=String(val).replace(/\s+/g,' ').trim();
+      if(idx===6&&/^\d{5}(\.\d+)?$/.test(val)){const n=Math.floor(Number(val));if(n>=40000&&n<=60000)val=new Date(Date.UTC(1899,11,30)+n*86400000).toISOString().slice(0,10);}
+      cells[idx]=val;
+    }
+    if(cells.length<5||cells.every(x=>!x)||/^(student\s*name|name)$/i.test(cells[0]))continue;
+    out.push(sfCellsToBulkLine(cells.slice(0,7)));
+  }
+  return out;
+}
+async function sfParseBulkWordOrHtml(file){
+  if(/\.docx$/i.test(file.name)){
+    const files=await sfReadZipMap(file,['word/document.xml']),xml=files['word/document.xml'];
+    if(!xml)throw new Error('word/document.xml not found in .docx');
+    const doc=new DOMParser().parseFromString(xml,'application/xml'),tbls=Array.from(doc.getElementsByTagNameNS('*','tbl')),out=[];
     for(const tbl of tbls){
       for(const tr of Array.from(tbl.getElementsByTagNameNS('*','tr'))){
         const cells=Array.from(tr.getElementsByTagNameNS('*','tc')).map(tc=>Array.from(tc.getElementsByTagNameNS('*','t')).map(t=>t.textContent||'').join('').replace(/\s+/g,' ').trim());
@@ -1236,17 +1276,19 @@ async function sfParseBulkWordFile(file){
 }
 window._saasHandleBulkFile=async inp=>{
   const f=inp.files?.[0];if(!f)return;
-  if(!/\.(csv|txt|doc|docx)$/i.test(f.name)){inp.value='';return toast('Please upload .CSV, .TXT, .DOC or .DOCX file','error');}
+  if(!/\.(csv|txt|doc|docx|xls|xlsx)$/i.test(f.name)){inp.value='';return toast('Upload .XLS, .XLSX, .DOC, .DOCX, .CSV or .TXT file','error');}
   let lines=[];
-  try{lines=/\.(doc|docx)$/i.test(f.name)?await sfParseBulkWordFile(f):parseCsvLines(await f.text());}
-  catch(e){inp.value='';return toast(e.message||'Failed to read Word file','error');}
+  try{
+    if(/\.xlsx$/i.test(f.name))lines=await sfParseBulkXlsx(f);
+    else if(/\.(doc|docx|xls)$/i.test(f.name))lines=await sfParseBulkWordOrHtml(f);
+    else lines=parseCsvLines(await f.text());
+  }catch(e){inp.value='';return toast(e.message||'Failed to read file','error');}
   if(!lines.length){inp.value='';return toast('No valid student rows found in file!','error');}
   const ta=document.querySelector('#a-body textarea');if(!ta)return toast('Bulk textarea not found','error');
   ta.value=lines.join('\n');ta.dispatchEvent(new Event('input',{bubbles:true}));ta.dispatchEvent(new Event('change',{bubbles:true}));
   if(window._saasRenderBulkCheckResult)window._saasRenderBulkCheckResult(window._saasValidateBulkText(ta.value));
   inp.value='';toast(`✅ Loaded & checked ${lines.length} row(s) from ${f.name}!`);
-};
-function getSaasGradingList(){return Array.isArray(window.schoolData?.grading)&&window.schoolData.grading.length?window.schoolData.grading:[{min:90,max:100,grade:'A+',color:'#16a34a'},{min:80,max:89,grade:'A',color:'#10b981'},{min:70,max:79,grade:'B',color:'#3b82f6'},{min:60,max:69,grade:'C',color:'#f59e0b'},{min:50,max:59,grade:'D',color:'#f97316'},{min:0,max:49,grade:'F',color:'#dc2626'}];}
+};function getSaasGradingList(){return Array.isArray(window.schoolData?.grading)&&window.schoolData.grading.length?window.schoolData.grading:[{min:90,max:100,grade:'A+',color:'#16a34a'},{min:80,max:89,grade:'A',color:'#10b981'},{min:70,max:79,grade:'B',color:'#3b82f6'},{min:60,max:69,grade:'C',color:'#f59e0b'},{min:50,max:59,grade:'D',color:'#f97316'},{min:0,max:49,grade:'F',color:'#dc2626'}];}
 function calcSaasGrade(pct){return getSaasGradingList().find(g=>pct>=Number(g.min)&&pct<=Number(g.max))||{grade:pct>=50?'Pass':'F',color:pct>=50?'#16a34a':'#dc2626'};}
 
 async function renderAdminBulkPromote(){
@@ -2119,8 +2161,9 @@ window._saasSwitchSalesTab=tab=>{
 window._saasOpenSalesModal=(defTab='apply')=>{
   const boot=window._saasState.bootstrap||FALLBACK_BOOT,pricing=boot.pricing||FALLBACK_BOOT.pricing,pct=Number(boot.sales_commission_pct)||20,instPct=(boot.sales_install_commission_pct!==undefined&&boot.sales_install_commission_pct!==null)?Number(boot.sales_install_commission_pct):pct,sel=window._saasState.selectedPreset||'PK_BOARDS';
   const countries=Object.keys(SF_COUNTRY_PHONES),methods=Object.keys(SF_PAYOUT_FIELD_DEFS);
-  openModalBox('<div class="sf-sales-modal-anim"><div style="background:linear-gradient(135deg,#19472F,#0A2014);color:#FBF7EE;padding:16px 18px;border-radius:18px;border:1.5px solid #C8A24A;margin-bottom:12px;text-align:center;"><div style="font-size:30px;line-height:1;margin-bottom:4px;">💼✨</div><h2 style="margin:0 0 4px;color:#F5DF98!important;font-size:19px;">SchoolField Sales Team Portal</h2><div style="font-size:12px;color:#E2ECE6;">Earn <b>'+instPct+'%</b> on 1-Time Install Fee + <b>'+pct+'%</b> Every Time a School Buys or Renews!</div></div><div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;"><button type="button" id="sp-btn-tab-apply" class="green btn-xs" onclick="window._saasSwitchSalesTab(\'apply\')">📝 Apply &amp; Calculator</button><button type="button" id="sp-btn-tab-login" class="gray btn-xs" onclick="window._saasSwitchSalesTab(\'login\')">🔐 Partner Login (My Progress)</button></div><div id="sp-tab-apply"><div style="background:#FAF6EC;border:1.5px solid #C8A24A;border-radius:16px;padding:12px;margin-bottom:12px;"><b style="color:#19472F;font-size:13px;display:block;margin-bottom:8px;">🧮 Commission Calculator (Plan + Installation Fee)</b><div class="row" style="margin-bottom:6px;"><div><label style="font-size:11px;">Country / Plan</label><select id="sp-calc-pkg" class="custom-select m0" style="font-size:12px;" onchange="window._saasCalcSalesComm()">'+Object.entries(pricing).map(([k,p])=>'<option value="'+k+'" '+(k===sel?'selected':'')+'>'+esc(p.label)+' ('+esc(p.currency)+' '+p.price+'/mo)</option>').join('')+'</select></div><div><label style="font-size:11px;">Billing Cycle</label><select id="sp-calc-cyc" class="custom-select m0" style="font-size:12px;" onchange="window._saasCalcSalesComm()"><option value="monthly">1 Month</option><option value="6months">6 Months</option><option value="yearly" selected>1 Year</option><option value="5years">5 Years</option></select></div><div><label style="font-size:11px;">Schools Brought</label><input id="sp-calc-cnt" type="number" min="1" max="500" class="custom-input m0" value="5" oninput="window._saasCalcSalesComm()"></div></div><div id="sp-calc-out" style="background:#EEF6F0;border:1px solid #16a34a;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:12px;line-height:1.5;"></div></div><h3 style="margin:0 0 8px;font-size:14px;color:#153324;">📝 Partner Application</h3><label style="font-size:11.5px;">1. Select Your Country *</label><select id="sp-country" class="custom-select" onchange="window._saasUpdateSalesPhoneHint()"><option value="">-- Select Country --</option>'+countries.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select><div id="sp-wa-hint" style="font-size:11.5px;color:#19472F;margin:-4px 0 8px;"></div><div class="row" style="margin-bottom:0;"><input id="sp-name" class="custom-input" placeholder="2. Your Full Name *"><input id="sp-wa" class="custom-input" placeholder="3. WhatsApp Number (with country code) *"></div><div class="row" style="margin-bottom:0;"><input id="sp-email" type="email" class="custom-input" placeholder="3. Email Address (For Login) *"><input id="sp-pass" type="password" class="custom-input" placeholder="4. Create Password (6+ chars) *"></div><label style="font-size:11.5px;">5. Your Commission Payout Method *</label><select id="sp-payout-m" class="custom-select" onchange="window._saasRenderSalesPayoutFields()"><option value="">-- Select Payment Method --</option>'+methods.map(m=>'<option value="'+esc(m)+'">'+esc(m)+'</option>').join('')+'</select><div id="sp-payout-fields"></div><button type="button" class="green w-100" onclick="window._saasSubmitSalesForm(this)">🚀 Apply &amp; Generate My Partner Code</button></div><div id="sp-tab-login" style="display:none;"><div id="sp-dash-wrap"><div class="doc-card" style="display:block;background:#FAF6EC;border-color:#C8A24A;"><h3 style="margin-top:0;">🔐 Sales Partner Login</h3><p style="font-size:12px;color:#64748b;">Track schools brought, commission earned &amp; payout status:</p><input id="spl-user" class="custom-input" placeholder="Email, Partner Code (ST-...) or WhatsApp"><input id="spl-pass" type="password" class="custom-input" placeholder="Password" onkeydown="if(event.key===\'Enter\')window._saasLoginSalesPartner()"><button type="button" class="green w-100" onclick="window._saasLoginSalesPartner()">🔓 Login to My Dashboard</button></div></div></div><button type="button" class="gray w-100" style="margin-top:8px;" onclick="this.closest(\'.modal-overlay\').remove()">Close</button></div>','620px');
+  openModalBox('<div class="sf-sales-modal-anim"><div style="background:linear-gradient(135deg,#19472F,#0A2014);color:#FBF7EE;padding:16px 18px;border-radius:18px;border:1.5px solid #C8A24A;margin-bottom:12px;text-align:center;"><div style="font-size:30px;line-height:1;margin-bottom:4px;">💼✨</div><h2 style="margin:0 0 4px;color:#F5DF98!important;font-size:19px;">SchoolField Sales Team Portal</h2><div style="font-size:12px;color:#E2ECE6;">Earn <b>'+instPct+'%</b> on 1-Time Install Fee + <b>'+pct+'%</b> Every Time a School Buys or Renews!</div></div><div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px;"><button type="button" id="sp-btn-tab-apply" class="green btn-xs" onclick="window._saasSwitchSalesTab(\'apply\')">📝 Apply &amp; Calculator</button><button type="button" id="sp-btn-tab-login" class="gray btn-xs" onclick="window._saasSwitchSalesTab(\'login\')">🔐 Partner Login (My Progress)</button></div><div id="sp-tab-apply"><div style="background:#FAF6EC;border:1.5px solid #C8A24A;border-radius:16px;padding:12px;margin-bottom:12px;"><b style="color:#19472F;font-size:13px;display:block;margin-bottom:8px;">🧮 Commission Calculator (Plan + Installation Fee)</b><div class="row" style="margin-bottom:6px;"><div><label style="font-size:11px;">Country / Plan</label><select id="sp-calc-pkg" class="custom-select m0" style="font-size:12px;" onchange="window._saasCalcSalesComm()">'+Object.entries(pricing).map(([k,p])=>'<option value="'+k+'" '+(k===sel?'selected':'')+'>'+esc(p.label)+' ('+esc(p.currency)+' '+p.price+'/mo)</option>').join('')+'</select></div><div><label style="font-size:11px;">Billing Cycle</label><select id="sp-calc-cyc" class="custom-select m0" style="font-size:12px;" onchange="window._saasCalcSalesComm()"><option value="monthly">1 Month</option><option value="6months">6 Months</option><option value="yearly" selected>1 Year</option><option value="5years">5 Years</option></select></div><div><label style="font-size:11px;">Schools Brought</label><input id="sp-calc-cnt" type="number" min="1" max="500" class="custom-input m0" value="5" oninput="window._saasCalcSalesComm()"></div></div><div id="sp-calc-out" style="background:#EEF6F0;border:1px solid #16a34a;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:12px;line-height:1.5;"></div></div><h3 style="margin:0 0 8px;font-size:14px;color:#153324;">📝 Partner Application</h3><label style="font-size:11.5px;">1. Select Your Country *</label><select id="sp-country" class="custom-select" onchange="window._saasUpdateSalesPhoneHint()"><option value="">-- Select Country --</option>'+countries.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select><div id="sp-wa-hint" style="font-size:11.5px;color:#19472F;margin:-4px 0 8px;"></div><<div class="row" style="margin-bottom:0;"><input id="sp-name" name="sp_reg_nm_x" class="custom-input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="2. Your Full Name *"><input id="sp-wa" name="sp_reg_wa_x" class="custom-input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="3. WhatsApp Number (with country code) *"></div><div class="row" style="margin-bottom:0;"><input id="sp-email" name="sp_reg_em_x" type="email" class="custom-input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="4. Email Address (For Login) *"><input id="sp-pass" name="sp_reg_pw_x" type="password" class="custom-input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="5. Create Password (6+ chars) *"></div><label style="font-size:11.5px;">6. Your Commission Payout Method *</label><select id="sp-payout-m" class="custom-select" onchange="window._saasRenderSalesPayoutFields()"><option value="">-- Select Payment Method --</option>'+methods.map(m=>'<option value="'+esc(m)+'">'+esc(m)+'</option>').join('')+'</select><div id="sp-payout-fields"></div><button type="button" class="green w-100" onclick="window._saasSubmitSalesForm(this)">🚀 Apply &amp; Generate My Partner Code</button></div><div id="sp-tab-login" style="display:none;"><div id="sp-dash-wrap"><div class="doc-card" style="display:block;background:#FAF6EC;border-color:#C8A24A;"><h3 style="margin-top:0;">🔐 Sales Partner Login</h3><p style="font-size:12px;color:#64748b;">Track schools brought, commission earned &amp; payout status:</p><input id="spl-user" class="custom-input" placeholder="Email, Partner Code (ST-...) or WhatsApp"><input id="spl-pass" type="password" class="custom-input" placeholder="Password" onkeydown="if(event.key===\'Enter\')window._saasLoginSalesPartner()"><button type="button" class="green w-100" onclick="window._saasLoginSalesPartner()">🔓 Login to My Dashboard</button></div></div></div><button type="button" class="gray w-100" style="margin-top:8px;" onclick="this.closest(\'.modal-overlay\').remove()">Close</button></div>','620px');
   window._saasUpdateSalesPhoneHint();window._saasCalcSalesComm();window._saasSwitchSalesTab(defTab);
+  setTimeout(()=>{['sp-name','sp-wa','sp-email','sp-pass'].forEach(id=>{const el=document.getElementById(id);if(el&&el.hasAttribute('readonly'))el.value='';});},60);
 };
 window._saasCalcSalesComm=()=>{
   const box=document.getElementById('sp-calc-out');if(!box)return;
