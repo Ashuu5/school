@@ -505,6 +505,7 @@ window._sfRefreshActiveView=async(metaChanged=false)=>{
   window._sfPendingLiveRefresh=false;
   if(sess.role!=='Parent'&&typeof loadAllSubjects==='function')await loadAllSubjects().catch(()=>{});
   if(sess.role==='Admin'){
+    if(metaChanged&&window._saasRefreshAdminHqUI)window._saasRefreshAdminHqUI(true);
     const t=window._saasCurrentATab;
     if(t==='Classes'&&typeof loadClassListForAdmin==='function')await loadClassListForAdmin();
     window._sfTchActRows=null;window._sfStuGridCache=null;window._saasAllTeachersCache=null;
@@ -666,7 +667,7 @@ addA('data-saas-act-tab','📋 Teacher Activity & Marks','TeacherActivity',subEl
     addA('data-saas-app-tab','📱 App, QR & Payments','AppBilling',setEl);
     addSidebarNotifBtn(menu);
     const main=document.querySelector('.main-content');
-    window._saasRefreshAdminHqUI();
+    const _hqK=`${token||''}:${sess?.school||''}`;if(window._saasHqLoadedKey!==_hqK){window._saasHqLoadedKey=_hqK;window._saasRefreshAdminHqUI(false);}
     if(main&&!document.getElementById('admin-pc-topbar')){
       const curT=localStorage.getItem(getThemeKey())||'emerald',curL=getActivePcLook(),tb=document.createElement('div');tb.id='admin-pc-topbar';tb.className='no-print';
       tb.innerHTML=`<div style="display:flex;align-items:center;gap:12px;">${window.schoolData?.logo?`<img src="${window.schoolData.logo}" style="width:42px;height:42px;border-radius:50%;object-fit:contain;background:#fff;padding:3px;border:1.5px solid #E5C878;">`:'🏫'}<div><b style="font-size:16px;color:#F5DF98;">${esc(window.schoolData?.name||'School Admin')}</b><div style="font-size:11.5px;opacity:.9;">👑 ${esc(getActorName())}</div></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;"><button type="button" class="btn-xs" data-saas-notif-btn="1" onclick="window._saasEnableNotifications()">${getNotifLabel()}</button><select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;" onchange="applyPcHubLook(this.value);call('PUT','/saas/school-appearance',{pc_hub_look:this.value},true).catch(()=>{});">${PC_HUB_LOOKS.map(l=>`<option value="${l.id}" ${l.id===curL?'selected':''}>${l.name}</option>`).join('')}</select><button type="button" class="pc-theme-btn btn-xs" onclick="window._saasTogglePcTheme(event,'pcThemeMenu')">🎨 Theme ▾</button><div class="pc-theme-menu" id="pcThemeMenu">${(typeof THEME_LIST!=='undefined'?THEME_LIST:[]).map(t=>`<button type="button" class="theme-option ${curT===t.id?'active':''}" data-set-theme="${t.id}" onclick="applyTheme('${t.id}');document.getElementById('pcThemeMenu').classList.remove('open');"><span class="theme-dot" style="background:${t.grad};"></span>${t.name}</button>`).join('')}</div><button class="green btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">🏠 All Modules</button><button class="gray btn-xs" onclick="logout()">Logout</button></div>`;
@@ -767,27 +768,34 @@ window._saasParentLogoutAllDevices=()=>confirmModal('Logout All Other Devices','
   toast(r.message||'Logged out!');document.getElementById('p-sec-bar')?.remove();window._saasInjectParentSecurityBar();
 },'Yes, Logout All');
 
-window._saasRefreshAdminHqUI=async()=>{
-  if(!token||!sess||sess.role!=='Admin')return;
-  const hq=await call('GET','/saas/hq/context',undefined,true).catch(()=>({enabled:false,branches:[]}));
-  window._saasHqCtx=hq;
-  const menu=document.querySelector('.sidebar-menu'),oldSw=document.getElementById('hq-branch-switcher-wrap');
-  if(oldSw)oldSw.remove();
-  if(!hq?.enabled){
-    document.querySelector('[data-saas-hq-tab="1"]')?.remove();
-    return;
-  }
-  if(menu&&!menu.querySelector('[data-saas-hq-tab="1"]')){
-    const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasHqTab='1';el.innerHTML='🏢 All Branches Hisab';el.onclick=()=>aTab('HQReport',el);
-    menu.insertBefore(el,menu.children[2]||null);
-  }
-  const opts=(hq.branches||[]).map(b=>`<option value="${b.id}" ${Number(b.id)===Number(hq.current_school_id)?'selected':''}>${b.is_main?'🏢 Main: ':'↳ '}${esc(b.branch_name||b.name)}${b.status==='locked'?' (Locked)':''}</option>`).join('');
-  const tb=document.getElementById('admin-pc-topbar');
-  if(tb&&tb.children[1]){
-    const w=document.createElement('div');w.id='hq-branch-switcher-wrap';w.style.cssText='display:inline-flex;gap:6px;align-items:center;';
-    w.innerHTML=`<select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;border-color:#E5C878!important;" onchange="window._saasSwitchHqBranch(this.value)">${opts}</select><button type="button" class="green btn-xs" onclick="aTab('HQReport',document.querySelector('[data-saas-hq-tab]'))">📊 All Branches</button>`;
-    tb.children[1].insertBefore(w,tb.children[1].firstChild);
-  }
+window._saasRefreshAdminHqUI=async(force=false)=>{
+  if(!token||!sess||sess.role!=='Admin'||window._saasHqBusy)return;
+  window._saasHqBusy=true;
+  try{
+    const hq=await call('GET','/saas/hq/context',undefined,true).catch(()=>({enabled:false,branches:[]}));
+    window._saasHqCtx=hq;
+    const menu=document.querySelector('.sidebar-menu'),oldSw=document.getElementById('hq-branch-switcher-wrap');
+    if(!hq?.enabled){
+      if(oldSw)oldSw.remove();
+      document.querySelector('[data-saas-hq-tab="1"]')?.remove();
+      return;
+    }
+    if(menu&&!menu.querySelector('[data-saas-hq-tab="1"]')){
+      const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasHqTab='1';el.innerHTML='🏢 All Branches Hisab';el.onclick=()=>aTab('HQReport',el);
+      menu.insertBefore(el,menu.children[2]||null);
+    }
+    const hqSig=JSON.stringify({c:hq.current_school_id,b:(hq.branches||[]).map(x=>`${x.id}:${x.branch_name}:${x.status}`)});
+    if(oldSw&&oldSw.dataset.hqSig===hqSig&&!force)return;
+    if(oldSw&&oldSw.contains(document.activeElement))return;
+    if(oldSw)oldSw.remove();
+    const opts=(hq.branches||[]).map(b=>`<option value="${b.id}" ${Number(b.id)===Number(hq.current_school_id)?'selected':''}>${b.is_main?'🏢 Main: ':'↳ '}${esc(b.branch_name||b.name)}${b.status==='locked'?' (Locked)':''}</option>`).join('');
+    const tb=document.getElementById('admin-pc-topbar');
+    if(tb&&tb.children[1]){
+      const w=document.createElement('div');w.id='hq-branch-switcher-wrap';w.dataset.hqSig=hqSig;w.style.cssText='display:inline-flex;gap:6px;align-items:center;';
+      w.innerHTML=`<select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;border-color:#E5C878!important;" onchange="window._saasSwitchHqBranch(this.value)">${opts}</select><button type="button" class="green btn-xs" onclick="aTab('HQReport',document.querySelector('[data-saas-hq-tab]'))">📊 All Branches</button>`;
+      tb.children[1].insertBefore(w,tb.children[1].firstChild);
+    }
+  }finally{window._saasHqBusy=false;}
 };
 window._saasSwitchHqBranch=async bid=>{
   try{
