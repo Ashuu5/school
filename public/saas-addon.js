@@ -546,6 +546,7 @@ window._sfRefreshActiveView=async(metaChanged=false)=>{
     else if(t==='SaasSalesTeam')await renderSaasSalesTeam();
     else if(t==='SaasProfitLoss')await renderSaasProfitLoss();
     else if(t==='SaasMedia')await renderSaasMediaManager();
+    else if(t==='SaasBranches')await renderSaasBranchesManager();
     else if(t==='SaasClasses')await renderSaasClassManager();
     else if(t==='Schools'&&typeof saTab==='function')await saTab('Schools');
   }
@@ -653,6 +654,7 @@ function enhanceAllPortalsSidebars(){
     const _addStMenu=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Add Student'));
     addA('data-saas-bulkpromo-tab','⬆️ Bulk Promote / Demote','BulkPromote',_addStMenu?_addStMenu.nextSibling:null);
     addA('data-saas-ppins-tab','🔑 Parent PINs','ParentPins',_addStMenu?_addStMenu.nextSibling:null);
+    if(window._saasHqCtx?.enabled)addA('data-saas-hq-tab','🏢 All Branches Hisab','HQReport',_addStMenu?_addStMenu.nextSibling:null);
     const msgEl=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Messages'));
     addA('data-saas-chat-tab','💬 Parent & Staff Chat <span class="chat-unread-pill" id="adm-chat-menu-badge" style="display:none;"></span>','Chat',msgEl);
     addA('data-saas-comp-tab','📢 Student Complaints <span class="chat-unread-pill" id="adm-comp-menu-badge" style="display:none;"></span>','Complaints',msgEl);
@@ -664,6 +666,7 @@ addA('data-saas-act-tab','📋 Teacher Activity & Marks','TeacherActivity',subEl
     addA('data-saas-app-tab','📱 App, QR & Payments','AppBilling',setEl);
     addSidebarNotifBtn(menu);
     const main=document.querySelector('.main-content');
+    window._saasRefreshAdminHqUI();
     if(main&&!document.getElementById('admin-pc-topbar')){
       const curT=localStorage.getItem(getThemeKey())||'emerald',curL=getActivePcLook(),tb=document.createElement('div');tb.id='admin-pc-topbar';tb.className='no-print';
       tb.innerHTML=`<div style="display:flex;align-items:center;gap:12px;">${window.schoolData?.logo?`<img src="${window.schoolData.logo}" style="width:42px;height:42px;border-radius:50%;object-fit:contain;background:#fff;padding:3px;border:1.5px solid #E5C878;">`:'🏫'}<div><b style="font-size:16px;color:#F5DF98;">${esc(window.schoolData?.name||'School Admin')}</b><div style="font-size:11.5px;opacity:.9;">👑 ${esc(getActorName())}</div></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;"><button type="button" class="btn-xs" data-saas-notif-btn="1" onclick="window._saasEnableNotifications()">${getNotifLabel()}</button><select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;" onchange="applyPcHubLook(this.value);call('PUT','/saas/school-appearance',{pc_hub_look:this.value},true).catch(()=>{});">${PC_HUB_LOOKS.map(l=>`<option value="${l.id}" ${l.id===curL?'selected':''}>${l.name}</option>`).join('')}</select><button type="button" class="pc-theme-btn btn-xs" onclick="window._saasTogglePcTheme(event,'pcThemeMenu')">🎨 Theme ▾</button><div class="pc-theme-menu" id="pcThemeMenu">${(typeof THEME_LIST!=='undefined'?THEME_LIST:[]).map(t=>`<button type="button" class="theme-option ${curT===t.id?'active':''}" data-set-theme="${t.id}" onclick="applyTheme('${t.id}');document.getElementById('pcThemeMenu').classList.remove('open');"><span class="theme-dot" style="background:${t.grad};"></span>${t.name}</button>`).join('')}</div><button class="green btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">🏠 All Modules</button><button class="gray btn-xs" onclick="logout()">Logout</button></div>`;
@@ -764,6 +767,80 @@ window._saasParentLogoutAllDevices=()=>confirmModal('Logout All Other Devices','
   toast(r.message||'Logged out!');document.getElementById('p-sec-bar')?.remove();window._saasInjectParentSecurityBar();
 },'Yes, Logout All');
 
+window._saasRefreshAdminHqUI=async()=>{
+  if(!token||!sess||sess.role!=='Admin')return;
+  const hq=await call('GET','/saas/hq/context',undefined,true).catch(()=>({enabled:false,branches:[]}));
+  window._saasHqCtx=hq;
+  const menu=document.querySelector('.sidebar-menu'),oldSw=document.getElementById('hq-branch-switcher-wrap');
+  if(oldSw)oldSw.remove();
+  if(!hq?.enabled){
+    document.querySelector('[data-saas-hq-tab="1"]')?.remove();
+    return;
+  }
+  if(menu&&!menu.querySelector('[data-saas-hq-tab="1"]')){
+    const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasHqTab='1';el.innerHTML='🏢 All Branches Hisab';el.onclick=()=>aTab('HQReport',el);
+    menu.insertBefore(el,menu.children[2]||null);
+  }
+  const opts=(hq.branches||[]).map(b=>`<option value="${b.id}" ${Number(b.id)===Number(hq.current_school_id)?'selected':''}>${b.is_main?'🏢 Main: ':'↳ '}${esc(b.branch_name||b.name)}${b.status==='locked'?' (Locked)':''}</option>`).join('');
+  const tb=document.getElementById('admin-pc-topbar');
+  if(tb&&tb.children[1]){
+    const w=document.createElement('div');w.id='hq-branch-switcher-wrap';w.style.cssText='display:inline-flex;gap:6px;align-items:center;';
+    w.innerHTML=`<select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;border-color:#E5C878!important;" onchange="window._saasSwitchHqBranch(this.value)">${opts}</select><button type="button" class="green btn-xs" onclick="aTab('HQReport',document.querySelector('[data-saas-hq-tab]'))">📊 All Branches</button>`;
+    tb.children[1].insertBefore(w,tb.children[1].firstChild);
+  }
+};
+window._saasSwitchHqBranch=async bid=>{
+  try{
+    toast('Switching branch...','info');
+    const r=await call('POST','/saas/hq/switch-branch',{branch_id:Number(bid)});
+    token=r.token;sess={role:'Admin',name:r.name,id:r.id,school:r.school,user:sess?.user||'admin'};
+    setSchoolSlug(r.school);sessionStorage.setItem('token',token);sessionStorage.setItem('sess',JSON.stringify(sess));
+    try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}
+    await fetchSaasBootstrap(true);await loadBgLogo();await loadAllSubjects();
+    await _origAdminPanelFn();enhanceAllPortalsSidebars();
+    toast(`🏢 Switched to ${r.branch_name}!`);
+  }catch(e){window._saasRefreshAdminHqUI();}
+};
+window._saasRenderAdminHqReport=async()=>{
+  const b=$('#a-body');if(!b)return;
+  const MONTHS_H=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const mo=$('#hq-rep-m')?.value||MONTHS_H[new Date().getMonth()],yr=$('#hq-rep-y')?.value||String(new Date().getFullYear());
+  b.innerHTML='<div class="card">Loading Combined Branches Report...</div>';
+  try{
+    const d=await call('GET',`/saas/hq/finance-report?month=${encodeURIComponent(mo)}&year=${encodeURIComponent(yr)}`),t=d.totals,cur=d.currency||'Rs.';
+    b.innerHTML=`<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <h2 class="m0">🏢 All Branches Combined Hisab Kitab (${esc(d.month)} ${esc(d.year)})</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="hq-rep-m" class="custom-select m0" style="width:auto;" onchange="window._saasRenderAdminHqReport()">${MONTHS_H.map(m=>`<option ${m===d.month?'selected':''}>${m}</option>`).join('')}</select>
+          <input id="hq-rep-y" type="number" class="custom-input m0" style="width:90px;" value="${esc(d.year)}" onchange="window._saasRenderAdminHqReport()">
+        </div>
+      </div>
+      <div class="stat-summary-bar">
+        <div class="stat-chip"><small>🏢 Campuses</small><b>${d.branches.length}</b></div>
+        <div class="stat-chip"><small>🎓 Total Students</small><b>${t.students}</b></div>
+        <div class="stat-chip"><small>👨‍🏫 Total Teachers</small><b>${t.teachers}</b></div>
+        <div class="stat-chip"><small>💵 Combined Collection</small><b style="color:#16a34a;">${esc(cur)} ${t.totalIncome.toLocaleString()}</b></div>
+        <div class="stat-chip"><small>💸 Combined Expenses</small><b style="color:#dc2626;">${esc(cur)} ${t.totalExpense.toLocaleString()}</b></div>
+        <div class="stat-chip" style="border:2px solid ${t.netProfit>=0?'#16a34a':'#dc2626'};"><small>📈 Combined Net Profit</small><b style="color:${t.netProfit>=0?'#16a34a':'#dc2626'};">${esc(cur)} ${t.netProfit.toLocaleString()}</b></div>
+      </div>
+      <div class="table-wrap"><table>
+        <tr><th>Branch</th><th>Students</th><th>Teachers</th><th>Student Fees</th><th>Extra Income</th><th>Total Income</th><th>Salaries</th><th>Other Exp</th><th>Net Profit / Loss</th><th>Switch</th></tr>
+        ${d.branches.map(br=>`<tr>
+          <td><b>${esc(br.branch_name)}</b> ${br.is_main?'<span class="badge ok">Main</span>':''}<br><small>${esc(br.name)} (${esc(br.slug)})</small></td>
+          <td><b>${br.students}</b></td><td>${br.teachers}</td>
+          <td>${esc(br.currency)} ${br.fees.toLocaleString()}</td>
+          <td>${esc(br.currency)} ${br.extra.toLocaleString()}</td>
+          <td><b style="color:#16a34a;">${esc(br.currency)} ${br.totalIncome.toLocaleString()}</b></td>
+          <td>${esc(br.currency)} ${br.salaries.toLocaleString()}</td>
+          <td>${esc(br.currency)} ${br.expenses.toLocaleString()}</td>
+          <td><span class="badge ${br.netProfit>=0?'ok':'lock'}">${esc(br.currency)} ${br.netProfit.toLocaleString()}</span></td>
+          <td><button type="button" class="green btn-xs" onclick="window._saasSwitchHqBranch(${br.id})">🚀 Open</button></td>
+        </tr>`).join('')}
+      </table></div>
+    </div>`;
+  }catch(e){b.innerHTML=`<div class="card msg lock">${esc(e?.error||'Multi-Branch HQ access is disabled.')}</div>`;}
+};
 window._saasOpenAdminParentPins=async()=>{
   if(!document.getElementById('adm-pp-box'))return aTab('ParentPins',document.querySelector('[data-saas-ppins-tab="1"]'));
   const d=await call('GET','/saas/admin-parent-accounts'),list=d.parents||[];window._admParentVaultList=list;
@@ -1146,6 +1223,7 @@ window.aTab=async function(name,el){
   if(name==='Complaints'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderPortalComplaints('#a-body');$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='BulkPromote'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminBulkPromote();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='ParentPins'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');$('#a-body').innerHTML='<div class="card"><div id="adm-pp-box" style="padding:10px;text-align:center;">Loading Parent Passwords...</div></div>';$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);await window._saasOpenAdminParentPins();return;}
+  if(name==='HQReport'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await window._saasRenderAdminHqReport();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='ExamsManage'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminExamsManager();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
 if(name==='TeacherActivity'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');await renderAdminActivityCards();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
   if(name==='DownloadHistory'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');renderAdminDownloadHistory();$('#a-body').insertAdjacentHTML('afterbegin',backBarHtml);return;}
@@ -1597,6 +1675,7 @@ function enhanceSuperAdmin(){
   addM('data-sa-support','🤖 Support Chats <span class="chat-unread-pill" id="sa-support-unread-badge" style="display:none;"></span>','SaasSupportChats');
   addM('data-sa-paycfg','💳 Gateways & Country Modes','SaasPayments');
   addM('data-sa-media','🎬 Landing Media (Video/Img)','SaasMedia');
+  addM('data-sa-branches','🏢 Branch Network & HQ','SaasBranches');
   addM('data-sa-classes','🏫 Classes & Upgrades','SaasClasses');
   addM('data-sa-boards','📚 Boards & Default Test','SaasBoards');
   addM('data-sa-sales','💼 Sales Team & Commission','SaasSalesTeam');
@@ -1645,7 +1724,7 @@ window.saTab=async function(name,el,_isAuto=false){
   pushNav(()=>window.saTab(name));
   if(name==='SaasHub'){$$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');return renderSuperAdminCardHub();}
   const backBarHtml=`<div class="no-print sa-pc-back" style="margin-bottom:10px;"><button type="button" class="gray btn-xs" onclick="saTab('SaasHub',document.querySelector('[data-sa-dash-tab]'))">← Back to All SuperAdmin Modules</button></div>`;
-  if(['SaasSearch','SaasOverview','SaasDataManager','SaasSupportChats','SaasPayments','SaasMedia','SaasClasses','SaasBoards','SaasSalesTeam','SaasProfitLoss'].includes(name)){
+  if(['SaasSearch','SaasOverview','SaasDataManager','SaasSupportChats','SaasPayments','SaasMedia','SaasBranches','SaasClasses','SaasBoards','SaasSalesTeam','SaasProfitLoss'].includes(name)){
     $$('.sidebar-item').forEach(t=>t.classList.remove('active'));if(el)el.classList.add('active');
     if(name==='SaasSearch')await renderSaasGlobalSearch();
     else if(name==='SaasOverview')await renderSaasOverview();
@@ -1653,6 +1732,7 @@ window.saTab=async function(name,el,_isAuto=false){
     else if(name==='SaasSupportChats')await renderSaasSupportChats();
     else if(name==='SaasPayments')await renderSaasPaymentsConfig();
     else if(name==='SaasMedia')await renderSaasMediaManager();
+    else if(name==='SaasBranches')await renderSaasBranchesManager();
     else if(name==='SaasClasses')await renderSaasClassManager();
     else if(name==='SaasBoards')await renderSaasBoardsAndDemo();
     else if(name==='SaasSalesTeam')await renderSaasSalesTeam();
@@ -1835,8 +1915,10 @@ window._saSwitchOv=function(tab,el){
   if(tab==='pending'){
     box.innerHTML=`<h3>🆕 New Signups (${d.pendingSignups.length})</h3><div class="table-wrap"><table><tr><th>Ref / Logo</th><th>School, Country & Contact</th><th>Plan, Trx & Screenshot</th><th>Action</th></tr>${d.pendingSignups.map((p,i)=>`<tr><td><b>${esc(p.ref_code)}</b><br>${p.sales_code?`<span class="badge ok">💼 ${esc(p.sales_partner_name||'-')} (${esc(p.sales_code)})</span><br>`:''}${p.logo?`<img src="${p.logo}" style="width:42px;height:42px;object-fit:contain;border-radius:8px;border:1px solid #ddd;">`:'<small>No Logo</small>'}</td><td><b>${esc(p.name)}</b> (${esc(p.slug)})<br><span class="badge info">🌍 ${esc(p.country||'PK')}${p.ip_country?` • IP: ${esc(p.ip_country)}`:''}</span>${p.ip_country&&p.country&&p.ip_country!==p.country?' <span class="badge lock">⚠️ Country Mismatch</span>':''}<br><small>Admin: ${esc(p.admin_user)} • 📞 ${esc(p.phone||'-')} • ✉️ ${esc(p.email||'-')}</small></td><td><span class="badge info">${esc(p.billing_cycle)}</span> <b>${esc(p.currency)} ${p.amount}</b><br><small>${esc(p.pay_method)} • <code>${esc(p.trx_id||'-')}</code></small>${p.proof_image?`<br><button class="btn-xs" style="margin-top:4px;" onclick="window._saViewProofImg(window._saOverviewData.pendingSignups[${i}].proof_image,'${esc(p.name)}')">🖼️ Screenshot</button>`:''}</td><td style="display:flex;gap:6px;flex-wrap:wrap;"><button class="green btn-xs" onclick="window._saApproveSignup(${p.id})">✅ Verify & Build APK</button><button class="red btn-xs" onclick="window._saRejectSignup(${p.id})">✕</button></td></tr>`).join('')||'<tr><td colspan="4">No pending signups.</td></tr>'}</table></div><h3 style="margin-top:18px;">💳 Renewal Requests (${d.renewalRequests.length})</h3><div class="table-wrap"><table><tr><th>Date</th><th>School</th><th>Plan</th><th>Amount, Trx & Screenshot</th><th>Action</th></tr>${d.renewalRequests.map((r,i)=>`<tr><td>${esc((r.created_at||'').slice(0,10))}</td><td><b>${esc(r.school_name)}</b></td><td>${esc(r.billing_cycle||'monthly')}</td><td><b>${esc(r.currency)} ${r.amount}</b><br><small>${esc(r.method)} • <code>${esc(r.trx_id)}</code></small>${r.proof_image?`<br><button class="btn-xs" style="margin-top:4px;" onclick="window._saViewProofImg(window._saOverviewData.renewalRequests[${i}].proof_image,'${esc(r.school_name)}')">🖼️ Screenshot</button>`:''}</td><td><button class="green btn-xs" onclick="window._saApproveRenew(${r.id})">✅ Approve</button> <button class="red btn-xs" onclick="window._saRejectRenew(${r.id})">✕</button></td></tr>`).join('')||'<tr><td colspan="5">None</td></tr>'}</table></div>`;
   }else if(tab==='paid'){
-    const cf=window._saasState.saCountryFilter||'',allL=d.paidSchools||[],countries=[...new Set(allL.map(s=>s.country||'PK'))],list=cf?allL.filter(s=>(s.country||'PK')===cf):allL;
-    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;"><div style="display:flex;gap:8px;align-items:center;flex:1;min-width:260px;flex-wrap:wrap;"><label class="m0" style="white-space:nowrap;"><b>🏫 Select School:</b></label><select id="sa-ov-school-sel" class="custom-select m0" style="flex:1;min-width:220px;" onchange="window._saSelectOverviewSchool(this.value)">${list.map((s,i)=>`<option value="${s.id}" ${Number(s.id)===Number(window._saasState.saSelectedSchoolId)?'selected':''}>#${i+1} [${esc(s.country||'PK')}] ${esc(s.name)} (${esc(s.slug)}) — ${esc(s.status)} | Exp: ${esc(s.next_due_date||'-')}</option>`).join('')||'<option value="">No schools</option>'}</select><select class="custom-select m0" style="width:auto;" onchange="window._saasState.saCountryFilter=this.value;window._saSwitchOv('paid',document.querySelector('#sa-ov-tabs .tab:nth-child(2)'))"><option value="">🌐 All Countries (${allL.length})</option>${countries.map(c=>`<option value="${esc(c)}" ${c===cf?'selected':''}>🌍 ${esc(c)} (${allL.filter(x=>(x.country||'PK')===c).length})</option>`).join('')}</select></div><button class="btn-xs" onclick="window._saRebuildAllApks()">🔄 Rebuild All School APKs</button></div><div id="sa-sel-school-detail" style="margin-bottom:18px;"></div><h3>📋 Sequential School Directory (${list.length})</h3><div class="table-wrap"><table><tr><th>#</th><th>School & Country</th><th>Active Plan & Bought Count</th><th>Paid / Expiry</th><th>Status / APK</th><th>Quick Actions</th></tr>${list.map((s,i)=>`<tr style="${Number(s.id)===Number(window._saasState.saSelectedSchoolId)?'background:#FAF6EC;':''}"><td><b>${i+1}</b></td><td><b>${esc(s.name)}</b> <span class="badge info">${esc(s.country||'PK')}${s.ip_country?` • RegIP:${esc(s.ip_country)}`:''}${s.last_ip_country?` • LiveIP:${esc(s.last_ip_country)}`:''} • Students: ${s.student_count||0}/${Number(s.max_students)>0?s.max_students:'Unlim'}</span>${s.over_limit_spotted?` <span class="badge lock">🚨 SPOTTED: Over Limit (${s.student_count}/${s.max_students})</span>`:''}${s.expiry_state==='expiring_soon'?` <span class="badge leave">⚠️ Expiring (${s.days_to_expiry}d)</span>`:s.expiry_state==='expired_grace'?` <span class="badge lock">⌛ Expired (Grace ${5+s.days_to_expiry}d)</span>`:''}${(s.last_ip_country&&s.country&&s.last_ip_country!==s.country)||(s.ip_country&&s.country&&s.ip_country!==s.country)?' <span class="badge lock">🚨 Country Mismatch</span>':''}<br><small>${esc(s.slug)} • Ref: ${esc(s.ref_code||'-')}${s.sales_code?` • <span class="badge ok">💼 ${esc(s.sales_partner_name||'-')} (${esc(s.sales_code)})</span>`:''} • 📞 ${esc(s.phone||'-')}</small></td><td><span class="badge info">${esc(d.pricing?.[s.system_type]?.label||s.system_type||'PK_BOARDS')}</span><br><small>${esc(s.plan_cycle||'monthly')} • <b>${esc(s.currency||'Rs.')} ${s.monthly_fee||0}</b> • Plans: <b>${(s.bought_plans||[]).length}</b></small></td><td>Paid: ${esc(s.last_paid_date||'-')}<br>Exp: <b>${esc(s.next_due_date||'-')}</b></td><td><span class="badge ${s.status==='active'?'ok':'lock'}">${esc(s.status)} (${esc(s.plan_status||'-')})</span><br><small>APK: ${esc(s.apk_status||'none')}</small></td><td style="display:flex;gap:4px;flex-wrap:wrap;"><button class="green btn-xs" onclick="document.getElementById('sa-ov-school-sel').value='${s.id}';window._saSelectOverviewSchool(${s.id});document.getElementById('sa-sel-school-detail')?.scrollIntoView({behavior:'smooth'});">📋 Select & View Plans</button><button class="${s.status==='active'?'red':'green'} btn-xs" onclick="toggleSchoolStatus(${s.id},'${s.status}').then(()=>renderSaasOverview('paid'))">${s.status==='active'?'🔒 Lock':'🔓 Unlock'}</button><button class="btn-xs" onclick="window._saManageSchoolModal(${s.id})">⚙️ Subscribe</button></td></tr>`).join('')||'<tr><td colspan="6">None</td></tr>'}</table></div>`;
+    const cf=window._saasState.saCountryFilter||'',bf=window._saasState.saBranchFilter||'',allL=d.paidSchools||[],parentIds=new Set(allL.filter(x=>Number(x.parent_school_id)>0).map(x=>Number(x.parent_school_id))),nameById=new Map(allL.map(x=>[Number(x.id),x.name])),countries=[...new Set(allL.map(s=>s.country||'PK'))];
+    const list=allL.filter(s=>(!cf||(s.country||'PK')===cf)&&(!bf||(bf==='multi'?(Number(s.parent_school_id)>0||parentIds.has(Number(s.id))||Number(s.hq_access_enabled)===1):(Number(s.parent_school_id)===0&&!parentIds.has(Number(s.id))&&Number(s.hq_access_enabled)!==1))));
+    const brTag=s=>{if(Number(s.parent_school_id)>0)return ` <span class="badge leave">↳ Branch of ${esc(nameById.get(Number(s.parent_school_id))||'Main')}</span>`;if(parentIds.has(Number(s.id))||Number(s.hq_access_enabled)===1)return ` <span class="badge ok">🏢 Main Campus${Number(s.hq_access_enabled)?' (HQ ON)':''}</span>`;return ' <span class="badge info">🏫 Single</span>';};
+    box.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;"><div style="display:flex;gap:8px;align-items:center;flex:1;min-width:260px;flex-wrap:wrap;"><label class="m0" style="white-space:nowrap;"><b>🏫 Select School:</b></label><select id="sa-ov-school-sel" class="custom-select m0" style="flex:1;min-width:220px;" onchange="window._saSelectOverviewSchool(this.value)">${list.map((s,i)=>`<option value="${s.id}" ${Number(s.id)===Number(window._saasState.saSelectedSchoolId)?'selected':''}>#${i+1} [${esc(s.country||'PK')}] ${esc(s.name)} (${esc(s.slug)}) — ${esc(s.status)} | Exp: ${esc(s.next_due_date||'-')}</option>`).join('')||'<option value="">No schools</option>'}</select><select class="custom-select m0" style="width:auto;" onchange="window._saasState.saBranchFilter=this.value;window._saSwitchOv('paid',document.querySelector('#sa-ov-tabs .tab:nth-child(2)'))"><option value="" ${bf===''?'selected':''}>All Types (${allL.length})</option><option value="multi" ${bf==='multi'?'selected':''}>🏢 Main &amp; Branches</option><option value="single" ${bf==='single'?'selected':''}>🏫 Single Schools</option></select><select class="custom-select m0" style="width:auto;" onchange="window._saasState.saCountryFilter=this.value;window._saSwitchOv('paid',document.querySelector('#sa-ov-tabs .tab:nth-child(2)'))"><option value="">🌐 All Countries (${allL.length})</option>${countries.map(c=>`<option value="${esc(c)}" ${c===cf?'selected':''}>🌍 ${esc(c)} (${allL.filter(x=>(x.country||'PK')===c).length})</option>`).join('')}</select></div><button class="btn-xs" onclick="window._saRebuildAllApks()">🔄 Rebuild All School APKs</button></div><div id="sa-sel-school-detail" style="margin-bottom:18px;"></div><h3>📋 Sequential School Directory (${list.length})</h3><div class="table-wrap"><table><tr><th>#</th><th>School & Country</th><th>Active Plan & Bought Count</th><th>Paid / Expiry</th><th>Status / APK</th><th>Quick Actions</th></tr>${list.map((s,i)=>`<tr style="${Number(s.id)===Number(window._saasState.saSelectedSchoolId)?'background:#FAF6EC;':''}"><td><b>${i+1}</b></td><td><b>${esc(s.name)}</b>${brTag(s)} <span class="badge info">${esc(s.country||'PK')}${s.ip_country?` • RegIP:${esc(s.ip_country)}`:''}${s.last_ip_country?` • LiveIP:${esc(s.last_ip_country)}`:''} • Students: ${s.student_count||0}/${Number(s.max_students)>0?s.max_students:'Unlim'}</span>${s.over_limit_spotted?` <span class="badge lock">🚨 SPOTTED: Over Limit (${s.student_count}/${s.max_students})</span>`:''}${s.expiry_state==='expiring_soon'?` <span class="badge leave">⚠️ Expiring (${s.days_to_expiry}d)</span>`:s.expiry_state==='expired_grace'?` <span class="badge lock">⌛ Expired (Grace ${5+s.days_to_expiry}d)</span>`:''}${(s.last_ip_country&&s.country&&s.last_ip_country!==s.country)||(s.ip_country&&s.country&&s.ip_country!==s.country)?' <span class="badge lock">🚨 Country Mismatch</span>':''}<br><small>${esc(s.slug)} • Ref: ${esc(s.ref_code||'-')}${s.sales_code?` • <span class="badge ok">💼 ${esc(s.sales_partner_name||'-')} (${esc(s.sales_code)})</span>`:''} • 📞 ${esc(s.phone||'-')}</small></td><td><span class="badge info">${esc(d.pricing?.[s.system_type]?.label||s.system_type||'PK_BOARDS')}</span><br><small>${esc(s.plan_cycle||'monthly')} • <b>${esc(s.currency||'Rs.')} ${s.monthly_fee||0}</b> • Plans: <b>${(s.bought_plans||[]).length}</b></small></td><td>Paid: ${esc(s.last_paid_date||'-')}<br>Exp: <b>${esc(s.next_due_date||'-')}</b></td><td><span class="badge ${s.status==='active'?'ok':'lock'}">${esc(s.status)} (${esc(s.plan_status||'-')})</span><br><small>APK: ${esc(s.apk_status||'none')}</small></td><td style="display:flex;gap:4px;flex-wrap:wrap;"><button class="green btn-xs" onclick="document.getElementById('sa-ov-school-sel').value='${s.id}';window._saSelectOverviewSchool(${s.id});document.getElementById('sa-sel-school-detail')?.scrollIntoView({behavior:'smooth'});">📋 Select & View Plans</button><button class="${s.status==='active'?'red':'green'} btn-xs" onclick="toggleSchoolStatus(${s.id},'${s.status}').then(()=>renderSaasOverview('paid'))">${s.status==='active'?'🔒 Lock':'🔓 Unlock'}</button><button class="btn-xs" onclick="window._saManageSchoolModal(${s.id})">⚙️ Subscribe</button></td></tr>`).join('')||'<tr><td colspan="6">None</td></tr>'}</table></div>`;
     window._saRenderSelectedSchoolPanel();
   }else if(tab==='records'){
     const todayStr=today();
@@ -2056,6 +2138,101 @@ window._saDelPartnerPayMethod=async idx=>{
 window._saSaveGlobalSalesPct=async()=>{const r=await call('PUT','/saas/superadmin/sales-commission',{sales_commission_pct:$('#sa-sales-pct').value,sales_install_commission_pct:$('#sa-sales-inst-pct').value});toast(`✅ Plan: ${r.sales_commission_pct}% | Install Fee: ${r.sales_install_commission_pct}% saved!`);renderSaasSalesTeam();};
 window._saUpdateSalesPartner=async(id,body)=>{await call('PUT',`/saas/superadmin/sales-team/${id}`,body);toast('✅ Updated!');renderSaasSalesTeam();};
 window._saDelSalesPartner=(id,nm)=>confirmModal('Delete Partner',`Remove "${nm}" from Sales Team?`,async()=>{await call('DELETE',`/saas/superadmin/sales-team/${id}`);toast('Deleted');renderSaasSalesTeam();});
+async function renderSaasBranchesManager(){
+  const b=$('#sa-body');b.innerHTML='<div class="card">Loading Branch Networks &amp; Hisab Kitab...</div>';
+  const d=await call('GET','/saas/superadmin/branches'),nets=d.networks||[],alone=d.standalone||[],all=d.allSchools||[];
+  const mainCands=all.filter(s=>Number(s.parent_school_id)===0);
+  const linkable=all.filter(s=>!nets.some(n=>Number(n.main.id)===Number(s.id)));
+  const fmtPaid=m=>Object.entries(m||{}).filter(([,v])=>v>0).map(([c,v])=>`${esc(c)} ${v.toLocaleString()}`).join(' + ')||'0';
+  b.innerHTML=`<div class="sa-hero-head"><div><h2>🏢 Multi-Branch Networks &amp; HQ Access Control</h2><small>Main Campuses + Branches alag show hon aur har ek ka Hisab Kitab • SuperAdmin se HQ Access ON/OFF karein</small></div></div>
+  <div class="card">
+    <div class="doc-card" style="display:block;background:#FAF6EC;border-color:#C8A24A;margin-bottom:18px;">
+      <h3 style="margin-top:0;">🔗 Link Any School as a Branch of Main Campus</h3>
+      <div class="row theme-filter-bar" style="margin-bottom:8px;">
+        <div><label>1. Select Main Campus (HQ)</label><select id="br-main-sel" class="custom-select">${mainCands.map(s=>`<option value="${s.id}">${esc(s.name)} (${esc(s.slug)})</option>`).join('')}</select></div>
+        <div><label>2. Select School to Make Branch</label><select id="br-child-sel" class="custom-select">${linkable.map(s=>`<option value="${s.id}">${esc(s.name)} (${esc(s.slug)})</option>`).join('')||'<option value="">No linkable schools</option>'}</select></div>
+        <div><label>3. Branch Label (Optional)</label><input id="br-label-inp" class="custom-input" placeholder="e.g. Johar Town Campus"></div>
+      </div>
+      <button type="button" class="green btn-xs" onclick="window._saLinkSchoolBranch()">🔗 Link as Branch</button>
+    </div>
+
+    <h2 style="margin-bottom:10px;">🏢 Group 1: Multi-Branch Schools &amp; Networks (${nets.length})</h2>
+    ${nets.length?nets.map(n=>{
+      const m=n.main,brs=n.branches,tot=n.totals,hqOn=Number(m.hq_access_enabled)===1;
+      const allRows=[{...m,_isMain:true},...brs.map(x=>({...x,_isMain:false}))];
+      return `<div class="doc-card" style="display:block;border:2px solid ${hqOn?'#16a34a':'#C8A24A'};margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <div>
+            <b style="font-size:16px;color:#19472F;">🏢 ${esc(m.name)}</b> <span class="badge info">${esc(m.branch_name||'Main Campus')}</span>
+            <span class="badge ${hqOn?'ok':'lock'}">${hqOn?'✅ HQ Multi-Branch Access: ON':'🔒 HQ Multi-Branch Access: OFF'}</span>
+            <div style="font-size:12px;color:#475569;margin-top:3px;">Campuses: <b>${tot.total_campuses}</b> (${tot.active_count} Active) • Combined Students: <b>${tot.total_students}</b> • Combined Paid SaaS Revenue: <b style="color:#16a34a;">${fmtPaid(tot.paid_by_currency)}</b></div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="${hqOn?'red':'green'} btn-xs" onclick="window._saToggleHqAccess(${m.id},${hqOn?0:1})">${hqOn?'🔒 Disable HQ Access':'✅ Enable HQ Access'}</button>
+            <button type="button" class="btn-xs" onclick="window._saManageSchoolModal(${m.id})">⚙️ Manage Main</button>
+          </div>
+        </div>
+        <div class="table-wrap"><table>
+          <tr><th>Campus / Branch</th><th>Students</th><th>Monthly Plan</th><th>Total SaaS Paid</th><th>Due Date</th><th>Status</th><th>Actions</th></tr>
+          ${allRows.map(r=>`<tr style="${r._isMain?'background:#EEF6F0;':''}">
+            <td><b>${r._isMain?'🏢 ':'↳ '}${esc(r.branch_name||r.name)}</b><br><small>${esc(r.name)} (${esc(r.slug)})</small></td>
+            <td><b>${r.student_count}</b></td>
+            <td>${esc(r.currency)} ${r.monthly_fee.toLocaleString()} <small>(${esc(r.plan_cycle||'monthly')})</small></td>
+            <td><b>${esc(r.currency)} ${r.saas_paid_total.toLocaleString()}</b> <small>(${r.bought_plans_count} plans)</small></td>
+            <td>${esc((r.next_due_date||'-').slice(0,10))}</td>
+            <td><span class="badge ${r.status==='active'?'ok':'lock'}">${esc(r.status)}</span></td>
+            <td style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button type="button" class="btn-xs" onclick="window._saEditBranchLabel(${r.id},'${esc(r.branch_name||r.name)}')">✏️</button>
+              <button type="button" class="green btn-xs" onclick="window._saManageSchoolModal(${r.id})">⚙️</button>
+              ${!r._isMain?`<button type="button" class="red btn-xs" onclick="window._saUnlinkBranch(${r.id},'${esc(r.name)}')">🔓 Unlink</button>`:''}
+            </td>
+          </tr>`).join('')}
+        </table></div>
+      </div>`;
+    }).join(''):'<div class="msg info" style="margin-bottom:16px;">No multi-branch networks yet. Link a branch above or enable HQ Access on any school!</div>'}
+
+    <h2 style="margin:20px 0 10px;">🏫 Group 2: Standalone / Single Schools (${alone.length})</h2>
+    <div class="table-wrap"><table>
+      <tr><th>#</th><th>School</th><th>Students</th><th>Plan &amp; Fee</th><th>Total SaaS Paid</th><th>Due Date</th><th>Status</th><th>HQ / Actions</th></tr>
+      ${alone.map((s,i)=>`<tr>
+        <td>${i+1}</td>
+        <td><b>${esc(s.name)}</b><br><small>${esc(s.slug)} • ${esc(s.system_type)}</small></td>
+        <td><b>${s.student_count}</b></td>
+        <td>${esc(s.currency)} ${s.monthly_fee.toLocaleString()} <small>(${esc(s.plan_cycle||'monthly')})</small></td>
+        <td><b>${esc(s.currency)} ${s.saas_paid_total.toLocaleString()}</b> <small>(${s.bought_plans_count})</small></td>
+        <td>${esc((s.next_due_date||'-').slice(0,10))}</td>
+        <td><span class="badge ${s.status==='active'?'ok':'lock'}">${esc(s.status)}</span></td>
+        <td style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button type="button" class="green btn-xs" onclick="window._saToggleHqAccess(${s.id},1)">🏢 Make HQ</button>
+          <button type="button" class="btn-xs" onclick="window._saManageSchoolModal(${s.id})">⚙️ Manage</button>
+        </td>
+      </tr>`).join('')||'<tr><td colspan="8">No standalone schools</td></tr>'}
+    </table></div>
+  </div>`;
+}
+window._saLinkSchoolBranch=async()=>{
+  const main_school_id=$('#br-main-sel')?.value,school_id=$('#br-child-sel')?.value,branch_name=$('#br-label-inp')?.value?.trim()||'';
+  if(!main_school_id||!school_id)return toast('Select Main Campus and Branch','error');
+  const r=await call('POST','/saas/superadmin/branches/update',{action:'link',main_school_id,school_id,branch_name});
+  toast(r.message||'Linked!');renderSaasBranchesManager();
+};
+window._saUnlinkBranch=(sid,nm)=>confirmModal('Unlink Branch',`Move "${nm}" back to Standalone Schools?`,async()=>{
+  const r=await call('POST','/saas/superadmin/branches/update',{action:'unlink',school_id:sid});
+  toast(r.message||'Unlinked!');renderSaasBranchesManager();
+});
+window._saToggleHqAccess=async(sid,val)=>{
+  const r=await call('POST','/saas/superadmin/branches/update',{action:'toggle_hq',school_id:sid,hq_access_enabled:val});
+  toast(r.message||'Updated!');renderSaasBranchesManager();
+};
+window._saEditBranchLabel=(sid,cur)=>{
+  promptModal('Branch Label','Enter Campus / Branch name (e.g. Main Campus, DHA Branch):',async v=>{
+    if(!String(v||'').trim())return;
+    const r=await call('POST','/saas/superadmin/branches/update',{action:'set_branch_name',school_id:sid,branch_name:v.trim()});
+    toast(r.message||'Updated!');renderSaasBranchesManager();
+  },false);
+  setTimeout(()=>{if($('#pm-inp'))$('#pm-inp').value=cur;},50);
+};
+
 async function renderSaasClassManager(){
   const b=$('#sa-body');b.innerHTML='<div class="card">Loading Classes &amp; Upgrade Requests...</div>';
   const d=await call('GET','/saas/superadmin/class-manager'),schools=d.schools||[],reqs=d.requests||[];

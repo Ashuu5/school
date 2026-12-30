@@ -83,7 +83,7 @@ module.exports = function registerSaasAddon(app, deps) {
       `CREATE TABLE IF NOT EXISTS saas_super_ledger(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT, category TEXT, currency TEXT DEFAULT '$', amount REAL, date TEXT, note TEXT, created_at TEXT)`,
       `CREATE TABLE IF NOT EXISTS saas_class_requests(id INTEGER PRIMARY KEY AUTOINCREMENT, school_id INTEGER, school_name TEXT, school_slug TEXT, system_type TEXT, currency TEXT, requested_classes TEXT, admin_note TEXT, pricing_type TEXT DEFAULT 'pending', amount REAL DEFAULT 0, pay_method TEXT DEFAULT '', trx_id TEXT DEFAULT '', proof_image TEXT DEFAULT '', superadmin_note TEXT DEFAULT '', status TEXT DEFAULT 'pending', created_at TEXT, reviewed_at TEXT)`
     ], 'write');
-    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN over_limit_spotted INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN over_limit_count INTEGER DEFAULT 0`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`, `ALTER TABLE pending_signups ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE super_schools ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE school_payments ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN commission_pct REAL DEFAULT 20`, `ALTER TABLE saas_sales_team ADD COLUMN note TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_method TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_account TEXT DEFAULT ''`, `ALTER TABLE saas_push_subs ADD COLUMN last_icon TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_hash TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_enc TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_methods TEXT DEFAULT '[]'`, `ALTER TABLE saas_sales_team ADD COLUMN install_commission_pct REAL`, `ALTER TABLE pending_signups ADD COLUMN setup_fee REAL DEFAULT 0`, `ALTER TABLE school_payments ADD COLUMN install_fee REAL DEFAULT 0`, `ALTER TABLE super_schools ADD COLUMN tier_id TEXT DEFAULT ''`]) { try { await masterDb.execute(sql); } catch (e) {} }
+    for (const sql of [`ALTER TABLE super_schools ADD COLUMN country TEXT DEFAULT 'PK'`,`ALTER TABLE super_schools ADD COLUMN system_type TEXT DEFAULT 'PK_BOARDS'`,`ALTER TABLE super_schools ADD COLUMN currency TEXT DEFAULT 'Rs.'`,`ALTER TABLE super_schools ADD COLUMN plan_status TEXT DEFAULT 'active'`,`ALTER TABLE super_schools ADD COLUMN plan_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE super_schools ADD COLUMN trial_ends_at TEXT`,`ALTER TABLE super_schools ADD COLUMN apk_status TEXT DEFAULT 'none'`,`ALTER TABLE super_schools ADD COLUMN last_apk_build_at TEXT`,`ALTER TABLE super_schools ADD COLUMN ref_code TEXT`,`ALTER TABLE super_schools ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_country TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN last_ip_seen_at TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN tier_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN over_limit_spotted INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN over_limit_count INTEGER DEFAULT 0`,`ALTER TABLE pending_signups ADD COLUMN ip_country TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE pending_signups ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE payment_requests ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE payment_requests ADD COLUMN max_students INTEGER DEFAULT 0`,`ALTER TABLE school_payments ADD COLUMN status TEXT DEFAULT 'active'`,`ALTER TABLE payment_requests ADD COLUMN billing_cycle TEXT DEFAULT 'monthly'`,`ALTER TABLE pending_signups ADD COLUMN proof_image TEXT`,`ALTER TABLE pending_signups ADD COLUMN admin_pass_enc TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN visitor_key TEXT`,`ALTER TABLE saas_support_chats ADD COLUMN is_read INTEGER DEFAULT 0`,`ALTER TABLE saas_support_chats ADD COLUMN media_type TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN media_data TEXT DEFAULT ''`,`ALTER TABLE saas_support_chats ADD COLUMN hidden_for TEXT DEFAULT ''`, `ALTER TABLE pending_signups ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE super_schools ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE school_payments ADD COLUMN sales_code TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN commission_pct REAL DEFAULT 20`, `ALTER TABLE saas_sales_team ADD COLUMN note TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_method TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_account TEXT DEFAULT ''`, `ALTER TABLE saas_push_subs ADD COLUMN last_icon TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_hash TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN pass_enc TEXT DEFAULT ''`, `ALTER TABLE saas_sales_team ADD COLUMN payout_methods TEXT DEFAULT '[]'`, `ALTER TABLE saas_sales_team ADD COLUMN install_commission_pct REAL`, `ALTER TABLE pending_signups ADD COLUMN setup_fee REAL DEFAULT 0`, `ALTER TABLE school_payments ADD COLUMN install_fee REAL DEFAULT 0`, `ALTER TABLE super_schools ADD COLUMN tier_id TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN parent_school_id INTEGER DEFAULT 0`,`ALTER TABLE super_schools ADD COLUMN branch_name TEXT DEFAULT ''`,`ALTER TABLE super_schools ADD COLUMN hq_access_enabled INTEGER DEFAULT 0`,`ALTER TABLE sessions ADD COLUMN hq_origin_school_id INTEGER DEFAULT 0`]) { try { await masterDb.execute(sql); } catch (e) {} }
     saasInitDone = true;
   }
 
@@ -1299,7 +1299,7 @@ res.setHeader('Cache-Control', 'no-store');
           masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM pending_signups WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })),
           masterDb.execute("SELECT COUNT(*) c, MAX(id) m FROM payment_requests WHERE status='pending'").catch(() => ({ rows: [{ c: 0, m: 0 }] })),
           masterDb.execute(`SELECT
-            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status||plan_status||COALESCE(next_due_date,'')),'') FROM super_schools) sc,
+            (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status||plan_status||COALESCE(next_due_date,'')||COALESCE(parent_school_id,0)||COALESCE(hq_access_enabled,0)||COALESCE(branch_name,'')),'') FROM super_schools) sc,
             (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM school_payments) py,
             (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status||commission_pct||COALESCE(install_commission_pct,'')),'') FROM saas_sales_team) st,
             (SELECT COUNT(*)||':'||COALESCE(MAX(id),0)||':'||COALESCE(GROUP_CONCAT(status),'') FROM saas_sales_withdrawals) sw,
@@ -1378,7 +1378,7 @@ res.setHeader('Cache-Control', 'no-store');
           (SELECT COUNT(*)||':'||COALESCE(MAX(id),0) FROM notifications) nt`).catch(() => ({ rows: [{}] }))
       ]);
       const scMetaRow = scMetaRes.rows[0] || {}, dsRow = dataSigRes.rows[0] || {};
-      const school_sig = `${req.school?.status || ''}|${req.school?.plan_status || ''}|${req.school?.next_due_date || ''}|${scMetaRow.name || ''}|${scMetaRow.l_len || 0}|${scMetaRow.currency || ''}|${scMetaRow.system_type || ''}|${scMetaRow.attendance_mode || ''}|${scMetaRow.period_count || 8}|${scMetaRow.id_label || ''}|${scMetaRow.login_key_type || ''}|${scMetaRow.result_template || ''}|${scMetaRow.voucher_template || ''}|${scMetaRow.pc_hub_look || ''}|${scMetaRow.exams || ''}|${scMetaRow.grading || ''}|${scMetaRow.st_len || 0}|${scMetaRow.sg_len || 0}`;
+      const school_sig = `${req.school?.status || ''}|${req.school?.plan_status || ''}|${req.school?.next_due_date || ''}|${req.school?.hq_access_enabled || 0}|${req.school?.parent_school_id || 0}|${scMetaRow.name || ''}|${scMetaRow.l_len || 0}|${scMetaRow.currency || ''}|${scMetaRow.system_type || ''}|${scMetaRow.attendance_mode || ''}|${scMetaRow.period_count || 8}|${scMetaRow.id_label || ''}|${scMetaRow.login_key_type || ''}|${scMetaRow.result_template || ''}|${scMetaRow.voucher_template || ''}|${scMetaRow.pc_hub_look || ''}|${scMetaRow.exams || ''}|${scMetaRow.grading || ''}|${scMetaRow.st_len || 0}|${scMetaRow.sg_len || 0}`;
       const data_sig = `${dsRow.st || ''}|${dsRow.tc || ''}|${dsRow.rc || ''}|${dsRow.fe || ''}|${dsRow.sa || ''}|${dsRow.ta || ''}|${dsRow.sm || ''}|${dsRow.sd || ''}|${dsRow.cs || ''}|${dsRow.cp || ''}|${dsRow.nt || ''}`;
       res.json({ unreadChats, latestChatId, latestChatMeta, latestCompId, openCompCount, unreadSupport, latestSupportId, latestBroadcastId, unreadNotifications, latestAlertText, latestCompText, onlineUsers, expiryDaysLeft, nextDueDate, planStatus, school_sig, data_sig });
     } catch (e) { res.json({ unreadChats: 0, latestChatId: 0, latestCompId: 0, openCompCount: 0, unreadSupport: 0, latestSupportId: 0, latestBroadcastId: 0 }); }
@@ -2348,7 +2348,7 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
     try {
       await ensureSaasMaster();
       const cfg = await getConfig();
-      const schools = (await masterDb.execute('SELECT id, name, slug, ref_code, sales_code, status, phone, email, country, ip_country, last_ip_country, last_ip_seen_at, max_students, tier_name, over_limit_spotted, over_limit_count, system_type, currency, monthly_fee, plan_status, plan_cycle, trial_ends_at, next_due_date, last_paid_date, apk_status, created_at FROM super_schools ORDER BY id ASC')).rows;
+      const schools = (await masterDb.execute('SELECT id, name, slug, ref_code, sales_code, status, phone, email, country, ip_country, last_ip_country, last_ip_seen_at, max_students, tier_name, over_limit_spotted, over_limit_count, system_type, currency, monthly_fee, plan_status, plan_cycle, trial_ends_at, next_due_date, last_paid_date, apk_status, parent_school_id, branch_name, hq_access_enabled, created_at FROM super_schools ORDER BY id ASC')).rows;
       const salesRows = (await masterDb.execute('SELECT code, name FROM saas_sales_team').catch(() => ({ rows: [] }))).rows;
       const salesNameMap = new Map(salesRows.map(x => [String(x.code || '').toUpperCase(), x.name]));
       const pendingSignups = (await masterDb.execute("SELECT id, ref_code, sales_code, name, slug, system_type, country, ip_country, currency, billing_cycle, amount, phone, email, logo, proof_image, admin_user, pay_method, trx_id, status, created_at FROM pending_signups WHERE status='pending' ORDER BY id DESC LIMIT 100")).rows.map(p => ({ ...p, sales_partner_name: salesNameMap.get(String(p.sales_code || '').toUpperCase()) || '' }));
@@ -2759,6 +2759,156 @@ app.get('/api/saas/superadmin/sales-team', auth(['SuperAdmin']), async (req, res
       }
       sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], '🎉 New Classes Unlocked!', `${finalClasses.join(', ')} added to your portal!`, `/?school=${sc.slug}`).catch(() => {});
       res.json({ ok: 1, message: `✅ Unlocked [${finalClasses.join(', ')}] for ${sc.name}!` });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/hq/context', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const originId = Number(req.sess.hq_origin_school_id || req.sess.school_id);
+      const originSc = (await masterDb.execute({ sql: 'SELECT id, name, slug, branch_name, status, hq_access_enabled, currency FROM super_schools WHERE id=?', args: [originId] })).rows[0];
+      if (!originSc || originSc.status === 'locked' || Number(originSc.hq_access_enabled) !== 1) return res.json({ enabled: false, branches: [] });
+      const children = (await masterDb.execute({ sql: 'SELECT id, name, slug, branch_name, status, currency FROM super_schools WHERE parent_school_id=? ORDER BY id ASC', args: [originId] })).rows;
+      if (!children.length) return res.json({ enabled: false, branches: [] });
+      const branches = [
+        { id: originSc.id, name: originSc.name, slug: originSc.slug, branch_name: originSc.branch_name || 'Main Campus', status: originSc.status, currency: originSc.currency, is_main: true },
+        ...children.map(c => ({ id: c.id, name: c.name, slug: c.slug, branch_name: c.branch_name || c.name, status: c.status, currency: c.currency, is_main: false }))
+      ];
+      res.json({ enabled: true, origin_school_id: originId, current_school_id: Number(req.sess.school_id), branches });
+    } catch (e) { res.json({ enabled: false, branches: [] }); }
+  });
+
+  app.post('/api/saas/hq/switch-branch', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const originId = Number(req.sess.hq_origin_school_id || req.sess.school_id);
+      const originSc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [originId] })).rows[0];
+      if (!originSc || originSc.status === 'locked' || Number(originSc.hq_access_enabled) !== 1) return res.status(403).json({ error: 'Multi-Branch HQ access is disabled by SuperAdmin.' });
+      const targetId = Number(req.body?.branch_id);
+      const targetSc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [targetId] })).rows[0];
+      if (!targetSc || (Number(targetSc.id) !== originId && Number(targetSc.parent_school_id) !== originId)) return res.status(403).json({ error: 'Branch not linked to this Main Campus.' });
+      if (targetSc.status === 'locked') return res.status(403).json({ error: `Branch "${targetSc.branch_name || targetSc.name}" is currently LOCKED.` });
+      const sdb = await getSchoolClient(targetSc);
+      const adm = (await sdb.execute("SELECT id, user, name FROM admins WHERE COALESCE(status,'active')='active' ORDER BY id ASC LIMIT 1")).rows[0];
+      const admId = adm?.id || 1, admUser = adm?.user || req.sess.user || 'admin';
+      const newTok = await createSession({ role: 'Admin', school_id: targetSc.id, school_slug: targetSc.slug, user_id: admId, user_key: admUser, name: `${req.sess.name || 'HQ Admin'}` });
+      await masterDb.execute({ sql: 'UPDATE sessions SET hq_origin_school_id=? WHERE token=?', args: [Number(targetSc.id) === originId ? 0 : originId, newTok] });
+      res.json({ ok: 1, token: newTok, role: 'Admin', name: req.sess.name || adm?.name || 'Admin', id: admId, school: targetSc.slug, branch_name: targetSc.branch_name || targetSc.name });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/hq/finance-report', auth(['Admin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const originId = Number(req.sess.hq_origin_school_id || req.sess.school_id);
+      const originSc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [originId] })).rows[0];
+      if (!originSc || originSc.status === 'locked' || Number(originSc.hq_access_enabled) !== 1) return res.status(403).json({ error: 'Multi-Branch HQ access is disabled.' });
+      const children = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE parent_school_id=? ORDER BY id ASC', args: [originId] })).rows;
+      const month = String(req.query.month || MONTHS[new Date().getMonth()]).trim(), year = String(req.query.year || new Date().getFullYear()).trim(), todayStr = new Date().toISOString().slice(0, 10);
+      const allBranches = [originSc, ...children];
+      const branches = await Promise.all(allBranches.map(async sc => {
+        try {
+          const sdb = await getSchoolClient(sc);
+          const [stR, tcR, attR, feR, salR, expR, colR] = await Promise.all([
+            sdb.execute('SELECT COUNT(*) c FROM students').catch(() => ({ rows: [{ c: 0 }] })),
+            sdb.execute('SELECT COUNT(*) c FROM teachers WHERE active=1').catch(() => ({ rows: [{ c: 0 }] })),
+            sdb.execute({ sql: "SELECT COUNT(*) c FROM records WHERE type='attendance' AND date=?", args: [todayStr] }).catch(() => ({ rows: [{ c: 0 }] })),
+            sdb.execute({ sql: 'SELECT amount FROM fees WHERE month=? AND CAST(year AS TEXT)=?', args: [month, year] }).catch(() => ({ rows: [] })),
+            sdb.execute({ sql: 'SELECT amount FROM salaries WHERE month=? AND CAST(year AS TEXT)=?', args: [month, year] }).catch(() => ({ rows: [] })),
+            sdb.execute({ sql: 'SELECT amount FROM school_expenses WHERE month=? AND CAST(year AS TEXT)=?', args: [month, year] }).catch(() => ({ rows: [] })),
+            sdb.execute({ sql: 'SELECT amount FROM school_extra_collections WHERE month=? AND CAST(year AS TEXT)=?', args: [month, year] }).catch(() => ({ rows: [] }))
+          ]);
+          const fees = feR.rows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+          const extra = colR.rows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+          const salaries = salR.rows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+          const expenses = expR.rows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+          const totalIncome = fees + extra, totalExpense = salaries + expenses;
+          return { id: sc.id, name: sc.name, slug: sc.slug, branch_name: sc.branch_name || (Number(sc.id) === originId ? 'Main Campus' : sc.name), is_main: Number(sc.id) === originId, status: sc.status, currency: sc.currency || 'Rs.', students: Number(stR.rows[0]?.c || 0), teachers: Number(tcR.rows[0]?.c || 0), att_today: Number(attR.rows[0]?.c || 0), fees, extra, totalIncome, salaries, expenses, totalExpense, netProfit: totalIncome - totalExpense };
+        } catch (e) {
+          return { id: sc.id, name: sc.name, slug: sc.slug, branch_name: sc.branch_name || sc.name, is_main: Number(sc.id) === originId, status: sc.status, currency: sc.currency || 'Rs.', students: 0, teachers: 0, att_today: 0, fees: 0, extra: 0, totalIncome: 0, salaries: 0, expenses: 0, totalExpense: 0, netProfit: 0 };
+        }
+      }));
+      const totals = branches.reduce((a, b) => ({ students: a.students + b.students, teachers: a.teachers + b.teachers, fees: a.fees + b.fees, extra: a.extra + b.extra, totalIncome: a.totalIncome + b.totalIncome, salaries: a.salaries + b.salaries, expenses: a.expenses + b.expenses, totalExpense: a.totalExpense + b.totalExpense, netProfit: a.netProfit + b.netProfit }), { students: 0, teachers: 0, fees: 0, extra: 0, totalIncome: 0, salaries: 0, expenses: 0, totalExpense: 0, netProfit: 0 });
+      res.json({ month, year, currency: originSc.currency || 'Rs.', branches, totals });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.get('/api/saas/superadmin/branches', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const [scRes, payRes] = await Promise.all([
+        masterDb.execute("SELECT id, name, slug, country, system_type, currency, status, plan_status, plan_cycle, monthly_fee, next_due_date, last_paid_date, parent_school_id, branch_name, hq_access_enabled, db_url, db_token FROM super_schools WHERE slug NOT IN ('demo','default') ORDER BY id ASC"),
+        masterDb.execute("SELECT school_id, amount FROM school_payments WHERE COALESCE(status,'active')='active'")
+      ]);
+      const paidMap = {}, planCntMap = {};
+      for (const p of payRes.rows) {
+        paidMap[p.school_id] = (paidMap[p.school_id] || 0) + (Number(p.amount) || 0);
+        planCntMap[p.school_id] = (planCntMap[p.school_id] || 0) + 1;
+      }
+      const enriched = await Promise.all(scRes.rows.map(async s => {
+        let student_count = 0;
+        try { student_count = Number((await (await getSchoolClient(s)).execute('SELECT COUNT(*) c FROM students')).rows[0]?.c || 0); } catch (e) {}
+        return { id: s.id, name: s.name, slug: s.slug, country: s.country || 'PK', system_type: s.system_type, currency: s.currency || 'Rs.', status: s.status, plan_status: s.plan_status, plan_cycle: s.plan_cycle, monthly_fee: Number(s.monthly_fee) || 0, next_due_date: s.next_due_date || '', last_paid_date: s.last_paid_date || '', parent_school_id: Number(s.parent_school_id) || 0, branch_name: s.branch_name || '', hq_access_enabled: Number(s.hq_access_enabled) || 0, student_count, saas_paid_total: Math.round((paidMap[s.id] || 0) * 100) / 100, bought_plans_count: planCntMap[s.id] || 0 };
+      }));
+      const childrenByParent = {};
+      for (const s of enriched) if (s.parent_school_id > 0) { if (!childrenByParent[s.parent_school_id]) childrenByParent[s.parent_school_id] = []; childrenByParent[s.parent_school_id].push(s); }
+      const networks = [], standalone = [];
+      for (const s of enriched) {
+        if (s.parent_school_id > 0) continue;
+        const brs = childrenByParent[s.id] || [];
+        if (brs.length > 0 || s.hq_access_enabled === 1) {
+          const groupAll = [s, ...brs];
+          const paidByCur = {};
+          let totalStudents = 0, monthlyRecurring = 0, activeCount = 0;
+          for (const g of groupAll) {
+            totalStudents += g.student_count;
+            monthlyRecurring += g.monthly_fee;
+            if (g.status === 'active') activeCount++;
+            paidByCur[g.currency] = Math.round(((paidByCur[g.currency] || 0) + g.saas_paid_total) * 100) / 100;
+          }
+          networks.push({ main: s, branches: brs, totals: { total_campuses: groupAll.length, total_students: totalStudents, active_count: activeCount, monthly_recurring: monthlyRecurring, paid_by_currency: paidByCur } });
+        } else {
+          standalone.push(s);
+        }
+      }
+      res.json({ networks, standalone, allSchools: enriched });
+    } catch (e) { res.status(500).json({ error: e.message }); }
+  });
+
+  app.post('/api/saas/superadmin/branches/update', auth(['SuperAdmin']), async (req, res) => {
+    try {
+      await ensureSaasMaster();
+      const { action, school_id, main_school_id, branch_name = '', hq_access_enabled } = req.body || {};
+      const sid = Number(school_id), sc = (await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE id=?', args: [sid] })).rows[0];
+      if (!sc) return res.status(404).json({ error: 'School not found' });
+
+      if (action === 'toggle_hq') {
+        const val = hq_access_enabled ? 1 : 0;
+        await masterDb.execute({ sql: 'UPDATE super_schools SET hq_access_enabled=? WHERE id=?', args: [val, sid] });
+        if (!val) await masterDb.execute({ sql: 'DELETE FROM sessions WHERE hq_origin_school_id=?', args: [sid] }).catch(() => {});
+        sendWebPushToTargets("role='Admin' AND school_id=?", [sid], val ? '🏢 HQ Branch Access Enabled!' : '🔒 HQ Branch Access Disabled', val ? 'You can now switch & view all linked branches!' : 'Multi-branch access turned off by SuperAdmin.', `/?school=${sc.slug}`).catch(() => {});
+        return res.json({ ok: 1, message: val ? `✅ HQ Multi-Branch Access ON for ${sc.name}!` : `🔒 HQ Multi-Branch Access OFF for ${sc.name}!` });
+      }
+      if (action === 'link') {
+        const mid = Number(main_school_id);
+        if (!mid || mid === sid) return res.status(400).json({ error: 'Select a different Main Campus' });
+        const hasOwnKids = (await masterDb.execute({ sql: 'SELECT COUNT(*) c FROM super_schools WHERE parent_school_id=?', args: [sid] })).rows[0]?.c || 0;
+        if (Number(hasOwnKids) > 0) return res.status(400).json({ error: 'This school already has child branches! Unlink its branches first.' });
+        const mainSc = (await masterDb.execute({ sql: 'SELECT id, name, parent_school_id FROM super_schools WHERE id=?', args: [mid] })).rows[0];
+        if (!mainSc || Number(mainSc.parent_school_id) > 0) return res.status(400).json({ error: 'Target must be a Main Campus (not a sub-branch).' });
+        await masterDb.execute({ sql: 'UPDATE super_schools SET parent_school_id=?, hq_access_enabled=0, branch_name=COALESCE(NULLIF(?,\'\'),branch_name,name) WHERE id=?', args: [mid, String(branch_name).trim(), sid] });
+        return res.json({ ok: 1, message: `🔗 "${sc.name}" linked as Branch of "${mainSc.name}"!` });
+      }
+      if (action === 'unlink') {
+        await masterDb.execute({ sql: 'UPDATE super_schools SET parent_school_id=0 WHERE id=?', args: [sid] });
+        await masterDb.execute({ sql: 'DELETE FROM sessions WHERE school_id=? AND hq_origin_school_id>0', args: [sid] }).catch(() => {});
+        return res.json({ ok: 1, message: `🔓 "${sc.name}" unlinked to Standalone School!` });
+      }
+      if (action === 'set_branch_name') {
+        await masterDb.execute({ sql: 'UPDATE super_schools SET branch_name=? WHERE id=?', args: [String(branch_name).trim(), sid] });
+        return res.json({ ok: 1, message: '✅ Branch label updated!' });
+      }
+      res.status(400).json({ error: 'Invalid action' });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 

@@ -1,7 +1,7 @@
 const API='/api';
 let token=sessionStorage.getItem('token'),sess=JSON.parse(sessionStorage.getItem('sess')||'null');
 if(!token&&new URLSearchParams(location.search).get('tab')){try{const h=JSON.parse(localStorage.getItem('sf_tab_handoff')||'null');if(h&&h.token&&h.sess&&(Date.now()-Number(h.ts||0))<15000){token=h.token;sess=h.sess;sessionStorage.setItem('token',token);sessionStorage.setItem('sess',JSON.stringify(sess));}}catch(e){}}
-function getSchoolSlug(){const u=new URLSearchParams(location.search).get('school');if(u&&u.trim())return u.trim().toLowerCase();const pm=location.pathname.match(/^\/(?:school|api\/saas\/pwa)\/([^/?#]+)/i);if(pm&&pm[1])return decodeURIComponent(pm[1]).trim().toLowerCase();return(sess&&sess.school)||localStorage.getItem('schoolhub_last_slug')||'';}
+function getSchoolSlug(){const u=new URLSearchParams(location.search).get('school');if(u&&u.trim())return u.trim().toLowerCase();if(token&&sess&&sess.school)return String(sess.school).trim().toLowerCase();const pm=location.pathname.match(/^\/(?:school|api\/saas\/pwa)\/([^/?#]+)/i);if(pm&&pm[1])return decodeURIComponent(pm[1]).trim().toLowerCase();return localStorage.getItem('schoolhub_last_slug')||'';}
 function setSchoolSlug(s){if(!s)return;const v=String(s).trim().toLowerCase();localStorage.setItem('schoolhub_last_slug',v);try{if(/^\/(?:school|api\/saas\/pwa)\//i.test(location.pathname))return;const u=new URL(location.href);u.searchParams.set('school',v);history.replaceState(null,'',u.toString());}catch(e){}}
 async function call(m,u,b,s=false){
   const sl=getSchoolSlug(),hd={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(sl?{'X-School':sl}:{})};

@@ -576,8 +576,16 @@ function auth(roles) {
           return res.status(403).json({ error: 'School portal is LOCKED by Super Admin.' });
         }
         const schoolRow = scRes.rows[0];
+        if (Number(s.hq_origin_school_id || 0) > 0) {
+          const hqRes = await masterDb.execute({ sql: 'SELECT status, hq_access_enabled FROM super_schools WHERE id=?', args: [Number(s.hq_origin_school_id)] });
+          const hqRow = hqRes.rows[0];
+          if (!hqRow || hqRow.status === 'locked' || Number(hqRow.hq_access_enabled) !== 1 || (Number(schoolRow.parent_school_id) !== Number(s.hq_origin_school_id) && Number(schoolRow.id) !== Number(s.hq_origin_school_id))) {
+            await masterDb.execute({ sql: 'DELETE FROM sessions WHERE token=?', args: [t] });
+            return res.status(403).json({ error: 'Multi-Branch HQ access was disabled by SuperAdmin.' });
+          }
+        }
         const schoolDb = await getSchoolClient(schoolRow);
-        if (s.role === 'Admin') {
+        if (s.role === 'Admin' && !Number(s.hq_origin_school_id || 0)) {
           const adm = await schoolDb.execute({ sql: 'SELECT status FROM admins WHERE id=?', args: [s.user_id] });
           if (!adm.rows.length || adm.rows[0].status === 'blocked') {
             await masterDb.execute({ sql: 'DELETE FROM sessions WHERE token=?', args: [t] });
@@ -601,7 +609,7 @@ function auth(roles) {
         req.db = schoolDb;
         req.school = schoolRow;
       }
-      req.sess = { role: s.role, id: s.user_id, user: s.user_key, cnic: s.user_key, name: s.name, school_id: s.school_id, school_slug: s.school_slug };
+      req.sess = { role: s.role, id: s.user_id, user: s.user_key, cnic: s.user_key, name: s.name, school_id: s.school_id, school_slug: s.school_slug, hq_origin_school_id: Number(s.hq_origin_school_id || 0) };
       next();
     } catch (e) { res.status(500).json({ error: e.message }); }
   };
