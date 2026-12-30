@@ -655,7 +655,7 @@ function enhanceAllPortalsSidebars(){
     const _addStMenu=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Add Student'));
     addA('data-saas-bulkpromo-tab','⬆️ Bulk Promote / Demote','BulkPromote',_addStMenu?_addStMenu.nextSibling:null);
     addA('data-saas-ppins-tab','🔑 Parent PINs','ParentPins',_addStMenu?_addStMenu.nextSibling:null);
-    if(window._saasHqCtx?.enabled)addA('data-saas-hq-tab','🏢 All Branches Hisab','HQReport',_addStMenu?_addStMenu.nextSibling:null);
+    if(window._saasHqCtx?.enabled)addA('data-saas-hq-tab','🏢 All Branches Summary','HQReport',_addStMenu?_addStMenu.nextSibling:null);
     const msgEl=Array.from(menu.querySelectorAll('.sidebar-item')).find(x=>x.textContent.includes('Messages'));
     addA('data-saas-chat-tab','💬 Parent & Staff Chat <span class="chat-unread-pill" id="adm-chat-menu-badge" style="display:none;"></span>','Chat',msgEl);
     addA('data-saas-comp-tab','📢 Student Complaints <span class="chat-unread-pill" id="adm-comp-menu-badge" style="display:none;"></span>','Complaints',msgEl);
@@ -667,12 +667,13 @@ addA('data-saas-act-tab','📋 Teacher Activity & Marks','TeacherActivity',subEl
     addA('data-saas-app-tab','📱 App, QR & Payments','AppBilling',setEl);
     addSidebarNotifBtn(menu);
     const main=document.querySelector('.main-content');
-    const _hqK=`${token||''}:${sess?.school||''}`;if(window._saasHqLoadedKey!==_hqK){window._saasHqLoadedKey=_hqK;window._saasRefreshAdminHqUI(false);}
     if(main&&!document.getElementById('admin-pc-topbar')){
       const curT=localStorage.getItem(getThemeKey())||'emerald',curL=getActivePcLook(),tb=document.createElement('div');tb.id='admin-pc-topbar';tb.className='no-print';
       tb.innerHTML=`<div style="display:flex;align-items:center;gap:12px;">${window.schoolData?.logo?`<img src="${window.schoolData.logo}" style="width:42px;height:42px;border-radius:50%;object-fit:contain;background:#fff;padding:3px;border:1.5px solid #E5C878;">`:'🏫'}<div><b style="font-size:16px;color:#F5DF98;">${esc(window.schoolData?.name||'School Admin')}</b><div style="font-size:11.5px;opacity:.9;">👑 ${esc(getActorName())}</div></div></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:relative;"><button type="button" class="btn-xs" data-saas-notif-btn="1" onclick="window._saasEnableNotifications()">${getNotifLabel()}</button><select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;" onchange="applyPcHubLook(this.value);call('PUT','/saas/school-appearance',{pc_hub_look:this.value},true).catch(()=>{});">${PC_HUB_LOOKS.map(l=>`<option value="${l.id}" ${l.id===curL?'selected':''}>${l.name}</option>`).join('')}</select><button type="button" class="pc-theme-btn btn-xs" onclick="window._saasTogglePcTheme(event,'pcThemeMenu')">🎨 Theme ▾</button><div class="pc-theme-menu" id="pcThemeMenu">${(typeof THEME_LIST!=='undefined'?THEME_LIST:[]).map(t=>`<button type="button" class="theme-option ${curT===t.id?'active':''}" data-set-theme="${t.id}" onclick="applyTheme('${t.id}');document.getElementById('pcThemeMenu').classList.remove('open');"><span class="theme-dot" style="background:${t.grad};"></span>${t.name}</button>`).join('')}</div><button class="green btn-xs" onclick="aTab('Dashboard',document.querySelector('[data-saas-dash-tab]'))">🏠 All Modules</button><button class="gray btn-xs" onclick="logout()">Logout</button></div>`;
       main.insertBefore(tb,main.firstChild);
     }
+    if(window._saasHqCtx?.enabled&&window._saasHqFetchedToken===token)window._saasPaintHqControls(window._saasHqCtx);
+    else if(window._saasHqFetchedToken!==token)window._saasRefreshAdminHqUI(false);
   }else if(sess.role==='Teacher'){
     if(!menu.querySelector('[data-saas-tchat="1"]')){const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasTchat='1';el.innerHTML='💬 Admin Chat <span class="chat-unread-pill" id="tch-chat-menu-badge" style="display:none;"></span>';el.onclick=()=>tTab('Chat',el);menu.appendChild(el);}
     addSidebarNotifBtn(menu);
@@ -768,33 +769,49 @@ window._saasParentLogoutAllDevices=()=>confirmModal('Logout All Other Devices','
   toast(r.message||'Logged out!');document.getElementById('p-sec-bar')?.remove();window._saasInjectParentSecurityBar();
 },'Yes, Logout All');
 
+window._saasPaintHqControls=hq=>{
+  const menu=document.querySelector('.sidebar-menu'),oldSw=document.getElementById('hq-branch-switcher-wrap'),oldBar=document.getElementById('hq-active-branch-bar');
+  if(!hq?.enabled){
+    if(oldSw)oldSw.remove();
+    if(oldBar)oldBar.remove();
+    document.querySelector('[data-saas-hq-tab="1"]')?.remove();
+    return;
+  }
+  if(menu&&!menu.querySelector('[data-saas-hq-tab="1"]')){
+    const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasHqTab='1';el.innerHTML='🏢 All Branches Summary';el.onclick=()=>aTab('HQReport',el);
+    menu.insertBefore(el,menu.children[2]||null);
+  }
+  const hqSig=JSON.stringify({c:hq.current_school_id,b:(hq.branches||[]).map(x=>`${x.id}:${x.branch_name}:${x.status}`)});
+  const isChild=Number(hq.current_school_id)!==Number(hq.origin_school_id);
+  const curBr=(hq.branches||[]).find(x=>Number(x.id)===Number(hq.current_school_id));
+  const opts=(hq.branches||[]).map(b=>`<option value="${b.id}" ${Number(b.id)===Number(hq.current_school_id)?'selected':''}>${b.is_main?'🏢 Main: ':'↳ '}${esc(b.branch_name||b.name)}${b.status==='locked'?' (Locked)':''}</option>`).join('');
+  const tb=document.getElementById('admin-pc-topbar');
+  if(tb&&tb.children[1]&&(!oldSw||oldSw.dataset.hqSig!==hqSig)&&!(oldSw&&oldSw.contains(document.activeElement))){
+    if(oldSw)oldSw.remove();
+    const w=document.createElement('div');w.id='hq-branch-switcher-wrap';w.dataset.hqSig=hqSig;w.style.cssText='display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;';
+    w.innerHTML=`<select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;border-color:#E5C878!important;" onchange="window._saasSwitchHqBranch(this.value)">${opts}</select>${isChild?`<button type="button" class="btn-xs" style="background:#E5C878!important;color:#133423!important;" onclick="window._saasSwitchHqBranch(${hq.origin_school_id})">🔙 Main Campus</button>`:''}<button type="button" class="green btn-xs" onclick="aTab('HQReport',document.querySelector('[data-saas-hq-tab]'))">📊 All Branches</button>`;
+    tb.children[1].insertBefore(w,tb.children[1].firstChild);
+  }
+  const mainEl=document.querySelector('.main-content');
+  if(mainEl&&isChild){
+    if(!oldBar||oldBar.dataset.hqSig!==hqSig){
+      if(oldBar)oldBar.remove();
+      const bar=document.createElement('div');bar.id='hq-active-branch-bar';bar.dataset.hqSig=hqSig;bar.className='no-print';
+      bar.style.cssText='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:linear-gradient(90deg,#19472F,#0F2E1E);color:#FBF7EE;border:1.5px solid #C8A24A;border-radius:14px;padding:10px 14px;margin-bottom:12px;';
+      bar.innerHTML=`<div style="font-size:13px;">🏢 <b>Viewing Branch:</b> <span style="color:#F5DF98;">${esc(curBr?.branch_name||curBr?.name||'Branch')}</span></div><div style="display:flex;gap:6px;flex-wrap:wrap;"><button type="button" class="btn-xs" style="background:#E5C878!important;color:#133423!important;" onclick="window._saasSwitchHqBranch(${hq.origin_school_id})">🔙 Back to Main Campus</button><button type="button" class="green btn-xs" onclick="aTab('HQReport',document.querySelector('[data-saas-hq-tab]'))">📊 All Branches Summary</button></div>`;
+      const anchor=document.getElementById('admin-pc-topbar')?.nextSibling||mainEl.firstChild;
+      mainEl.insertBefore(bar,anchor);
+    }
+  }else if(oldBar)oldBar.remove();
+};
 window._saasRefreshAdminHqUI=async(force=false)=>{
   if(!token||!sess||sess.role!=='Admin'||window._saasHqBusy)return;
+  if(!force&&window._saasHqFetchedToken===token&&window._saasHqCtx){window._saasPaintHqControls(window._saasHqCtx);return;}
   window._saasHqBusy=true;
   try{
     const hq=await call('GET','/saas/hq/context',undefined,true).catch(()=>({enabled:false,branches:[]}));
-    window._saasHqCtx=hq;
-    const menu=document.querySelector('.sidebar-menu'),oldSw=document.getElementById('hq-branch-switcher-wrap');
-    if(!hq?.enabled){
-      if(oldSw)oldSw.remove();
-      document.querySelector('[data-saas-hq-tab="1"]')?.remove();
-      return;
-    }
-    if(menu&&!menu.querySelector('[data-saas-hq-tab="1"]')){
-      const el=document.createElement('div');el.className='sidebar-item';el.dataset.saasHqTab='1';el.innerHTML='🏢 All Branches Hisab';el.onclick=()=>aTab('HQReport',el);
-      menu.insertBefore(el,menu.children[2]||null);
-    }
-    const hqSig=JSON.stringify({c:hq.current_school_id,b:(hq.branches||[]).map(x=>`${x.id}:${x.branch_name}:${x.status}`)});
-    if(oldSw&&oldSw.dataset.hqSig===hqSig&&!force)return;
-    if(oldSw&&oldSw.contains(document.activeElement))return;
-    if(oldSw)oldSw.remove();
-    const opts=(hq.branches||[]).map(b=>`<option value="${b.id}" ${Number(b.id)===Number(hq.current_school_id)?'selected':''}>${b.is_main?'🏢 Main: ':'↳ '}${esc(b.branch_name||b.name)}${b.status==='locked'?' (Locked)':''}</option>`).join('');
-    const tb=document.getElementById('admin-pc-topbar');
-    if(tb&&tb.children[1]){
-      const w=document.createElement('div');w.id='hq-branch-switcher-wrap';w.dataset.hqSig=hqSig;w.style.cssText='display:inline-flex;gap:6px;align-items:center;';
-      w.innerHTML=`<select class="custom-select m0" style="width:auto;padding:6px 28px 6px 10px;font-size:12px;border-color:#E5C878!important;" onchange="window._saasSwitchHqBranch(this.value)">${opts}</select><button type="button" class="green btn-xs" onclick="aTab('HQReport',document.querySelector('[data-saas-hq-tab]'))">📊 All Branches</button>`;
-      tb.children[1].insertBefore(w,tb.children[1].firstChild);
-    }
+    window._saasHqCtx=hq;window._saasHqFetchedToken=token;
+    window._saasPaintHqControls(hq);
   }finally{window._saasHqBusy=false;}
 };
 window._saasSwitchHqBranch=async bid=>{
@@ -803,22 +820,23 @@ window._saasSwitchHqBranch=async bid=>{
     const r=await call('POST','/saas/hq/switch-branch',{branch_id:Number(bid)});
     token=r.token;sess={role:'Admin',name:r.name,id:r.id,school:r.school,user:sess?.user||'admin'};
     setSchoolSlug(r.school);sessionStorage.setItem('token',token);sessionStorage.setItem('sess',JSON.stringify(sess));
+    window._saasHqCtx=null;window._saasHqFetchedToken='';
     try{localStorage.removeItem('schoolhub_boot_cache');}catch(e){}
     await fetchSaasBootstrap(true);await loadBgLogo();await loadAllSubjects();
-    await _origAdminPanelFn();enhanceAllPortalsSidebars();
+    await window.adminPanel();await window._saasRefreshAdminHqUI(true);
     toast(`🏢 Switched to ${r.branch_name}!`);
-  }catch(e){window._saasRefreshAdminHqUI();}
+  }catch(e){window._saasRefreshAdminHqUI(true);}
 };
 window._saasRenderAdminHqReport=async()=>{
   const b=$('#a-body');if(!b)return;
   const MONTHS_H=['January','February','March','April','May','June','July','August','September','October','November','December'];
   const mo=$('#hq-rep-m')?.value||MONTHS_H[new Date().getMonth()],yr=$('#hq-rep-y')?.value||String(new Date().getFullYear());
-  b.innerHTML='<div class="card">Loading Combined Branches Report...</div>';
+  b.innerHTML='<div class="card">Loading Multi-Branch Financial Summary...</div>';
   try{
     const d=await call('GET',`/saas/hq/finance-report?month=${encodeURIComponent(mo)}&year=${encodeURIComponent(yr)}`),t=d.totals,cur=d.currency||'Rs.';
     b.innerHTML=`<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-        <h2 class="m0">🏢 All Branches Combined Hisab Kitab (${esc(d.month)} ${esc(d.year)})</h2>
+        <h2 class="m0">🏢 Multi-Branch Financial &amp; Operations Summary (${esc(d.month)} ${esc(d.year)})</h2>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <select id="hq-rep-m" class="custom-select m0" style="width:auto;" onchange="window._saasRenderAdminHqReport()">${MONTHS_H.map(m=>`<option ${m===d.month?'selected':''}>${m}</option>`).join('')}</select>
           <input id="hq-rep-y" type="number" class="custom-input m0" style="width:90px;" value="${esc(d.year)}" onchange="window._saasRenderAdminHqReport()">
@@ -2147,12 +2165,12 @@ window._saSaveGlobalSalesPct=async()=>{const r=await call('PUT','/saas/superadmi
 window._saUpdateSalesPartner=async(id,body)=>{await call('PUT',`/saas/superadmin/sales-team/${id}`,body);toast('✅ Updated!');renderSaasSalesTeam();};
 window._saDelSalesPartner=(id,nm)=>confirmModal('Delete Partner',`Remove "${nm}" from Sales Team?`,async()=>{await call('DELETE',`/saas/superadmin/sales-team/${id}`);toast('Deleted');renderSaasSalesTeam();});
 async function renderSaasBranchesManager(){
-  const b=$('#sa-body');b.innerHTML='<div class="card">Loading Branch Networks &amp; Hisab Kitab...</div>';
+  const b=$('#sa-body');b.innerHTML='<div class="card">Loading Branch Networks &amp; Financials...</div>';
   const d=await call('GET','/saas/superadmin/branches'),nets=d.networks||[],alone=d.standalone||[],all=d.allSchools||[];
   const mainCands=all.filter(s=>Number(s.parent_school_id)===0);
   const linkable=all.filter(s=>!nets.some(n=>Number(n.main.id)===Number(s.id)));
   const fmtPaid=m=>Object.entries(m||{}).filter(([,v])=>v>0).map(([c,v])=>`${esc(c)} ${v.toLocaleString()}`).join(' + ')||'0';
-  b.innerHTML=`<div class="sa-hero-head"><div><h2>🏢 Multi-Branch Networks &amp; HQ Access Control</h2><small>Main Campuses + Branches alag show hon aur har ek ka Hisab Kitab • SuperAdmin se HQ Access ON/OFF karein</small></div></div>
+  b.innerHTML=`<div class="sa-hero-head"><div><h2>🏢 Multi-Branch Networks &amp; HQ Access Control</h2><small>Manage Main Campuses &amp; Linked Branches separately with Financial Summary &amp; SuperAdmin HQ Access Control</small></div></div>
   <div class="card">
     <div class="doc-card" style="display:block;background:#FAF6EC;border-color:#C8A24A;margin-bottom:18px;">
       <h3 style="margin-top:0;">🔗 Link Any School as a Branch of Main Campus</h3>
@@ -2574,7 +2592,7 @@ window._saasSubmitRegister=async(btn,mode='direct_buy')=>{
 };
 
 const _origLogout=window.logout;
-if(typeof _origLogout==='function'){window.logout=async function(){const wasDemo=sess?.school==='demo'||getSchoolSlug()==='demo';try{await _origLogout();}finally{if(wasDemo){try{if(localStorage.getItem('schoolhub_last_slug')==='demo')localStorage.removeItem('schoolhub_last_slug');history.replaceState({},'','/');}catch(e){}renderSaasLandingIfNeeded(false);}}};}
+if(typeof _origLogout==='function'){window.logout=async function(){window._saasHqCtx=null;window._saasHqFetchedToken='';const wasDemo=sess?.school==='demo'||getSchoolSlug()==='demo';try{await _origLogout();}finally{if(wasDemo){try{if(localStorage.getItem('schoolhub_last_slug')==='demo')localStorage.removeItem('schoolhub_last_slug');history.replaceState({},'','/');}catch(e){}renderSaasLandingIfNeeded(false);}}};}
 const _origShowLogin=window.showLogin;
 window.showLogin=async function(){if(!token&&new URLSearchParams(location.search).get('school')==='demo'){try{if(localStorage.getItem('schoolhub_last_slug')==='demo')localStorage.removeItem('schoolhub_last_slug');history.replaceState({},'','/');}catch(e){}}if(shouldShowSaasLanding()){loadUserTheme();return renderSaasLandingIfNeeded(false);}document.documentElement.classList.remove('saas-preboot-landing');if(typeof _origShowLogin==='function')await _origShowLogin();await fetchSaasBootstrap(true);localizeVisibleUi();};
 if(!token&&new URLSearchParams(location.search).get('school')==='demo'){try{history.replaceState({},'','/');}catch(e){}}
