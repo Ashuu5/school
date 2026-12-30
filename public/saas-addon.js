@@ -2668,9 +2668,9 @@ async function enhanceStudentFeeGrid(){
   if(!token||!sess||_sfFeeGridBusy)return;
   let targetGrid=document.getElementById('fee-month-grid');
   if(!targetGrid){
-    for(const root of document.querySelectorAll('#a-body, #p-body, .modal-box')){
+    for(const root of document.querySelectorAll('#prof-body, .modal-box')){
       for(const el of root.querySelectorAll('div, section')){
-        if(el.classList.contains('sf-12m-grid')||el.children.length!==12)continue;
+        if(el.classList.contains('sf-12m-grid')||el.closest('.chart-card')||el.children.length!==12)continue;
         const ch=Array.from(el.children);
         if(/^jan/i.test(ch[0]?.textContent?.trim()||'')&&/^dec/i.test(ch[11]?.textContent?.trim()||'')){targetGrid=el;break;}
       }
@@ -2683,12 +2683,7 @@ async function enhanceStudentFeeGrid(){
   const yStr=String(yrEl?.value||new Date().getFullYear()).trim();
   const sid=window.currentProfileStudent?.id||window._sfActiveFeeSid||window._currentStudentId||window._lastFeeStudentId||document.querySelector('[data-sid]')?.dataset?.sid||0;
   let stName=window.currentProfileStudent?.name||'';
-  if(!sid&&!stName){
-    const hdTxt=scope.querySelector('h2,h3')?.textContent||'',selSt=scope.querySelector('select option:checked')?.textContent||'';
-    stName=(hdTxt.replace(/^[^\w]+/,'').split(/[—(\-|]/)[0]||selSt.split(/[—(\-|]/)[0]||'').trim();
-  }
-  if(!sid&&!stName)return;
-  _sfFeeGridBusy=true;
+  if(!sid&&!stName)return;  _sfFeeGridBusy=true;
   try{
     const cKey=`${sid}|${stName}`;
     if(!window._sfStuGridCache||window._sfStuGridCache.key!==cKey){
