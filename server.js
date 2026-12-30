@@ -18,7 +18,7 @@ app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
-app.use(express.json({ limit: '25mb' }));
+app.use(express.json({ limit: '25mb', verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
 app.use(express.static('public'));
 
 const OWNER_EMAIL = process.env.SUPERADMIN_EMAIL || 'syedali55582@gmail.com';
@@ -393,18 +393,19 @@ async function isValidAdminPassword(schoolDb, pw) {
 app.post('/api/superadmin/login', async (req, res) => {
   await masterReady;
   const ip = getClientIp(req);
-  if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes.' });
-  const { user, pass } = req.body;
-  const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE admin_user=? LIMIT 1', args: [String(user || '').trim()] });
-  if (r.rows.length && bcrypt.compareSync(String(pass || ''), r.rows[0].admin_pass)) {
-    await clearFailedLogin(ip);
-    const t = await createSession({ role: 'SuperAdmin', school_id: r.rows[0].id, user_id: r.rows[0].id, user_key: user, name: r.rows[0].name });
+  const { user, pass } = req.body || {};
+  if (typeof user !== 'string' || typeof pass !== 'string' || !user.trim() || !pass) return res.status(400).json({ error: 'Username & Password required' });
+  const saKey = `sa:${user.trim().toLowerCase()}`;
+  if (!(await checkRateLimit(ip)) || !(await checkRateLimit(saKey))) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes.' });
+  const r = await masterDb.execute({ sql: 'SELECT * FROM super_schools WHERE admin_user=? LIMIT 1', args: [user.trim()] });
+  if (r.rows.length && bcrypt.compareSync(pass, r.rows[0].admin_pass)) {
+    await clearFailedLogin(ip); await clearFailedLogin(saKey);
+    const t = await createSession({ role: 'SuperAdmin', school_id: r.rows[0].id, user_id: r.rows[0].id, user_key: user.trim(), name: r.rows[0].name });
     return res.json({ token: t, role: 'SuperAdmin', name: r.rows[0].name });
   }
-  await recordFailedLogin(ip);
+  await recordFailedLogin(ip); await recordFailedLogin(saKey);
   res.status(401).json({ error: 'Invalid Super Admin Credentials' });
 });
-
 app.post('/api/superadmin/forgot-password', async (req, res) => {
   await masterReady;
   const ip = getClientIp(req);
@@ -498,28 +499,34 @@ app.post('/api/superadmin/reset-password', async (req, res) => {
 app.post('/api/login', async (req, res) => {
   const ip = getClientIp(req);
   if (!(await checkRateLimit(ip))) return res.status(429).json({ error: 'Too many failed login attempts. Try again after 15 minutes.' });
-  const { role, user, pass } = req.body;
+  const { role, user, pass } = req.body || {};
+  if (typeof role !== 'string' || typeof user !== 'string' || !user.trim() || (pass !== undefined && typeof pass !== 'string')) return res.status(400).json({ error: 'Invalid login format' });
   try {
     const schoolRow = await resolveSchool(req);
     if (!schoolRow) return res.status(404).json({ error: 'School not found! Check your School Code / Link.' });
     if (schoolRow.status === 'locked') return res.status(403).json({ error: `School portal is LOCKED. Contact Support: WhatsApp ${OWNER_WHATSAPP}` });
 
     const schoolDb = await getSchoolClient(schoolRow);
+    const cleanUser = user.trim();
     if (role === 'Admin') {
-      const r = await schoolDb.execute({ sql: 'SELECT * FROM admins WHERE user=?', args: [user] });
-      if (!r.rows.length || !bcrypt.compareSync(String(pass || ''), r.rows[0].pass)) { await recordFailedLogin(ip); return res.status(401).json({ error: 'Wrong admin login' }); }
+      const ak = `adm:${schoolRow.id}:${cleanUser.toLowerCase()}`;
+      if (!(await checkRateLimit(ak))) return res.status(429).json({ error: 'Too many failed attempts on this Admin account. Wait 15 minutes.' });
+      const r = await schoolDb.execute({ sql: 'SELECT * FROM admins WHERE user=?', args: [cleanUser] });
+      if (!r.rows.length || !bcrypt.compareSync(String(pass || ''), r.rows[0].pass)) { await recordFailedLogin(ip); await recordFailedLogin(ak); return res.status(401).json({ error: 'Wrong admin login' }); }
       if (r.rows[0].status === 'blocked') return res.status(403).json({ error: 'Admin account is BLOCKED by Super Admin.' });
-      await clearFailedLogin(ip);
-      const adminDisplay = r.rows[0].name || user;
-      const t = await createSession({ role: 'Admin', school_id: schoolRow.id, school_slug: schoolRow.slug, user_id: r.rows[0].id, user_key: user, name: adminDisplay });
+      await clearFailedLogin(ip); await clearFailedLogin(ak);
+      const adminDisplay = r.rows[0].name || cleanUser;
+      const t = await createSession({ role: 'Admin', school_id: schoolRow.id, school_slug: schoolRow.slug, user_id: r.rows[0].id, user_key: cleanUser, name: adminDisplay });
       return res.json({ token: t, role: 'Admin', name: adminDisplay, id: r.rows[0].id, school: schoolRow.slug });
     }
     if (role === 'Teacher') {
-      const r = await schoolDb.execute({ sql: 'SELECT * FROM teachers WHERE email=?', args: [user] });
-      if (!r.rows.length || !bcrypt.compareSync(String(pass || ''), r.rows[0].pass)) { await recordFailedLogin(ip); return res.status(401).json({ error: 'Wrong teacher login' }); }
+      const tk = `tch:${schoolRow.id}:${cleanUser.toLowerCase()}`;
+      if (!(await checkRateLimit(tk))) return res.status(429).json({ error: 'Too many failed attempts on this Teacher account. Wait 15 minutes.' });
+      const r = await schoolDb.execute({ sql: 'SELECT * FROM teachers WHERE email=?', args: [cleanUser] });
+      if (!r.rows.length || !bcrypt.compareSync(String(pass || ''), r.rows[0].pass)) { await recordFailedLogin(ip); await recordFailedLogin(tk); return res.status(401).json({ error: 'Wrong teacher login' }); }
       if (!r.rows[0].active) return res.status(403).json({ error: 'Account deactivated' });
-      await clearFailedLogin(ip);
-      const t = await createSession({ role: 'Teacher', school_id: schoolRow.id, school_slug: schoolRow.slug, user_id: r.rows[0].id, user_key: user, name: r.rows[0].name });
+      await clearFailedLogin(ip); await clearFailedLogin(tk);
+      const t = await createSession({ role: 'Teacher', school_id: schoolRow.id, school_slug: schoolRow.slug, user_id: r.rows[0].id, user_key: cleanUser, name: r.rows[0].name });
       return res.json({ token: t, role: 'Teacher', name: r.rows[0].name, id: r.rows[0].id, school: schoolRow.slug });
     }
     if (role === 'Parent') {
@@ -1127,12 +1134,14 @@ app.delete('/api/documents/:id', auth(['Admin']), async (req, res) => {
 });
 
 app.get('/api/admins', auth(['Admin']), async (req, res) => { const r = await req.db.execute('SELECT id,user,name,status FROM admins'); res.json(r.rows); });
-app.post('/api/admins', auth(['Admin']), async (req, res) => { try { await req.db.execute({ sql: 'INSERT INTO admins(user,name,pass,status) VALUES(?,?,?,?)', args: [req.body.user, req.body.name || 'Admin', bcrypt.hashSync(req.body.pass, 10), 'active'] }); res.json({ ok: 1 }); } catch (e) { res.status(400).json({ error: 'User exists' }); } });
+app.post('/api/admins', auth(['Admin']), async (req, res) => { const u = String(req.body?.user || '').trim(), p = String(req.body?.pass || ''); if (!u || p.length < 4) return res.status(400).json({ error: 'Username & 4+ char password required' }); try { await req.db.execute({ sql: 'INSERT INTO admins(user,name,pass,status) VALUES(?,?,?,?)', args: [u, String(req.body?.name || 'Admin').trim(), bcrypt.hashSync(p, 10), 'active'] }); res.json({ ok: 1 }); } catch (e) { res.status(400).json({ error: 'User exists' }); } });
 app.put('/api/admins/:id', auth(['Admin']), async (req, res) => {
   try {
-    const { user, name, pass } = req.body;
-    if (pass && pass.trim()) await req.db.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=? WHERE id=?', args: [user, name, bcrypt.hashSync(pass, 10), req.params.id] });
-    else await req.db.execute({ sql: 'UPDATE admins SET user=?, name=? WHERE id=?', args: [user, name, req.params.id] });
+    const { user, name, pass } = req.body || {}, u = String(user || '').trim(), n = String(name || '').trim();
+    if (!u || !n) return res.status(400).json({ error: 'Name & Username required' });
+    if (pass !== undefined && pass !== '' && String(pass).length < 4) return res.status(400).json({ error: 'Password must be at least 4 chars' });
+    if (pass && String(pass).trim()) await req.db.execute({ sql: 'UPDATE admins SET user=?, name=?, pass=? WHERE id=?', args: [u, n, bcrypt.hashSync(String(pass), 10), req.params.id] });
+    else await req.db.execute({ sql: 'UPDATE admins SET user=?, name=? WHERE id=?', args: [u, n, req.params.id] });
     res.json({ ok: 1 });
   } catch (e) { res.status(400).json({ error: 'Username already exists' }); }
 });
@@ -1147,21 +1156,25 @@ app.delete('/api/admins/:id', auth(['Admin']), async (req, res) => {
 app.get('/api/teachers', auth(['Admin']), async (req, res) => { const r = await req.db.execute('SELECT id,name,email,phone,joining_date FROM teachers ORDER BY name'); res.json(r.rows); });
 app.post('/api/teachers', auth(['Admin']), async (req, res) => {
   try {
-    const jd = (req.body.joining_date || '').trim() || new Date().toISOString().slice(0, 10);
-    await req.db.execute({ sql: 'INSERT INTO teachers(name,email,phone,joining_date,pass) VALUES(?,?,?,?,?)', args: [req.body.name, req.body.email, req.body.phone || '', jd, bcrypt.hashSync(req.body.pass, 10)] });
-    res.json({ ok: 1 });
-  } catch (e) { res.status(400).json({ error: 'Email exists' }); }
-});
-app.put('/api/teachers/:id', auth(['Admin']), async (req, res) => {
-  try {
-    const { name, email, phone, joining_date, pass } = req.body;
-    if (pass && pass.trim()) await req.db.execute({ sql: 'UPDATE teachers SET name=?, email=?, phone=?, joining_date=?, pass=? WHERE id=?', args: [name, email, phone || '', joining_date || '', bcrypt.hashSync(pass, 10), req.params.id] });
-    else await req.db.execute({ sql: 'UPDATE teachers SET name=?, email=?, phone=?, joining_date=? WHERE id=?', args: [name, email, phone || '', joining_date || '', req.params.id] });
-    await req.db.execute({ sql: 'UPDATE salaries SET teacher_name=? WHERE teacher_id=?', args: [name, req.params.id] });
+    const name = String(req.body?.name || '').trim(), email = String(req.body?.email || '').trim(), pass = String(req.body?.pass || '');
+    if (!name || !email || pass.length < 4) return res.status(400).json({ error: 'Name, Username & 4+ char password required' });
+    const jd = String(req.body?.joining_date || '').trim() || new Date().toISOString().slice(0, 10);
+    await req.db.execute({ sql: 'INSERT INTO teachers(name,email,phone,joining_date,pass) VALUES(?,?,?,?,?)', args: [name, email, String(req.body?.phone || '').trim(), jd, bcrypt.hashSync(pass, 10)] });
     res.json({ ok: 1 });
   } catch (e) { res.status(400).json({ error: 'Username already exists' }); }
 });
-app.put('/api/teachers/:id/reset', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'UPDATE teachers SET pass=? WHERE id=?', args: [bcrypt.hashSync(req.body.pass, 10), req.params.id] }); res.json({ ok: 1 }); });
+app.put('/api/teachers/:id', auth(['Admin']), async (req, res) => {
+  try {
+    const { name, email, phone, joining_date, pass } = req.body || {}, nm = String(name || '').trim(), em = String(email || '').trim();
+    if (!nm || !em) return res.status(400).json({ error: 'Name & Username required' });
+    if (pass !== undefined && pass !== '' && String(pass).length < 4) return res.status(400).json({ error: 'Password must be at least 4 chars' });
+    if (pass && String(pass).trim()) await req.db.execute({ sql: 'UPDATE teachers SET name=?, email=?, phone=?, joining_date=?, pass=? WHERE id=?', args: [nm, em, String(phone || '').trim(), String(joining_date || '').trim(), bcrypt.hashSync(String(pass), 10), req.params.id] });
+    else await req.db.execute({ sql: 'UPDATE teachers SET name=?, email=?, phone=?, joining_date=? WHERE id=?', args: [nm, em, String(phone || '').trim(), String(joining_date || '').trim(), req.params.id] });
+    await req.db.execute({ sql: 'UPDATE salaries SET teacher_name=? WHERE teacher_id=?', args: [nm, req.params.id] });
+    res.json({ ok: 1 });
+  } catch (e) { res.status(400).json({ error: 'Username already exists' }); }
+});
+app.put('/api/teachers/:id/reset', auth(['Admin']), async (req, res) => { const p = String(req.body?.pass || ''); if (p.length < 4) return res.status(400).json({ error: 'Min 4 char password required' }); await req.db.execute({ sql: 'UPDATE teachers SET pass=? WHERE id=?', args: [bcrypt.hashSync(p, 10), req.params.id] }); res.json({ ok: 1 }); });
 app.delete('/api/teachers/:id', auth(['Admin']), async (req, res) => {
   await req.db.execute({ sql: 'DELETE FROM teachers WHERE id=?', args: [req.params.id] });
   await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Teacher' AND user_id=?", args: [req.sess.school_id, req.params.id] });
@@ -1192,12 +1205,16 @@ app.post('/api/teacher-attendance', auth(['Admin']), async (req, res) => {
 
 app.get('/api/salaries', auth(['Admin']), async (req, res) => { const { teacher_id } = req.query; let sql = 'SELECT * FROM salaries WHERE 1=1', args = []; if (teacher_id) { sql += ' AND teacher_id=?'; args.push(teacher_id); } sql += ' ORDER BY id DESC'; const r = await req.db.execute({ sql, args }); res.json(r.rows); });
 app.post('/api/salaries', auth(['Admin']), async (req, res) => {
-  const { teacher_id, teacher_name, month, year, amount, date, paid_by, admin_name, adminName } = req.body;
+  const { teacher_id, teacher_name, month, year, amount, date, paid_by, admin_name, adminName } = req.body || {};
+  const amt = parseFloat(amount);
+  if (!teacher_id || !month || !year || !Number.isFinite(amt) || amt <= 0) return res.status(400).json({ error: 'Valid Teacher, Month, Year & positive Amount required' });
+  const tc = (await req.db.execute({ sql: 'SELECT id, name FROM teachers WHERE id=?', args: [teacher_id] })).rows[0];
+  if (!tc) return res.status(404).json({ error: 'Teacher not found' });
   const actor = req.sess.name || paid_by || admin_name || adminName || req.sess.user || 'Admin';
-  await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,teacher_name,month,year,amount,date,admin_name) VALUES(?,?,?,?,?,?,?)', args: [teacher_id, teacher_name, month, year, amount, date, actor] });
+  await req.db.execute({ sql: 'INSERT INTO salaries(teacher_id,teacher_name,month,year,amount,date,admin_name) VALUES(?,?,?,?,?,?,?)', args: [tc.id, tc.name || teacher_name, String(month), String(year), String(amt), String(date || new Date().toISOString().slice(0, 10)), actor] });
   res.json({ ok: 1 });
 });
-app.put('/api/salaries/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'UPDATE salaries SET amount=?, date=? WHERE id=?', args: [req.body.amount, req.body.date, req.params.id] }); res.json({ ok: 1 }); });
+app.put('/api/salaries/:id', auth(['Admin']), async (req, res) => { const amt = parseFloat(req.body?.amount); if (!Number.isFinite(amt) || amt <= 0) return res.status(400).json({ error: 'Valid positive amount required' }); await req.db.execute({ sql: 'UPDATE salaries SET amount=?, date=? WHERE id=?', args: [String(amt), String(req.body?.date || ''), req.params.id] }); res.json({ ok: 1 }); });
 app.delete('/api/salaries/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'DELETE FROM salaries WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); });
 
 app.get('/api/students', auth(['Admin', 'Teacher', 'Parent']), async (req, res) => {
@@ -1219,6 +1236,7 @@ app.post('/api/students', auth(['Admin']), async (req, res) => {
 app.post('/api/students/bulk', auth(['Admin']), async (req, res) => {
   let rows = Array.isArray(req.body) ? req.body : [];
   if (!rows.length) return res.status(400).json({ error: 'No student rows provided' });
+  if (rows.length > 500) return res.status(400).json({ error: 'Max 500 students per bulk upload' });
   if (app.locals.validateStudentPayload) {
     const chk = await app.locals.validateStudentPayload(req, rows, false);
     if (!chk.ok) return res.status(chk.status || 400).json({ error: chk.error });
@@ -1241,11 +1259,17 @@ app.put('/api/students/:id', auth(['Admin']), async (req, res) => {
   res.json({ ok: 1 });
 });
 app.put('/api/students/:id/promote', auth(['Admin']), async (req, res) => {
+  let targetCls = String(req.body?.newClass || '').trim();
+  if (app.locals.validateStudentClass) {
+    const chk = await app.locals.validateStudentClass(req.db, req.school, targetCls);
+    if (!chk.ok) return res.status(400).json({ error: chk.error });
+    targetCls = chk.canonical;
+  }
   const st = await req.db.execute({ sql: 'SELECT class, promotion_history FROM students WHERE id=?', args: [req.params.id] });
   if (!st.rows.length) return res.status(404).json({ error: 'Not found' });
   let hist = []; try { hist = JSON.parse(st.rows[0].promotion_history || '[]'); } catch (e) {}
-  hist.push({ from: st.rows[0].class, to: req.body.newClass, date: new Date().toISOString().slice(0, 10), by: req.sess.name || req.sess.user || 'Admin', status: req.body.status || 'Promoted' });
-  await req.db.execute({ sql: 'UPDATE students SET class=?, promotion_history=? WHERE id=?', args: [req.body.newClass, JSON.stringify(hist), req.params.id] });
+  hist.push({ from: st.rows[0].class, to: targetCls, date: new Date().toISOString().slice(0, 10), by: req.sess.name || req.sess.user || 'Admin', status: req.body.status || 'Promoted' });
+  await req.db.execute({ sql: 'UPDATE students SET class=?, promotion_history=? WHERE id=?', args: [targetCls, JSON.stringify(hist), req.params.id] });
   res.json({ ok: 1 });
 });
 app.put('/api/students/:id/portal', auth(['Admin']), async (req, res) => {
@@ -1274,21 +1298,36 @@ app.get('/api/students/:id', auth(['Admin', 'Parent']), async (req, res) => {
   res.json({ student: st.rows[0], records: recs.rows.map(r => ({ ...r, data: JSON.parse(r.data) })), fees: feeRecs.rows });
 });
 app.delete('/api/students/:id', auth(['Admin']), async (req, res) => {
-  try { await req.db.execute({ sql: 'DELETE FROM students WHERE id=?', args: [req.params.id] }); await req.db.execute({ sql: 'DELETE FROM records WHERE student_id=?', args: [req.params.id] }); await req.db.execute({ sql: 'DELETE FROM fees WHERE student_id=?', args: [req.params.id] }); res.json({ ok: 1 }); }
-  catch (e) { res.status(500).json({ error: e.message }); }
+  try {
+    const st = (await req.db.execute({ sql: 'SELECT cnic FROM students WHERE id=?', args: [req.params.id] })).rows[0];
+    await req.db.execute({ sql: 'DELETE FROM students WHERE id=?', args: [req.params.id] });
+    await req.db.execute({ sql: 'DELETE FROM records WHERE student_id=?', args: [req.params.id] });
+    await req.db.execute({ sql: 'DELETE FROM fees WHERE student_id=?', args: [req.params.id] });
+    if (st?.cnic) {
+      const rem = await req.db.execute({ sql: 'SELECT COUNT(*) c FROM students WHERE LOWER(TRIM(cnic))=LOWER(?)', args: [String(st.cnic).trim()] });
+      if (Number(rem.rows[0]?.c || 0) === 0) {
+        await req.db.execute({ sql: 'DELETE FROM parent_accounts WHERE LOWER(TRIM(login_key))=LOWER(?)', args: [String(st.cnic).trim()] }).catch(() => {});
+        await masterDb.execute({ sql: "DELETE FROM sessions WHERE school_id=? AND role='Parent' AND LOWER(user_key)=LOWER(?)", args: [req.sess.school_id, String(st.cnic).trim()] }).catch(() => {});
+      }
+    }
+    res.json({ ok: 1 });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/fees', auth(['Admin']), async (req, res) => { const r = await req.db.execute('SELECT * FROM fees ORDER BY id DESC'); res.json(r.rows); });
 app.post('/api/fees', auth(['Admin']), async (req, res) => {
-  const { student_id, month, year, amount, date, received_by, adminName, admin_name } = req.body;
+  const { student_id, month, year, amount, date, received_by, adminName, admin_name } = req.body || {};
+  const amt = parseFloat(amount);
+  if (!student_id || !month || !year || !Number.isFinite(amt) || amt <= 0) return res.status(400).json({ error: 'Valid Student, Month, Year & positive Amount required' });
+  const st = await req.db.execute({ sql: 'SELECT id, class FROM students WHERE id=?', args: [student_id] });
+  if (!st.rows.length) return res.status(404).json({ error: 'Student not found' });
   const recBy = req.sess.name || received_by || adminName || admin_name || req.sess.user || 'Admin';
-  const st = await req.db.execute({ sql: 'SELECT class FROM students WHERE id=?', args: [student_id] });
-  const cls = req.body.class || (st.rows[0] && st.rows[0].class) || '';
-  await req.db.execute({ sql: 'INSERT INTO fees(student_id, month, year, amount, date, received_by, class) VALUES(?,?,?,?,?,?,?)', args: [student_id, month, year, amount, date, recBy, cls] });
-  await req.db.execute({ sql: 'UPDATE students SET feePaid=1, portalLocked=0 WHERE id=?', args: [student_id] });
+  const cls = req.body.class || st.rows[0].class || '';
+  await req.db.execute({ sql: 'INSERT INTO fees(student_id, month, year, amount, date, received_by, class) VALUES(?,?,?,?,?,?,?)', args: [st.rows[0].id, String(month), String(year), String(amt), String(date || new Date().toISOString().slice(0, 10)), recBy, cls] });
+  await req.db.execute({ sql: 'UPDATE students SET feePaid=1, portalLocked=0 WHERE id=?', args: [st.rows[0].id] });
   res.json({ ok: 1 });
 });
-app.put('/api/fees/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'UPDATE fees SET amount=?, date=? WHERE id=?', args: [req.body.amount, req.body.date, req.params.id] }); res.json({ ok: 1 }); });
+app.put('/api/fees/:id', auth(['Admin']), async (req, res) => { const amt = parseFloat(req.body?.amount); if (!Number.isFinite(amt) || amt <= 0) return res.status(400).json({ error: 'Valid positive amount required' }); await req.db.execute({ sql: 'UPDATE fees SET amount=?, date=? WHERE id=?', args: [String(amt), String(req.body?.date || ''), req.params.id] }); res.json({ ok: 1 }); });
 app.delete('/api/fees/:id', auth(['Admin']), async (req, res) => { await req.db.execute({ sql: 'DELETE FROM fees WHERE id=?', args: [req.params.id] }); res.json({ ok: 1 }); });
 
 app.post('/api/records', auth(['Teacher']), async (req, res) => {

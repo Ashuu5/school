@@ -232,6 +232,13 @@ module.exports = function registerSaasAddon(app, deps) {
     sendWebPushToTargets("role='Admin' AND school_id=?", [sc.id], '✏️ Class Renamed', `"${oldClean}" → "${newClean}"`, `/?school=${sc.slug}`).catch(() => {});
   }
 
+  app.locals.validateStudentClass = async (db, sc, rawClass) => {
+    const { sys, allowed, lookup } = await getAllowedClassesForSchool(db, sc);
+    const canonical = lookup.get(normCls(rawClass).toLowerCase());
+    if (!canonical) return { ok: false, error: `Class "${normCls(rawClass)}" is not allowed for ${sys}. Allowed classes: ${allowed.join(', ')}` };
+    return { ok: true, canonical };
+  };
+
   app.locals.validateStudentPayload = async (req, rawRows, isUpdate = false) => {
     const sc = req.school || await resolveSchool(req);
     const sdb = req.db || (sc ? await getSchoolClient(sc) : null);
@@ -261,6 +268,26 @@ module.exports = function registerSaasAddon(app, deps) {
       if (keyType === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(keyVal)) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): Valid ${idLabel} (email) required.` };
       if (keyType === 'phone' && keyVal.replace(/\D/g, '').length < 7) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): Valid ${idLabel} required.` };
       if (!keyVal) return { ok: false, status: 400, error: `Row ${i + 1} (${row.name}): ${idLabel} is required.` };
+    }
+    const excludeId = isUpdate ? Number(req.params?.id || 0) : 0;
+    const exStudents = (await sdb.execute('SELECT id, name, class, roll, cnic FROM students')).rows;
+    const seenStu = new Set(), seenRoll = new Set();
+    for (const s of exStudents) {
+      if (excludeId && Number(s.id) === excludeId) continue;
+      seenStu.add(`${normCls(s.name).toLowerCase()}|${normCls(s.class).toLowerCase()}|${String(s.cnic || '').trim().toLowerCase()}`);
+      const rl = String(s.roll || '').trim().toLowerCase();
+      if (rl) seenRoll.add(`${normCls(s.class).toLowerCase()}|${rl}`);
+    }
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i], sk = `${normCls(r.name).toLowerCase()}|${r.class.toLowerCase()}|${String(r.cnic || '').trim().toLowerCase()}`;
+      if (seenStu.has(sk)) return { ok: false, status: 409, error: `Row ${i + 1} (${r.name}): Duplicate student already exists in Class ${r.class} with same ${idLabel}!` };
+      seenStu.add(sk);
+      const rl = String(r.roll || '').trim().toLowerCase();
+      if (rl) {
+        const rk = `${r.class.toLowerCase()}|${rl}`;
+        if (seenRoll.has(rk)) return { ok: false, status: 409, error: `Row ${i + 1} (${r.name}): Roll No "${r.roll}" already exists in Class ${r.class}!` };
+        seenRoll.add(rk);
+      }
     }
     return { ok: true, rows };
   };
@@ -1224,6 +1251,8 @@ res.setHeader('Cache-Control', 'no-store');
       const pDate = /^\d{4}-\d{2}-\d{2}$/.test(String(date).trim()) ? String(date).trim() : new Date().toISOString().slice(0, 10);
       if (!ids.length) return res.status(400).json({ error: 'Select at least 1 student!' });
       if (!targetCls) return res.status(400).json({ error: 'Select target class!' });
+      const clsChk = await app.locals.validateStudentClass(req.db, req.school, targetCls);
+      if (!clsChk.ok) return res.status(400).json({ error: clsChk.error });
       const ph = ids.map(() => '?').join(',');
       const stRes = await req.db.execute({ sql: `SELECT id, name, class, promotion_history FROM students WHERE id IN (${ph})`, args: ids });
       if (!stRes.rows.length) return res.status(404).json({ error: 'Students not found!' });
@@ -2003,23 +2032,28 @@ function parsePayoutMethods(p) {
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
+  const salesWithdrawLocks = new Set();
   app.post('/api/saas/sales-me/withdraw', async (req, res) => {
+    let pid = null;
     try {
       await ensureSaasMaster();
-      const pid = verifySalesToken(req.headers['x-sales-token'] || '');
+      pid = verifySalesToken(req.headers['x-sales-token'] || '');
       if (!pid) return res.status(401).json({ error: 'Session expired. Login again.' });
+      if (salesWithdrawLocks.has(pid)) return res.status(429).json({ error: 'Withdrawal already processing, please wait.' });
+      salesWithdrawLocks.add(pid);
       const p = (await masterDb.execute({ sql: 'SELECT * FROM saas_sales_team WHERE id=?', args: [pid] })).rows[0];
       if (!p || p.status !== 'active') return res.status(403).json({ error: 'Only approved active partners can request withdrawals.' });
-      const currency = String(req.body?.currency || '').trim(), amount = Number(req.body?.amount) || 0;
+      const currency = String(req.body?.currency || '').trim(), amount = Number(req.body?.amount);
       const payout_method = String(req.body?.payout_method || '').trim(), payout_account = String(req.body?.payout_account || '').trim();
-      if (!currency || amount <= 0 || !payout_method || !payout_account) return res.status(400).json({ error: 'Select currency, valid amount & payout method.' });
+      if (!currency || !Number.isFinite(amount) || amount <= 0 || !payout_method || !payout_account) return res.status(400).json({ error: 'Select currency, valid positive amount & payout method.' });
       const stats = await buildSalesPartnerStats(p), avail = Number(stats.available_by_currency?.[currency] || 0);
       if (amount > avail) return res.status(400).json({ error: `Insufficient available balance (${currency} ${avail}).` });
-      await masterDb.execute({ sql: 'INSERT INTO saas_sales_withdrawals(partner_id,partner_code,partner_name,currency,amount,payout_method,payout_account,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)', args: [p.id, p.code, p.name, currency, amount, payout_method, payout_account, 'pending', new Date().toISOString()] });
+      await masterDb.execute({ sql: 'INSERT INTO saas_sales_withdrawals(partner_id,partner_code,partner_name,currency,amount,payout_method,payout_account,status,created_at) VALUES(?,?,?,?,?,?,?,?,?)', args: [p.id, p.code, p.name, currency, Math.round(amount * 100) / 100, payout_method, payout_account, 'pending', new Date().toISOString()] });
       if (sendOwnerEmail) sendOwnerEmail(`💸 Sales Withdraw Request: ${p.name} (${currency} ${amount})`, `<p>Partner: <b>${p.name}</b> (${p.code})<br>Amount: <b>${currency} ${amount}</b><br>Method: ${payout_method}<br>Account: <code>${payout_account}</code></p>`).catch(() => {});
       sendWebPushToTargets("role='SuperAdmin'", [], `💸 Withdraw Request: ${p.name}`, `${currency} ${amount} via ${payout_method}`, '/').catch(() => {});
       res.json({ ok: 1, partner: await buildSalesPartnerStats(p) });
     } catch (e) { res.status(500).json({ error: e.message }); }
+    finally { if (pid) salesWithdrawLocks.delete(pid); }
   });
 
   app.post('/api/saas/demo-login', async (req, res) => {
@@ -2197,7 +2231,10 @@ function parsePayoutMethods(p) {
       if (!isAuto && !cleanTrx) return res.status(400).json({ error: 'Transaction ID required!' });
       if (!isAuto && !proof_image) return res.status(400).json({ error: 'Transaction Screenshot is required!' });
       if (!isSafeImageDataUrl(proof_image)) return res.status(400).json({ error: 'Invalid screenshot (max 3MB)' });
-      if (cleanTrx && (await masterDb.execute({ sql: 'SELECT id FROM payment_requests WHERE LOWER(trx_id)=LOWER(?)', args: [cleanTrx] })).rows.length) return res.status(400).json({ error: 'Transaction ID already used!' });
+      if (cleanTrx) {
+        const [d1, d2] = await Promise.all([masterDb.execute({ sql: 'SELECT id FROM payment_requests WHERE LOWER(trx_id)=LOWER(?)', args: [cleanTrx] }), masterDb.execute({ sql: "SELECT id FROM pending_signups WHERE LOWER(trx_id)=LOWER(?) AND trx_id!=''", args: [cleanTrx] })]);
+        if (d1.rows.length || d2.rows.length) return res.status(400).json({ error: 'Transaction ID already used!' });
+      }
       const sc = req.school, tr = resolveTierObj(cfg, sc.system_type || 'PK_BOARDS', tier_id), priceInfo = tr.tier, cycle = ['monthly', '6months', 'yearly', '5years'].includes(billing_cycle) ? billing_cycle : 'monthly', serverAmt = calcPriceForCycle(priceInfo, cycle), tierMaxSt = Number(priceInfo?.max_students) || 0;
       await masterDb.execute({ sql: 'INSERT INTO payment_requests(school_id,school_name,school_slug,country,system_type,tier_id,max_students,billing_cycle,amount,currency,method,trx_id,proof_image,note,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', args: [sc.id, sc.name, sc.slug, sc.country || 'PK', sc.system_type || 'PK_BOARDS', priceInfo?.id || '', tierMaxSt, cycle, serverAmt, priceInfo.currency || sc.currency || 'Rs.', method || 'Payment', cleanTrx, proof_image || '', String(note || '').trim(), 'pending', new Date().toISOString()] });
       if (sendOwnerEmail) sendOwnerEmail(`💳 Renewal Payment (${cycle}): ${sc.name}`, `<p>School: <b>${sc.name}</b><br>Plan: ${cycle}<br>Method: ${method}<br>Trx: <b>${cleanTrx}</b></p>`).catch(() => {});
@@ -2303,8 +2340,9 @@ app.get('/api/saas/student-fee-summary/:sid', auth(['Admin', 'Parent']), async (
     }
   }
 
-  app.post('/api/saas/webhook/polar', async (req, res) => { try { await ensureSaasMaster(); const cfg = await getConfig(), secret = cfg.polar_webhook_secret || process.env.POLAR_WEBHOOK_SECRET; if (secret) { const sig = req.headers['webhook-signature'] || '', id = req.headers['webhook-id'] || '', ts = req.headers['webhook-timestamp'] || ''; if (!sig) return res.status(401).json({ error: 'Missing sig' }); const expected = crypto.createHmac('sha256', secret.startsWith('whsec_') ? Buffer.from(secret.slice(6), 'base64') : Buffer.from(secret)).update(`${id}.${ts}.${JSON.stringify(req.body)}`).digest('base64'); if (!sig.includes(expected)) return res.status(401).json({ error: 'Invalid sig' }); } const evt = req.body || {}; if (['order.paid', 'subscription.active', 'subscription.created'].includes(evt.type || '')) { const meta = evt.data?.metadata || evt.data?.customer?.metadata || {}; await activateAutoGatewayOrder(String(meta.school_slug || '').trim().toLowerCase(), String(meta.ref_code || '').trim().toUpperCase(), meta.billing_cycle || 'monthly', 'Polar.sh Card', evt.data?.id, evt.data?.amount ? (Number(evt.data.amount) / 100) : 0, req); } res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
-  app.post('/api/saas/webhook/paddle', async (req, res) => { try { await ensureSaasMaster(); const cfg = await getConfig(), secret = cfg.paddle_webhook_secret || process.env.PADDLE_WEBHOOK_SECRET; if (secret && !req.headers['paddle-signature']) return res.status(401).json({ error: 'Missing Paddle sig' }); const evt = req.body || {}; if (['transaction.completed', 'subscription.activated', 'subscription.created'].includes(evt.event_type || '')) { const cd = evt.data?.custom_data || {}; await activateAutoGatewayOrder(String(cd.school_slug || '').trim().toLowerCase(), String(cd.ref_code || '').trim().toUpperCase(), cd.billing_cycle || 'monthly', 'Paddle Card/PayPal', evt.data?.id, 0, req); } res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  function timingSafeEqStr(a, b) { const ba = Buffer.from(String(a || '')), bb = Buffer.from(String(b || '')); return ba.length > 0 && ba.length === bb.length && crypto.timingSafeEqual(ba, bb); }
+  app.post('/api/saas/webhook/polar', async (req, res) => { try { await ensureSaasMaster(); const cfg = await getConfig(), secret = cfg.polar_webhook_secret || process.env.POLAR_WEBHOOK_SECRET; if (!secret) return res.status(403).json({ error: 'Polar webhook secret not configured' }); const sig = String(req.headers['webhook-signature'] || ''), id = String(req.headers['webhook-id'] || ''), ts = String(req.headers['webhook-timestamp'] || ''); if (!sig || !id || !ts) return res.status(401).json({ error: 'Missing Polar signature headers' }); const expected = crypto.createHmac('sha256', secret.startsWith('whsec_') ? Buffer.from(secret.slice(6), 'base64') : Buffer.from(secret)).update(`${id}.${ts}.${req.rawBody || JSON.stringify(req.body)}`).digest('base64'); const sigValid = sig.split(/\s+/).some(part => timingSafeEqStr(part.replace(/^v\d+,/, ''), expected)); if (!sigValid) return res.status(401).json({ error: 'Invalid Polar signature' }); const evt = req.body || {}; if (['order.paid', 'subscription.active', 'subscription.created'].includes(evt.type || '')) { const meta = evt.data?.metadata || evt.data?.customer?.metadata || {}; await activateAutoGatewayOrder(String(meta.school_slug || '').trim().toLowerCase(), String(meta.ref_code || '').trim().toUpperCase(), meta.billing_cycle || 'monthly', 'Polar.sh Card', evt.data?.id, evt.data?.amount ? (Number(evt.data.amount) / 100) : 0, req); } res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
+  app.post('/api/saas/webhook/paddle', async (req, res) => { try { await ensureSaasMaster(); const cfg = await getConfig(), secret = cfg.paddle_webhook_secret || process.env.PADDLE_WEBHOOK_SECRET; if (!secret) return res.status(403).json({ error: 'Paddle webhook secret not configured' }); const hdr = String(req.headers['paddle-signature'] || ''), parts = Object.fromEntries(hdr.split(';').map(x => x.trim().split('='))); if (!parts.ts || !parts.h1) return res.status(401).json({ error: 'Missing Paddle signature' }); const expected = crypto.createHmac('sha256', secret).update(`${parts.ts}:${req.rawBody || JSON.stringify(req.body)}`).digest('hex'); if (!timingSafeEqStr(parts.h1, expected)) return res.status(401).json({ error: 'Invalid Paddle signature' }); const evt = req.body || {}; if (['transaction.completed', 'subscription.activated', 'subscription.created'].includes(evt.event_type || '')) { const cd = evt.data?.custom_data || {}; await activateAutoGatewayOrder(String(cd.school_slug || '').trim().toLowerCase(), String(cd.ref_code || '').trim().toUpperCase(), cd.billing_cycle || 'monthly', 'Paddle Card/PayPal', evt.data?.id, 0, req); } res.json({ ok: 1 }); } catch (e) { res.status(500).json({ error: e.message }); } });
 
   app.get('/api/saas/superadmin/overview', auth(['SuperAdmin']), async (req, res) => {
     try {

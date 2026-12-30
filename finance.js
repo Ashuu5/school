@@ -142,8 +142,8 @@ module.exports = function registerFinanceRoutes(app, auth) {
     try {
       await ensureFinanceTables(req.db);
       const { month, year, category, title, amount, date, note } = req.body;
-      const amt = parseFloat(amount);
-      if (!month || !year || isNaN(amt) || amt <= 0) return res.status(400).json({ error: 'Valid month, year and amount required' });
+     const amt = parseFloat(amount);
+      if (!MONTHS.includes(String(month)) || !/^\d{4}$/.test(String(year)) || !Number.isFinite(amt) || amt <= 0 || amt > 1e9) return res.status(400).json({ error: 'Valid month, 4-digit year and positive amount required' });
       const addedBy = req.sess.name || req.sess.user || 'Admin';
       await req.db.execute({
         sql: 'INSERT INTO school_expenses(month, year, category, title, amount, date, note, added_by, created_at) VALUES(?,?,?,?,?,?,?,?,?)',
@@ -158,7 +158,7 @@ module.exports = function registerFinanceRoutes(app, auth) {
       await ensureFinanceTables(req.db);
       const { category, title, amount, date, note } = req.body;
       const amt = parseFloat(amount);
-      if (isNaN(amt) || amt <= 0) return res.status(400).json({ error: 'Valid amount required' });
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 1e9) return res.status(400).json({ error: 'Valid positive amount required' });
       await req.db.execute({
         sql: 'UPDATE school_expenses SET category=?, title=?, amount=?, date=?, note=? WHERE id=?',
         args: [String(category || 'Other'), String(title || category || 'Expense').trim(), amt, String(date || ''), String(note || '').trim(), req.params.id]
@@ -180,8 +180,8 @@ module.exports = function registerFinanceRoutes(app, auth) {
     try {
       await ensureFinanceTables(req.db);
       const { month, year, category, title, amount, date, note } = req.body;
-      const amt = parseFloat(amount);
-      if (!month || !year || isNaN(amt) || amt <= 0) return res.status(400).json({ error: 'Valid month, year and amount required' });
+     const amt = parseFloat(amount);
+      if (!MONTHS.includes(String(month)) || !/^\d{4}$/.test(String(year)) || !Number.isFinite(amt) || amt <= 0 || amt > 1e9) return res.status(400).json({ error: 'Valid month, 4-digit year and positive amount required' });
       const addedBy = req.sess.name || req.sess.user || 'Admin';
       await req.db.execute({
         sql: 'INSERT INTO school_extra_collections(month, year, category, title, amount, date, note, added_by, created_at) VALUES(?,?,?,?,?,?,?,?,?)',
@@ -196,7 +196,7 @@ module.exports = function registerFinanceRoutes(app, auth) {
       await ensureFinanceTables(req.db);
       const { category, title, amount, date, note } = req.body;
       const amt = parseFloat(amount);
-      if (isNaN(amt) || amt <= 0) return res.status(400).json({ error: 'Valid amount required' });
+      if (!Number.isFinite(amt) || amt <= 0 || amt > 1e9) return res.status(400).json({ error: 'Valid positive amount required' });
       await req.db.execute({
         sql: 'UPDATE school_extra_collections SET category=?, title=?, amount=?, date=?, note=? WHERE id=?',
         args: [String(category || 'Other'), String(title || category || 'Collection').trim(), amt, String(date || ''), String(note || '').trim(), req.params.id]
